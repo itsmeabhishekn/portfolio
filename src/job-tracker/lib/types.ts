@@ -1,0 +1,127 @@
+export const STATUSES = [
+  "new",
+  "shortlisted",
+  "applied",
+  "interview",
+  "offer",
+  "rejected",
+  "not_interested",
+] as const;
+
+export type JobStatus = (typeof STATUSES)[number];
+
+export const STATUS_LABELS: Record<JobStatus, string> = {
+  new: "New",
+  shortlisted: "Shortlisted",
+  applied: "Applied",
+  interview: "Interview",
+  offer: "Offer",
+  rejected: "Rejected",
+  not_interested: "Not interested",
+};
+
+/** Statuses where a follow-up still makes sense. */
+export const OPEN_STATUSES: JobStatus[] = ["new", "shortlisted", "applied", "interview"];
+
+export const SOURCE_LABELS: Record<string, string> = {
+  infopark: "Infopark",
+  technopark: "Technopark",
+  cutshort: "Cutshort",
+  instahyre: "Instahyre",
+  greenhouse: "Greenhouse",
+  lever: "Lever",
+  ashby: "Ashby",
+  careers: "Careers page",
+  demo: "Demo",
+};
+
+export type SearchLink = { label: string; url: string };
+
+export type Company = {
+  id: string;
+  name: string;
+  website: string | null;
+  careers_page: string | null;
+  linkedin_company_url: string | null;
+  size: string | null;
+  industry: string | null;
+  hq_location: string | null;
+  public_contact_email: string | null;
+  contact_email_source: string | null;
+  recruiter_search_urls: SearchLink[] | null;
+  enriched_at: string | null;
+};
+
+/** A job as listed on the board (description is loaded when the drawer opens). */
+export type Job = {
+  id: string;
+  company_id: string | null;
+  title: string;
+  location: string | null;
+  work_mode: "onsite" | "hybrid" | "remote" | "unknown";
+  experience_range: string | null;
+  salary: string | null;
+  posted_date: string | null;
+  deadline: string | null;
+  source: string;
+  source_url: string | null;
+  apply_url: string | null;
+  skills: string[];
+  match_score: number;
+  match_reasons: string[];
+  status: JobStatus;
+  notes: string | null;
+  applied_date: string | null;
+  follow_up_date: string | null;
+  first_seen_at: string;
+  first_seen_run_id: string | null;
+  updated_at: string;
+  company: Company | null;
+};
+
+export const JOB_LIST_COLUMNS =
+  "id, company_id, title, location, work_mode, experience_range, salary, posted_date, deadline, source, source_url, apply_url, skills, match_score, match_reasons, status, notes, applied_date, follow_up_date, first_seen_at, first_seen_run_id, updated_at, company:companies(*)";
+
+export type CrawlRun = {
+  id: string;
+  trigger: "schedule" | "manual";
+  status: "queued" | "running" | "succeeded" | "partial" | "failed";
+  requested_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  jobs_found: number;
+  jobs_new: number;
+  source_stats: Record<string, { found: number; kept: number; new: number; ms: number }>;
+  errors: Record<string, string>;
+  run_url: string | null;
+};
+
+export type WatchlistEntry = {
+  name: string;
+  careers_url?: string;
+  ats?: "greenhouse" | "lever" | "ashby";
+  slug?: string;
+};
+
+export type Profile = {
+  user_id: string;
+  keywords: string[];
+  core_skills: string[];
+  learning_skills: string[];
+  locations: string[];
+  remote_ok: boolean;
+  exp_min: number;
+  exp_max: number;
+  excluded_companies: string[];
+  watchlist: WatchlistEntry[];
+  sources: string[];
+  min_score: number;
+  lookback_days: number;
+};
+
+export type StatusChange = {
+  id: number;
+  from_status: JobStatus | null;
+  to_status: JobStatus;
+  changed_at: string;
+};

@@ -1,3 +1,110 @@
+# Portfolio site
+
+Next.js static export served from S3 + CloudFront (`npm run deploy:s3`). Private tools live next to the portfolio:
+
+- `/htracker/` – habit tracker (Supabase)
+- `/job-tracker/` – job application board with a daily crawler (Supabase + GitHub Actions), described below
+- `/squat/` – separate Vite app with its own API (`squat/`, `squat-api/`)
+
+## Job tracker
+
+Every morning at 07:00 IST a crawler looks for new jobs that fit the search profile, scores them, adds company details, and puts them on a Kanban board at `/job-tracker/`.
+
+```
+GitHub Actions (cron 01:30 UTC, or "Run crawl now")
+  └─ job-crawler/ (Node, TypeScript)
+       sources ─► filter + score + dedupe ─► Supabase (service role) ─► enrich companies
+                                                   │
+/job-tracker/ (static page, anon key + your login, RLS) ◄── realtime updates
+  └─ "Run crawl now" ─► Edge Function job-crawl-trigger ─► GitHub workflow_dispatch
+```
+
+**Why GitHub Actions and not a Supabase Edge Function for the crawl:** a polite crawl (robots.txt, 2 s between requests per domain) across eight sources takes several minutes, longer than an Edge Function may run. The site is a static export, so it has no server of its own. The EC2 free-tier box already runs squat-api and Postgres. Actions is free here (private repo: 2,000 min/month; a run takes about 3–6 min). No source needs a browser, so Playwright is not installed. Only the small "Run crawl now" trigger runs as an Edge Function, because the browser must never hold a GitHub token.
+
+### Setup (once)
+
+1. **Database.** Apply `supabase/migrations/20261208090000_job_tracker.sql` (`npx supabase db push`, or paste it into the SQL editor). It reuses `htracker_allowlist`: your Google email must be in it (see `src/htracker/schema.sql`). Optional demo rows: `supabase/seed/job_tracker_demo.sql`.
+2. **Auth redirect.** Supabase → Authentication → URL Configuration → Redirect URLs: add `https://abhishekn.dev/job-tracker/` (and `http://localhost:3000/job-tracker/` for dev).
+3. **GitHub secrets** (repo → Settings → Secrets and variables → Actions):
+   | Secret | Value |
+   |---|---|
+   | `SUPABASE_URL` | `https://<project>.supabase.co` |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API → service_role. Server-side only; never in `NEXT_PUBLIC_*`. |
+   | `JOB_TRACKER_USER_ID` | Your user id (Authentication → Users) |
+
+   Optional repo *variable* `CRAWL_CONTACT` (e.g. your GitHub profile URL) is added to the crawler's User-Agent.
+4. **"Run crawl now" button.** Create a fine-grained GitHub token: only this repository, permission *Actions: Read and write*. Then:
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <project-ref>
+   npx supabase secrets set GITHUB_DISPATCH_TOKEN=<token> GITHUB_REPO=itsmeabhishekn/portfolio \
+     ALLOWED_ORIGINS=https://abhishekn.dev,http://localhost:3000
+   npx supabase functions deploy job-crawl-trigger
+   ```
+   Optional secrets: `GITHUB_WORKFLOW` (default `job-crawl.yml`), `GITHUB_REF` (default `main`).
+5. **Site.** No new env vars: the page uses the existing `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `NEXT_PUBLIC_HTRACKER_ALLOWED_EMAIL`. Deploy as usual with `npm run deploy:s3`.
+
+### How the daily run works
+
+1. `.github/workflows/job-crawl.yml` runs at 01:30 UTC (GitHub can start it a few minutes late), or when the board's button dispatches it with a `run_id`.
+2. `job-crawler/src/main.ts` loads your row from `job_profile` and marks the `crawl_runs` row `running`.
+3. All enabled adapters run in parallel. Every request goes through `src/http/polite-fetch.ts`: it checks robots.txt, waits 2 s between requests to the same domain, and sends an honest User-Agent (`job-tracker-bot/1.0`). If robots.txt disallows a URL, or a site answers 403/429, the source (or that company) is skipped and recorded in `crawl_runs.errors`. One failing source never stops the run.
+4. Jobs are filtered (excluded companies, irrelevant titles, other cities), scored, and deduped on `normalised company | title | location`. New jobs are inserted. Known jobs only get crawler-owned fields refreshed, so **your status, notes, applied and follow-up dates are never overwritten**.
+5. Up to 20 new or stale (30+ days) companies are enriched, then the run is closed with per-source counts. The board updates live through Supabase Realtime.
+
+A manual run is refused while another is queued or running, or within 10 minutes of the last one. A run GitHub never picked up is marked failed after 30 minutes.
+
+### Scoring (0–100, reasons saved on each job)
+
+| Part | Points | Rule |
+|---|---|---|
+| Skills | 35 | Share of the post's skills that you have (learning skills count half; at most 6 counted) |
+| Title | 15 | Title contains a keyword; **−25** if it names another specialism (Java, QA, DevOps…) and none of your core skills |
+| Location | 30 | Your city or remote (India/global) 30 · remote for another region 10 · elsewhere in Kerala 15 · unknown 10 · other city 0 (dropped) |
+| Experience | 20 | Overlaps your range 20 · one year off 10 · further 0 · not stated 10 |
+
+Jobs under `min_score` (40) are hidden by default; the slider shows them.
+
+### Enrichment rules
+
+- **Website / careers page:** taken from the job post (Technopark, JSON-LD, ATS, careers page). Otherwise a DuckDuckGo HTML search, accepted only when the domain matches the company name. DuckDuckGo often answers bots with a check page; the crawler then stops searching for that run and notes it in `errors.enrichment`.
+- **LinkedIn is never fetched.** The company page URL is saved only if it appears on the post or the company's site. The drawer shows LinkedIn and Google *search links* (recruiter, HR, engineering manager) for you to open.
+- **Email:** only addresses printed on the job post, or hiring addresses (careers@, hr@, jobs@, recruit…, talent…) on the company's own domain. Addresses are never guessed. The page an address came from is stored in `contact_email_source`.
+- **Size, industry, HQ:** from the home and about pages when they state them.
+
+### Sources
+
+| id | What it reads |
+|---|---|
+| `infopark` | infopark.in job search (the JSON its own search box calls), then each detail page |
+| `technopark` | technopark.in `/api/paginated-jobs` plus the detail page's Inertia JSON |
+| `cutshort` | `sitemap_jobs.xml` (recent, slug matches keyword and place), then JSON-LD on `/job/` pages. robots.txt blocks `/view/j/`, `/vj/` and `/apply/`, which are never requested. |
+| `instahyre` | public `/api/v1/job_search` by skill. Its location filter is ignored, so results are filtered locally. Details come from JSON-LD. |
+| `greenhouse`, `lever`, `ashby` | public job board APIs for watchlist entries with `ats` + `slug` |
+| `careers` | watchlist careers pages: hands off to an embedded Greenhouse/Lever/Ashby board if there is one, else reads JSON-LD, else follows job-looking links |
+
+Edit keywords, skills, locations, experience, excluded companies, the watchlist and enabled sources in **Settings** on the board (stored in `job_profile`).
+
+### Add a source
+
+1. Create `job-crawler/src/sources/<id>.ts` exporting a `SourceAdapter`: `{ id, label, fetchJobs(ctx) }`. Return `RawJob[]`. Use only `ctx.http` (never `fetch` directly) so robots.txt and rate limits apply. Use `ctx.since` / `ctx.today` and `isFresh` for dates. Use `isRelevantTitle` to avoid fetching pages you will throw away. Use `ctx.warn()` for partial failures.
+2. Register it in `job-crawler/src/sources/index.ts`, add it to `ALL_SOURCES` in `src/job-tracker/components/ProfileSettings.tsx` and `SOURCE_LABELS` in `src/job-tracker/lib/types.ts`, then tick it in Settings.
+3. Save a trimmed real response in `job-crawler/test/fixtures/` and add a parser test.
+
+### Local commands
+
+```bash
+cd job-crawler
+npm install
+npm test                 # parsers, dedupe, scoring, robots/rate limiting
+npm run crawl:dry        # live crawl, prints scored jobs, writes nothing (no keys needed)
+ONLY_SOURCES=technopark npm run crawl:dry
+cp .env.example .env     # fill in the keys, then:
+npm run crawl:local      # real run against Supabase
+```
+
+---
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

@@ -1,0 +1,113 @@
+{
+ "objects": [
+  {
+   "resource_uri": "/api/v1/job_search/424095",
+   "employer": {
+    "resource_uri": "/api/v1/candidate_opportunity_employer/49145",
+    "profile_image_src": "https://media.instahyre.com/images/profile/base/employer/49145/414dd21823/download_-_2024-11-25T155104.892.webp",
+    "id": 49145,
+    "company_name": "Barq",
+    "company_tagline": "The limitless financial services app",
+    "company_founded": 2022,
+    "employee_count": 50,
+    "instahyre_note": "Barq is a financial technology company founded in 2022 and licensed by the Saudi Central Bank. It offers financial services and is expanding its technical team.",
+    "instahyre_note_short": "Barq is a financial technology company founded in 2022 and licensed by the Saudi Central Bank.",
+    "show_diversity_employer_icon": false,
+    "show_featured_employer_icon": false
+   },
+   "interview_status": null,
+   "reviewed_at": null,
+   "public_url": "https://www.instahyre.com/job-424095-node-js-developer-at-barq-bangalore/",
+   "is_strong_match": null,
+   "score": null,
+   "candidate_title": "Node.js Developer",
+   "id": 424095,
+   "title": "Node.js Developer",
+   "locations": "Bangalore",
+   "keywords": [
+    "Express",
+    "JavaScript",
+    "Nest",
+    "Node"
+   ],
+   "accept_outstation": false,
+   "gender": 0,
+   "is_sourced": false
+  },
+  {
+   "resource_uri": "/api/v1/job_search/443092",
+   "employer": {
+    "resource_uri": "/api/v1/candidate_opportunity_employer/9201",
+    "profile_image_src": "https://media.instahyre.com/images/profile/base/employer/9201/b4d593c707/0_51.webp",
+    "id": 9201,
+    "company_name": "StackBox",
+    "company_tagline": "Win At Distribution & Retail Shelf",
+    "company_founded": 2016,
+    "employee_count": 10,
+    "instahyre_note": "StackBox helps consumer goods businesses plan distribution networks, identify potential expansion areas, and select fulfillment center locations.",
+    "instahyre_note_short": "StackBox helps consumer goods businesses plan distribution and fulfillment networks.",
+    "show_diversity_employer_icon": false,
+    "show_featured_employer_icon": false
+   },
+   "interview_status": null,
+   "reviewed_at": null,
+   "public_url": "https://www.instahyre.com/job-443092-node-js-developer-at-stackbox-bangalore/",
+   "is_strong_match": null,
+   "score": null,
+   "candidate_title": "Node.js Developer",
+   "id": 443092,
+   "title": "Node.js Developer",
+   "locations": "Bangalore",
+   "keywords": [
+    "Git",
+    "JS",
+    "JavaScript",
+    "Node.js",
+    "TypeScript"
+   ],
+   "accept_outstation": true,
+   "gender": 0,
+   "is_sourced": false
+  },
+  {
+   "resource_uri": "/api/v1/job_search/448104",
+   "employer": {
+    "resource_uri": "/api/v1/candidate_opportunity_employer/9201",
+    "profile_image_src": "https://media.instahyre.com/images/profile/base/employer/9201/b4d593c707/0_51.webp",
+    "id": 9201,
+    "company_name": "StackBox",
+    "company_tagline": "Win At Distribution & Retail Shelf",
+    "company_founded": 2016,
+    "employee_count": 10,
+    "instahyre_note": "StackBox helps consumer goods businesses plan distribution networks, identify potential expansion areas, and select fulfillment center locations.",
+    "instahyre_note_short": "StackBox helps consumer goods businesses plan distribution and fulfillment networks.",
+    "show_diversity_employer_icon": false,
+    "show_featured_employer_icon": false
+   },
+   "interview_status": null,
+   "reviewed_at": null,
+   "public_url": "https://www.instahyre.com/job-448104-node-js-developer-at-stackbox-bangalore/",
+   "is_strong_match": null,
+   "score": null,
+   "candidate_title": "Node.js Developer",
+   "id": 448104,
+   "title": "Node.js Developer",
+   "locations": "Bangalore",
+   "keywords": [
+    "JS",
+    "JavaScript",
+    "Node.js",
+    "PostgreSQL",
+    "Postgres",
+    "TypeScript"
+   ],
+   "accept_outstation": true,
+   "gender": 0,
+   "is_sourced": false
+  }
+ ],
+ "meta": {
+  "next": null,
+  "total_count": 3
+ }
+}

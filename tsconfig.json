@@ -20,7 +20,8 @@
     ],
     "paths": {
       "@/*": ["./src/*"],
-      "@htracker/*": ["./src/htracker/*"]
+      "@htracker/*": ["./src/htracker/*"],
+      "@job-tracker/*": ["./src/job-tracker/*"]
     }
   },
   "include": [
@@ -31,5 +32,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "squat", "squat-api"]
+  "exclude": ["node_modules", "squat", "squat-api", "job-crawler", "supabase"]
 }

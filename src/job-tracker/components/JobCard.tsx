@@ -1,0 +1,78 @@
+"use client";
+
+import { MapPin } from "lucide-react";
+import { addDays } from "@htracker/lib/dates";
+import { shortDate, sourceLabel } from "@job-tracker/lib/board";
+import { STATUSES, STATUS_LABELS, type Job, type JobStatus } from "@job-tracker/lib/types";
+
+export function ScoreChip({ score }: { score: number }) {
+  const band = score >= 75 ? "high" : score >= 55 ? "mid" : score >= 40 ? "low" : "poor";
+  return (
+    <span className={`jt-score is-${band}`} title={`Match score ${score} of 100`}>
+      {score}
+    </span>
+  );
+}
+
+type Props = {
+  job: Job;
+  isLatest: boolean;
+  today: string;
+  dragging: boolean;
+  onOpen: () => void;
+  onMove: (status: JobStatus) => void;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+};
+
+export function JobCard({ job, isLatest, today, dragging, onOpen, onMove, onDragStart, onDragEnd }: Props) {
+  const followUpDue = job.follow_up_date && job.follow_up_date <= today;
+  const deadlineSoon = job.deadline && job.deadline >= today && job.deadline <= addDays(today, 7);
+
+  return (
+    <article
+      className={`jt-card ${isLatest ? "is-latest" : ""} ${dragging ? "is-dragging" : ""}`}
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", job.id);
+        onDragStart();
+      }}
+      onDragEnd={onDragEnd}
+    >
+      <button type="button" className="jt-card-open" onClick={onOpen}>
+        <span className="jt-card-head">
+          <ScoreChip score={job.match_score} />
+          {isLatest ? <span className="jt-badge">New</span> : null}
+        </span>
+        <span className="jt-card-title">{job.title}</span>
+        <span className="jt-card-company">{job.company?.name ?? "Unknown company"}</span>
+        <span className="jt-card-meta">
+          <MapPin size={12} aria-hidden />
+          {job.location || "Location not stated"}
+          {job.work_mode !== "unknown" ? ` · ${job.work_mode}` : ""}
+        </span>
+        <span className="jt-card-foot">
+          <span>{sourceLabel(job.source)}</span>
+          {job.posted_date ? <span>{shortDate(job.posted_date, today)}</span> : null}
+          {followUpDue ? <span className="is-warn">Follow up</span> : null}
+          {deadlineSoon ? <span className="is-warn">Closes {shortDate(job.deadline, today)}</span> : null}
+        </span>
+      </button>
+      {/* Touch screens have no drag and drop: move with this instead. */}
+      <select
+        className="jt-card-move"
+        value={job.status}
+        aria-label={`Move ${job.title}`}
+        onChange={(event) => onMove(event.target.value as JobStatus)}
+      >
+        {STATUSES.map((status) => (
+          <option key={status} value={status}>
+            {STATUS_LABELS[status]}
+          </option>
+        ))}
+      </select>
+    </article>
+  );
+}
+

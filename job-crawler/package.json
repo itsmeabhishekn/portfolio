@@ -1,0 +1,27 @@
+{
+  "name": "job-crawler",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Daily job crawler for the /job-tracker board. Writes to Supabase with the service role key.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "crawl": "tsx src/main.ts",
+    "crawl:dry": "DRY_RUN=1 tsx src/main.ts",
+    "crawl:local": "node --env-file=.env --import tsx src/main.ts",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "cheerio": "^1.2.0",
+    "robots-parser": "^3.1.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}

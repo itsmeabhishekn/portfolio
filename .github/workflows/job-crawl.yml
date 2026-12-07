@@ -1,0 +1,52 @@
+# Daily job crawl for /job-tracker. Writes to Supabase with the service role key.
+#
+# Runs at 01:30 UTC = 07:00 IST. GitHub may start scheduled runs a few
+# minutes late. "Run crawl now" on the board starts it via workflow_dispatch
+# (through the job-crawl-trigger Edge Function) and passes the crawl_runs id.
+name: job-crawl
+
+on:
+  schedule:
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "crawl_runs.id created by the Run crawl now button (leave empty for a normal run)"
+        required: false
+        default: ""
+
+concurrency:
+  group: job-crawl
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: job-crawler
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: job-crawler/package-lock.json
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: Crawl
+        run: npm run crawl
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          JOB_TRACKER_USER_ID: ${{ secrets.JOB_TRACKER_USER_ID }}
+          CRAWL_CONTACT: ${{ vars.CRAWL_CONTACT }}
+          CRAWL_RUN_ID: ${{ inputs.run_id }}

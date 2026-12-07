@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "squat/**",
     "squat-api/**",
+    "job-crawler/**",
+    "supabase/functions/**",
   ]),
 ]);
 

@@ -1,0 +1,369 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { FunctionsFetchError, FunctionsHttpError } from "@supabase/supabase-js";
+import { allowedEmail, isConfigured } from "@htracker/lib/config";
+import { dayKey } from "@htracker/lib/dates";
+import { getSupabase } from "@htracker/lib/supabase";
+import { JobBoard } from "@job-tracker/components/JobBoard";
+import { JobDrawer } from "@job-tracker/components/JobDrawer";
+import { JobTable } from "@job-tracker/components/JobTable";
+import { ProfileSettings } from "@job-tracker/components/ProfileSettings";
+import { SummaryBar } from "@job-tracker/components/SummaryBar";
+import { Toolbar } from "@job-tracker/components/Toolbar";
+import { downloadCsv, filterJobs, summarize, type Filters } from "@job-tracker/lib/board";
+import { jobTrackerRedirectUrl } from "@job-tracker/lib/config";
+import { JOB_LIST_COLUMNS, type CrawlRun, type Job, type JobStatus, type Profile } from "@job-tracker/lib/types";
+
+type Status = "boot" | "setup" | "guest" | "blocked" | "ready" | "error";
+type View = "board" | "table";
+
+const RUN_COLUMNS =
+  "id, trigger, status, requested_at, started_at, finished_at, jobs_found, jobs_new, source_stats, errors, run_url";
+
+export function JobTrackerApp() {
+  const supabase = useMemo(() => getSupabase(), []);
+  const [status, setStatus] = useState<Status>(isConfigured && supabase ? "boot" : "setup");
+  const [session, setSession] = useState<Session | null>(null);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [runs, setRuns] = useState<CrawlRun[]>([]);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<View>("board");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [today, setToday] = useState(() => dayKey());
+  const [now, setNow] = useState(() => Date.now());
+  const [filters, setFilters] = useState<Filters>({
+    search: "",
+    status: "all",
+    source: "",
+    location: "",
+    minScore: 40,
+    postedWithin: null,
+    focus: null,
+  });
+  const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const minScoreSet = useRef(false);
+  const userId = session?.user.id ?? null;
+
+  const load = useCallback(
+    async (uid: string) => {
+      if (!supabase) return;
+      const [jobsResult, profileResult, runsResult] = await Promise.all([
+        supabase.from("jobs").select(JOB_LIST_COLUMNS).eq("user_id", uid).order("first_seen_at", { ascending: false }).limit(2000),
+        supabase.from("job_profile").select("*").eq("user_id", uid).maybeSingle(),
+        supabase.from("crawl_runs").select(RUN_COLUMNS).eq("user_id", uid).order("requested_at", { ascending: false }).limit(5),
+      ]);
+      const error = jobsResult.error ?? profileResult.error ?? runsResult.error;
+      if (error) {
+        setMessage(error.message);
+        setStatus("error");
+        return;
+      }
+
+      let nextProfile = profileResult.data as Profile | null;
+      if (!nextProfile) {
+        // First visit: the column defaults in the migration are the starting profile.
+        // Auth can fire twice on sign-in, so two loads may race here: insert-if-missing,
+        // then read whichever row won.
+        const created = await supabase
+          .from("job_profile")
+          .upsert({ user_id: uid }, { onConflict: "user_id", ignoreDuplicates: true });
+        const reread = created.error
+          ? created
+          : await supabase.from("job_profile").select("*").eq("user_id", uid).single();
+        if (reread.error) {
+          setMessage(reread.error.message);
+          setStatus("error");
+          return;
+        }
+        nextProfile = (reread as { data: Profile }).data;
+      }
+
+      setJobs((jobsResult.data ?? []) as unknown as Job[]);
+      setRuns((runsResult.data ?? []) as CrawlRun[]);
+      setProfile(nextProfile);
+      if (!minScoreSet.current) {
+        // Start the score filter at your profile's threshold (40 by default).
+        minScoreSet.current = true;
+        setFilters((f) => ({ ...f, minScore: nextProfile.min_score }));
+      }
+      setStatus("ready");
+    },
+    [supabase],
+  );
+
+  const scheduleReload = useCallback(() => {
+    if (!userId) return;
+    if (reloadTimer.current) clearTimeout(reloadTimer.current);
+    reloadTimer.current = setTimeout(() => void load(userId), 800);
+  }, [load, userId]);
+
+  // Auth, same flow and allowlist as /htracker.
+  useEffect(() => {
+    if (!supabase) return;
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, next) => {
+      setSession(next);
+      if (!next) {
+        setJobs([]);
+        setStatus("guest");
+        return;
+      }
+      const email = next.user.email?.toLowerCase() ?? "";
+      if (allowedEmail && email !== allowedEmail) {
+        setStatus("blocked");
+        return;
+      }
+      void load(next.user.id);
+    });
+    return () => subscription.unsubscribe();
+  }, [load, supabase]);
+
+  // Live updates: new jobs from the crawler and crawl run progress.
+  useEffect(() => {
+    if (!supabase || !userId) return;
+    const channel = supabase
+      .channel(`job-tracker-${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "jobs", filter: `user_id=eq.${userId}` }, () => scheduleReload())
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "crawl_runs", filter: `user_id=eq.${userId}` },
+        (payload) => {
+          const run = payload.new as CrawlRun;
+          if (!run?.id) return;
+          setRuns((current) => [run, ...current.filter((r) => r.id !== run.id)].sort((a, b) => b.requested_at.localeCompare(a.requested_at)).slice(0, 5));
+          if (run.status !== "queued" && run.status !== "running") scheduleReload();
+        },
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [scheduleReload, supabase, userId]);
+
+  // Keep "x min ago" and "today" current.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(Date.now());
+      setToday(dayKey());
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  async function signIn() {
+    if (!supabase) return;
+    setBusy(true);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: jobTrackerRedirectUrl(), queryParams: { prompt: "select_account" } },
+    });
+    if (error) {
+      setMessage(error.message);
+      setStatus("error");
+      setBusy(false);
+    }
+  }
+
+  async function signOut() {
+    await supabase?.auth.signOut();
+  }
+
+  async function updateJob(id: string, patch: Partial<Pick<Job, "status" | "notes" | "follow_up_date" | "applied_date">>) {
+    if (!supabase) return false;
+    const before = jobs.find((job) => job.id === id);
+    if (!before) return false;
+    setJobs((current) => current.map((job) => (job.id === id ? { ...job, ...patch } : job)));
+    const { data, error } = await supabase.from("jobs").update(patch).eq("id", id).select(JOB_LIST_COLUMNS).single();
+    if (error) {
+      setJobs((current) => current.map((job) => (job.id === id ? before : job)));
+      setMessage(`Could not save: ${error.message}`);
+      return false;
+    }
+    // The server stamps applied_date when a job first moves to Applied.
+    setJobs((current) => current.map((job) => (job.id === id ? (data as unknown as Job) : job)));
+    return true;
+  }
+
+  function moveJob(id: string, next: JobStatus) {
+    const job = jobs.find((j) => j.id === id);
+    if (job && job.status !== next) void updateJob(id, { status: next });
+  }
+
+  async function saveProfile(patch: Partial<Profile>) {
+    if (!supabase || !userId) return false;
+    const { data, error } = await supabase.from("job_profile").update(patch).eq("user_id", userId).select("*").single();
+    if (error) {
+      setMessage(`Could not save settings: ${error.message}`);
+      return false;
+    }
+    setProfile(data as Profile);
+    if (patch.min_score !== undefined) setFilters((f) => ({ ...f, minScore: patch.min_score! }));
+    setMessage("Settings saved. They apply from the next crawl.");
+    return true;
+  }
+
+  async function runCrawl() {
+    if (!supabase) return;
+    setBusy(true);
+    setMessage("");
+    const { data, error } = await supabase.functions.invoke("job-crawl-trigger", { method: "POST" });
+    setBusy(false);
+    if (error) {
+      let detail = error.message;
+      if (error instanceof FunctionsFetchError) {
+        detail =
+          "The crawl trigger is not deployed yet (README step 4). Until then, run the crawler locally: cd job-crawler && npm run crawl:local";
+      } else if (error instanceof FunctionsHttpError) {
+        const body = await error.context.json().catch(() => null);
+        if (body?.error) detail = body.error;
+      }
+      setMessage(detail);
+      return;
+    }
+    setMessage(data?.run_id ? "Crawl queued. The board updates as jobs arrive." : "Crawl requested.");
+    if (userId) void load(userId);
+  }
+
+  const latestFinished = runs.find((run) => run.status === "succeeded" || run.status === "partial") ?? null;
+  const visible = useMemo(() => filterJobs(jobs, filters, today, view === "board"), [jobs, filters, today, view]);
+  const hiddenByScore = useMemo(
+    () => filterJobs(jobs, { ...filters, minScore: 0 }, today, view === "board").length - visible.length,
+    [jobs, filters, today, view, visible.length],
+  );
+  const summary = useMemo(() => summarize(jobs, today), [jobs, today]);
+  const selected = jobs.find((job) => job.id === selectedId) ?? null;
+
+  return (
+    <main className="jt-page">
+      {status === "boot" ? <p className="jt-meta">Loading the board…</p> : null}
+
+      {status === "setup" ? (
+        <section className="jt-gate">
+          <p className="jt-kicker">Job tracker</p>
+          <h1>Supabase keys are missing</h1>
+          <p>
+            Copy <code>.env.example</code> to <code>.env.local</code>, add the project URL and anon key, then restart{" "}
+            <code>npm run dev</code>.
+          </p>
+        </section>
+      ) : null}
+
+      {status === "guest" ? (
+        <section className="jt-gate">
+          <p className="jt-kicker">Job tracker</p>
+          <h1>Your application board</h1>
+          <p>Sign in with the Google account on the allowlist.</p>
+          <button className="jt-btn" type="button" onClick={() => void signIn()} disabled={busy}>
+            Continue with Google
+          </button>
+        </section>
+      ) : null}
+
+      {status === "blocked" ? (
+        <section className="jt-gate">
+          <p className="jt-kicker">Locked</p>
+          <h1>This account is not allowed</h1>
+          <p>Signed in as {session?.user.email}. Add it to the allowlist, or switch accounts.</p>
+          <button className="jt-btn jt-btn-ghost" type="button" onClick={() => void signOut()}>
+            Sign out
+          </button>
+        </section>
+      ) : null}
+
+      {status === "error" ? (
+        <section className="jt-gate">
+          <p className="jt-kicker">Error</p>
+          <h1>The board failed to load</h1>
+          <p>{message || "Check that the job tracker migration has been applied."}</p>
+          <button className="jt-btn jt-btn-ghost" type="button" onClick={() => void signOut()}>
+            Sign out
+          </button>
+        </section>
+      ) : null}
+
+      {status === "ready" && profile ? (
+        <>
+          <header className="jt-top">
+            <div>
+              <p className="jt-kicker">Job tracker</p>
+              <h1>Applications</h1>
+            </div>
+            <div className="jt-top-actions">
+              <button className="jt-btn jt-btn-ghost" type="button" onClick={() => setSettingsOpen(true)}>
+                Settings
+              </button>
+              <button className="jt-btn jt-btn-ghost" type="button" onClick={() => void signOut()}>
+                Sign out
+              </button>
+            </div>
+          </header>
+
+          <SummaryBar
+            summary={summary}
+            focus={filters.focus}
+            onFocus={(focus) => setFilters((f) => ({ ...f, focus: f.focus === focus ? null : focus }))}
+          />
+
+          <Toolbar
+            view={view}
+            onView={setView}
+            filters={filters}
+            onFilters={setFilters}
+            sources={[...new Set(jobs.map((job) => job.source))].sort()}
+            defaultMinScore={profile.min_score}
+            hiddenByScore={hiddenByScore}
+            runs={runs}
+            now={now}
+            busy={busy}
+            onRunCrawl={() => void runCrawl()}
+            onRefresh={() => userId && void load(userId)}
+            onExport={() => downloadCsv(visible, today)}
+            exportCount={visible.length}
+          />
+
+          {message ? (
+            <p className="jt-message" role="status">
+              {message}
+              <button type="button" className="jt-link" onClick={() => setMessage("")}>
+                Dismiss
+              </button>
+            </p>
+          ) : null}
+
+          {jobs.length === 0 ? (
+            <section className="jt-empty">
+              <h2>No jobs yet</h2>
+              <p>
+                The crawler runs every morning at 7:00 IST. Press <strong>Run crawl now</strong> to fetch jobs immediately, or load
+                the demo rows from <code>supabase/seed/job_tracker_demo.sql</code>.
+              </p>
+            </section>
+          ) : view === "board" ? (
+            <JobBoard jobs={visible} latestRunId={latestFinished?.id ?? null} today={today} onMove={moveJob} onOpen={setSelectedId} />
+          ) : (
+            <JobTable jobs={visible} latestRunId={latestFinished?.id ?? null} today={today} onMove={moveJob} onOpen={setSelectedId} />
+          )}
+
+          {selected ? (
+            <JobDrawer
+              key={selected.id}
+              job={selected}
+              today={today}
+              onClose={() => setSelectedId(null)}
+              onUpdate={(patch) => updateJob(selected.id, patch)}
+            />
+          ) : null}
+
+          {settingsOpen ? (
+            <ProfileSettings profile={profile} onClose={() => setSettingsOpen(false)} onSave={saveProfile} />
+          ) : null}
+        </>
+      ) : null}
+    </main>
+  );
+}

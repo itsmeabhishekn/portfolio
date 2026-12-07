@@ -1,0 +1,182 @@
+/**
+ * Daily crawl: run every enabled source adapter, score and dedupe the jobs,
+ * save them, enrich new companies, and record the run in crawl_runs.
+ *
+ *   npm run crawl          (needs SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, JOB_TRACKER_USER_ID)
+ *   npm run crawl:dry      (prints what it would save; no writes; no keys needed)
+ */
+import { processJobs, type ScoredJob } from "./core/pipeline.ts";
+import {
+  companiesToEnrich,
+  createServiceClient,
+  ensureCompanies,
+  finishRun,
+  hintsByCompany,
+  loadProfile,
+  runOwner,
+  saveJobs,
+  startRun,
+  updateCompany,
+  type RunSummary,
+} from "./db/store.ts";
+import { DEFAULT_PROFILE } from "./default-profile.ts";
+import { enrichCompany, isSearchBlocked, SEARCH_BLOCKED_MESSAGE } from "./enrich/enrich.ts";
+import { createPoliteFetcher } from "./http/polite-fetch.ts";
+import { addDays, istDay } from "./parse/dates.ts";
+import { selectAdapters } from "./sources/index.ts";
+import { describeError } from "./errors.ts";
+import type { CrawlContext, Profile, RawJob, SourceAdapter } from "./types.ts";
+
+const SOURCE_TIMEOUT_MS = 8 * 60_000;
+const ENRICH_LIMIT = 20;
+
+const log = (message: string) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${message}`);
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: NodeJS.Timeout;
+  return Promise.race([
+    promise.finally(() => clearTimeout(timer)),
+    new Promise<T>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms / 60_000} min`)), ms);
+    }),
+  ]);
+}
+
+type SourceResult = { adapter: SourceAdapter; raw: RawJob[]; ms: number; error?: string; warnings: string[] };
+
+async function runSources(adapters: SourceAdapter[], ctx: CrawlContext): Promise<SourceResult[]> {
+  // Sources run in parallel; the fetcher still spaces requests per domain.
+  return Promise.all(
+    adapters.map(async (adapter) => {
+      const started = Date.now();
+      const warnings: string[] = [];
+      const own: CrawlContext = {
+        ...ctx,
+        warn: (message) => {
+          warnings.push(message);
+          log(`${adapter.id}: ${message}`);
+        },
+      };
+      try {
+        const raw = await withTimeout(adapter.fetchJobs(own), SOURCE_TIMEOUT_MS, adapter.id);
+        log(`${adapter.id}: ${raw.length} jobs in ${Math.round((Date.now() - started) / 1000)}s`);
+        return { adapter, raw, ms: Date.now() - started, warnings };
+      } catch (error) {
+        const message = describeError(error);
+        log(`${adapter.id}: FAILED: ${message}`);
+        return { adapter, raw: [], ms: Date.now() - started, error: message, warnings };
+      }
+    }),
+  );
+}
+
+function printJobs(jobs: ScoredJob[], minScore: number) {
+  const rows = [...jobs].sort((a, b) => b.score - a.score);
+  for (const job of rows) {
+    const mark = job.score >= minScore ? " " : "·";
+    console.log(`${mark}${String(job.score).padStart(3)}  ${job.source.padEnd(10)} ${job.title.slice(0, 50).padEnd(50)} ${job.company.slice(0, 28).padEnd(28)} ${job.location ?? ""}`);
+  }
+}
+
+async function main() {
+  const dryRun = process.env.DRY_RUN === "1";
+  const only = process.env.ONLY_SOURCES?.split(",").map((s) => s.trim()).filter(Boolean);
+  const runIdFromEnv = process.env.CRAWL_RUN_ID?.trim() || undefined;
+  const runUrl =
+    process.env.GITHUB_RUN_ID && process.env.GITHUB_REPOSITORY
+      ? `${process.env.GITHUB_SERVER_URL ?? "https://github.com"}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
+      : undefined;
+
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const db = url && key ? createServiceClient(url, key) : null;
+  if (!db && !dryRun) throw new Error("Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or DRY_RUN=1).");
+
+  let userId = process.env.JOB_TRACKER_USER_ID?.trim() || null;
+  if (db && runIdFromEnv) userId = (await runOwner(db, runIdFromEnv)) ?? userId;
+  if (db && !userId) throw new Error("Set JOB_TRACKER_USER_ID to your Supabase auth user id.");
+
+  const profile: Profile = db && userId ? await loadProfile(db, userId) : DEFAULT_PROFILE;
+  const runId = db && userId && !dryRun ? await startRun(db, userId, runIdFromEnv, runUrl) : undefined;
+  log(`run ${runId ?? "(dry)"}: profile has ${profile.keywords.length} keywords, ${profile.watchlist.length} watchlist entries`);
+
+  try {
+    const http = createPoliteFetcher();
+    const today = istDay();
+    const ctx: CrawlContext = { profile, http, today, since: addDays(today, -profile.lookback_days), log, warn: log };
+    const adapters = selectAdapters(profile.sources, only);
+    const results = await runSources(adapters, ctx);
+
+    const all: ScoredJob[] = [];
+    const sourceStats: Record<string, { found: number; kept: number; new: number; ms: number }> = {};
+    const errors: Record<string, string> = {};
+    for (const result of results) {
+      const { jobs, counts } = processJobs(result.raw, profile);
+      all.push(...jobs);
+      sourceStats[result.adapter.id] = { found: counts.found, kept: counts.kept, new: 0, ms: result.ms };
+      const messages = [result.error, ...result.warnings].filter(Boolean);
+      if (messages.length > 0) errors[result.adapter.id] = messages.join(" | ").slice(0, 2_000);
+    }
+    // The same job can come from two sources; keep one.
+    const { jobs } = processJobs(all, profile);
+    log(`${jobs.length} jobs after scoring and dedupe (${http.requestCount()} requests)`);
+
+    if (dryRun || !db || !userId || !runId) {
+      printJobs(jobs, profile.min_score);
+      console.log(JSON.stringify({ sourceStats, errors }, null, 2));
+      return;
+    }
+
+    const companyIds = await ensureCompanies(db, userId, jobs);
+    const { inserted } = await saveJobs(db, userId, runId, jobs, companyIds);
+    const insertedKeys = new Set(inserted);
+    for (const job of jobs) {
+      if (!insertedKeys.has(job.dedupeKey)) continue;
+      // A careers page can hand off to an ATS board, so the source may differ from the adapter.
+      (sourceStats[job.source] ??= { found: 0, kept: 0, new: 0, ms: 0 }).new += 1;
+    }
+    log(`saved: ${inserted.length} new, ${jobs.length - inserted.length} updated`);
+
+    // Enrichment failures never fail the run.
+    try {
+      const hints = hintsByCompany(jobs);
+      const keyById = new Map([...companyIds].map(([k, id]) => [id, k]));
+      const targets = await companiesToEnrich(db, userId, [...companyIds.values()], ENRICH_LIMIT);
+      for (const company of targets) {
+        const patch = await enrichCompany(company, hints.get(keyById.get(company.id) ?? "") ?? {}, http, log);
+        await updateCompany(db, company.id, patch);
+      }
+      if (isSearchBlocked(http)) errors.enrichment = SEARCH_BLOCKED_MESSAGE;
+      log(`enriched ${targets.length} companies`);
+    } catch (error) {
+      errors.enrichment = describeError(error);
+    }
+
+    const failed = results.filter((r) => r.error).length;
+    const summary: RunSummary = {
+      status: failed === 0 ? "succeeded" : failed === results.length ? "failed" : "partial",
+      jobs_found: results.reduce((sum, r) => sum + r.raw.length, 0),
+      jobs_new: inserted.length,
+      source_stats: sourceStats,
+      errors,
+    };
+    await finishRun(db, runId, summary);
+    log(`run ${summary.status}: ${summary.jobs_found} found, ${summary.jobs_new} new`);
+  } catch (error) {
+    if (db && runId) {
+      await finishRun(db, runId, {
+        status: "failed",
+        jobs_found: 0,
+        jobs_new: 0,
+        source_stats: {},
+        errors: { run: describeError(error) },
+      }).catch(() => undefined);
+    }
+    throw error;
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

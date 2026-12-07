@@ -39,7 +39,8 @@ export function createPoliteFetcher(options: Options = {}): Fetcher & {
   requestCount: () => number;
 } {
   const minGapMs = options.minGapMs ?? 2_000;
-  const timeoutMs = options.timeoutMs ?? 25_000;
+  // Big job boards (e.g. Paytm on Lever) return a few MB of JSON.
+  const timeoutMs = options.timeoutMs ?? 60_000;
   const ua = options.userAgent ?? userAgent();
   const doFetch = options.fetchImpl ?? fetch;
   const sleep = options.sleep ?? defaultSleep;

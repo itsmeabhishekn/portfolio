@@ -11,7 +11,7 @@ import type { CrawlContext, Profile, RawJob, SourceAdapter } from "../types.ts";
 const API = "https://www.instahyre.com/api/v1/job_search";
 const PAGE_SIZE = 35;
 const MAX_PAGES = 6;
-const MAX_DETAILS = 25;
+const MAX_DETAILS = 50;
 
 type Item = {
   id: number;

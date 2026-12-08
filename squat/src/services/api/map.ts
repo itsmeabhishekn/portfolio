@@ -75,8 +75,10 @@ export interface WorkoutDetail {
 export interface SessionBlock {
   item: SessionExercise;
   exercise: Exercise;
+  plannedName: string;
   prescription: WorkoutExercise;
   sets: readonly PerformedSet[];
+  skipped: boolean;
 }
 
 export interface SessionDetail {
@@ -422,10 +424,12 @@ function parseSessionBlock(
     throw unexpected("sessionExercise");
   }
   const parsed = parseWorkoutExercise(value.prescription, workoutId);
+  const exercise =
+    value.exercise === undefined ? parsed.exercise : parseExercise(value.exercise);
   const item: SessionExercise = {
     id: asString(value.id, "sessionExercise.id"),
     sessionId,
-    exerciseId: parsed.exercise.id,
+    exerciseId: exercise.id,
     order: asNumber(value.order, "sessionExercise.order"),
   };
   if (!Array.isArray(value.sets)) {
@@ -433,9 +437,14 @@ function parseSessionBlock(
   }
   return {
     item,
-    exercise: parsed.exercise,
+    exercise,
+    plannedName: parsed.exercise.name,
     prescription: parsed.item,
     sets: value.sets.map((set) => parseSet(set, item.id)),
+    skipped:
+      value.skipped === undefined
+        ? false
+        : asBoolean(value.skipped, "sessionExercise.skipped"),
   };
 }
 
@@ -475,6 +484,7 @@ export function parseUser(value: unknown): User {
     id: asString(value.id, "user.id"),
     displayName: asString(value.displayName, "user.displayName"),
     email: asString(value.email, "user.email"),
+    readOnly: value.readOnly === true,
   };
 }
 

@@ -9,6 +9,12 @@ export class AuthUserDto {
 
   @ApiProperty()
   displayName: string;
+
+  @ApiProperty({
+    description:
+      'True for the public demo account: every write is refused with 403.',
+  })
+  readOnly: boolean;
 }
 
 export class AuthSessionDto {

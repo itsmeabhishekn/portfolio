@@ -232,3 +232,19 @@ A new Google identity creates a `User` row only. Programs, workouts, and session
 ## Intentionally not in this phase
 
 JWT, OAuth, history/progress APIs, Redis, queues, HTTPS termination, and load tests.
+
+## Public read-only demo
+
+`POST /api/v1/auth/demo` signs a visitor in to a seeded demo account with a
+2-hour token carrying `scope: "demo"`. `JwtAuthGuard` refuses every non-GET
+request made with that token (`403`), so no endpoint can forget the rule.
+The endpoint answers `404` unless the demo is switched on and seeded.
+
+```bash
+npm run demo:seed            # creates/rebuilds demo@abhishekn.dev with 6 weeks of history
+# then set DEMO_ENABLED=true in .env and restart the API
+```
+
+The seed is idempotent: it wipes and rebuilds only the demo user's programs and
+sessions, in one transaction. The frontend opens the demo from
+`/squat/login?demo=1` or the "Explore the demo" button.

@@ -58,13 +58,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus("authenticated");
   }, []);
 
+  const signInDemo = useCallback(async () => {
+    const signedIn = await api.auth.signInAsDemo();
+    setUser(signedIn);
+    setStatus("authenticated");
+  }, []);
+
   const signOut = useCallback(() => {
     api.auth.signOut();
   }, []);
 
   const value = useMemo(
-    () => ({ status, user, signIn, signOut }),
-    [signIn, signOut, status, user],
+    () => ({ status, user, signIn, signInDemo, signOut }),
+    [signIn, signInDemo, signOut, status, user],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

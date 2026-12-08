@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import type { SessionScope } from '../auth/session-token.service.js';
 
 export interface AuthenticatedUser {
   id: string;
@@ -6,4 +7,7 @@ export interface AuthenticatedUser {
   displayName: string;
 }
 
-export type RequestWithUser = Request & { user: AuthenticatedUser };
+export type RequestWithUser = Request & {
+  user: AuthenticatedUser;
+  sessionScope: SessionScope;
+};

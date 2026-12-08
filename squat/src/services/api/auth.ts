@@ -13,6 +13,16 @@ export async function signInWithGoogle(credential: string): Promise<User> {
   return session.user;
 }
 
+/** Read-only session on the public demo account (POST /auth/demo). */
+export async function signInAsDemo(): Promise<User> {
+  const session = await apiRequest("/auth/demo", {
+    method: "POST",
+    parse: parseAuthSession,
+  });
+  setSessionToken(session.token);
+  return session.user;
+}
+
 export function getCurrentUser(): Promise<User> {
   return apiRequest("/auth/me", { parse: parseUser });
 }

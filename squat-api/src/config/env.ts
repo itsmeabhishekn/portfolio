@@ -1,5 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsString,
@@ -29,6 +30,10 @@ export class EnvironmentVariables {
   @IsString()
   @MinLength(32)
   SESSION_JWT_SECRET: string;
+
+  /** Turns on POST /auth/demo (read-only demo account). Off when unset. */
+  @IsBoolean()
+  DEMO_ENABLED: boolean;
 }
 
 export function validateEnv(
@@ -43,6 +48,7 @@ export function validateEnv(
       CORS_ORIGINS: config.CORS_ORIGINS,
       GOOGLE_CLIENT_ID: config.GOOGLE_CLIENT_ID,
       SESSION_JWT_SECRET: config.SESSION_JWT_SECRET,
+      DEMO_ENABLED: parseFlag(config.DEMO_ENABLED),
     },
     { enableImplicitConversion: true },
   );
@@ -72,4 +78,12 @@ export function parseCorsOrigins(value: string): string[] {
 
 function normalizeOrigin(origin: string): string {
   return origin.trim().replace(/^['"]+|['"]+$/g, '').replace(/\/$/, '');
+}
+
+/** "true"/"1" (any case) is on; anything else, including unset, is off. */
+export function parseFlag(value: unknown): boolean {
+  if (typeof value === 'boolean') {
+    return value;
+  }
+  return typeof value === 'string' && ['true', '1'].includes(value.trim().toLowerCase());
 }

@@ -26,6 +26,9 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     server: {
+      // Must match the proxy target in ../next.config.ts. Left as "localhost",
+      // Node binds only to IPv6 [::1] and the 127.0.0.1 proxy gets a 500.
+      host: "127.0.0.1",
       port: 5173,
       strictPort: true,
       allowedHosts: true,

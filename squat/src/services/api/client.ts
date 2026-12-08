@@ -173,7 +173,7 @@ export async function apiRequest<T>(
         ? UNAUTHORIZED_MESSAGE
         : status === 404
           ? "We couldn't find that workout."
-          : status === 400 || status === 409
+          : status === 400 || status === 403 || status === 409
             ? debug
             : status === 0
               ? NETWORK_MESSAGE

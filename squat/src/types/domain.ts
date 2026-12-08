@@ -52,6 +52,8 @@ export interface User {
   id: string;
   displayName: string;
   email: string;
+  /** The public demo account: the API refuses every write. */
+  readOnly: boolean;
 }
 
 export interface Exercise {

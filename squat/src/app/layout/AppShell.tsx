@@ -1,4 +1,6 @@
 import { Outlet, useLocation } from "react-router-dom";
+import { DemoBanner } from "@/components/feedback/DemoBanner";
+import { AppsHubLink } from "@/components/navigation/AppsHubLink";
 import { BottomNav } from "@/components/navigation/BottomNav";
 import { useAsyncValue } from "@/hooks/useAsyncValue";
 import { api } from "@/services/api";
@@ -14,6 +16,8 @@ export function AppShell() {
   return (
     <div className={styles.shell}>
       <main className={styles.main}>
+        <AppsHubLink className={styles.hubLink} />
+        <DemoBanner />
         <Outlet />
       </main>
       <BottomNav

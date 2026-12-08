@@ -1,6 +1,6 @@
-import { useCallback, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
-import { PageHeader } from "@/components/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Button, PageHeader } from "@/components/ui";
 import { APP_DESCRIPTION, APP_NAME } from "@/config/app";
 import { paths } from "@/config/paths";
 import { GoogleSignInButton } from "@/features/auth/GoogleSignInButton";
@@ -62,10 +62,47 @@ const POINTS = [
   },
 ] as const;
 
+/** Login-screen wording: the API client's defaults talk about workouts. */
+function signInErrorCopy(caught: unknown, fallback: string): string {
+  if (!(caught instanceof ApiError)) {
+    return fallback;
+  }
+  if (caught.code === "network") {
+    return "We can't reach the Squat server right now. Try again in a minute.";
+  }
+  return caught.message;
+}
+
 export function LoginPage() {
-  const { status, signIn } = useAuth();
+  const { status, signIn, signInDemo } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [searchParams] = useSearchParams();
+  const autoDemo = useRef(searchParams.get("demo") === "1");
+
+  const startDemo = useCallback(() => {
+    setError(null);
+    setBusy(true);
+    signInDemo()
+      .catch((caught: unknown) => {
+        setError(
+          caught instanceof ApiError && caught.status === 404
+            ? "The demo is switched off right now. Try again later."
+            : signInErrorCopy(caught, "We couldn't open the demo. Try again."),
+        );
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  }, [signInDemo]);
+
+  // /squat/login?demo=1 (the portfolio's "Try the demo" link) opens it directly.
+  useEffect(() => {
+    if (autoDemo.current && status === "anonymous") {
+      autoDemo.current = false;
+      startDemo();
+    }
+  }, [startDemo, status]);
 
   const onCredential = useCallback(
     (credential: string) => {
@@ -73,11 +110,7 @@ export function LoginPage() {
       setBusy(true);
       signIn(credential)
         .catch((caught: unknown) => {
-          setError(
-            caught instanceof ApiError
-              ? caught.message
-              : "We couldn't sign you in. Try again.",
-          );
+          setError(signInErrorCopy(caught, "We couldn't sign you in. Try again."));
         })
         .finally(() => {
           setBusy(false);
@@ -148,6 +181,18 @@ export function LoginPage() {
             Google only confirms who you are. Squat never sees a password.
           </p>
         )}
+      </section>
+
+      <section className={auth.demo} aria-label="Demo">
+        <div className={auth.demoCopy}>
+          <p className={auth.demoTitle}>Just looking?</p>
+          <p className="t-secondary">
+            Open a read-only demo account with six weeks of sample training.
+          </p>
+        </div>
+        <Button variant="secondary" onClick={startDemo} disabled={busy || checking}>
+          Explore the demo
+        </Button>
       </section>
     </div>
   );

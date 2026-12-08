@@ -52,7 +52,12 @@ if [[ -f out/squat/index.html ]]; then
   done
 fi
 
-bash "$ROOT/scripts/ensure-cloudfront-spa.sh"
+# Updating the CloudFront Function needs extra IAM permissions. Don't let a
+# failure here skip the cache invalidation below: the files are already live.
+if ! bash "$ROOT/scripts/ensure-cloudfront-spa.sh"; then
+  echo "WARNING: could not update the CloudFront URL-rewrite function (see error above)." >&2
+  echo "         Squat deep links such as /squat/workout/<id> may 403 until it is published." >&2
+fi
 
 if [[ -n "$DIST" ]]; then
   aws cloudfront create-invalidation \

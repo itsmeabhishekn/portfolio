@@ -11,6 +11,7 @@ import { decimalToNumber } from '../common/domain-map.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { WorkoutsService } from '../workouts/workouts.service.js';
 import type { UpdateSetDto } from './dto/update-set.dto.js';
+import type { UpdateSessionExerciseDto } from './dto/update-session-exercise.dto.js';
 import type { WorkoutSessionResponseDto } from './dto/session-response.dto.js';
 import { toSessionDto } from './session.mapper.js';
 
@@ -135,6 +136,10 @@ export class WorkoutSessionsService {
       throw new ConflictException('Workout session is not in progress');
     }
 
+    if (row.sessionExercise.skippedAt) {
+      throw new ConflictException('This lift was skipped');
+    }
+
     const nextWeight =
       dto.weightKg !== undefined ? dto.weightKg : decimalToNumber(row.weightKg);
     const nextReps = dto.reps !== undefined ? dto.reps : row.reps;
@@ -155,6 +160,60 @@ export class WorkoutSessionsService {
           ? { completedAt: row.completedAt ?? new Date() }
           : {}),
         ...(dto.completed === false ? { completedAt: null } : {}),
+      },
+    });
+
+    return this.getById(sessionId, currentUserId);
+  }
+
+  async updateExercise(
+    sessionId: string,
+    sessionExerciseId: string,
+    currentUserId: string,
+    dto: UpdateSessionExerciseDto,
+  ): Promise<WorkoutSessionResponseDto> {
+    if (dto.skipped === undefined && dto.exerciseId === undefined) {
+      throw new BadRequestException('Provide skipped or exerciseId');
+    }
+
+    const row = await this.prisma.sessionExercise.findFirst({
+      where: {
+        id: sessionExerciseId,
+        sessionId,
+        session: { userId: currentUserId },
+      },
+      include: { session: true },
+    });
+
+    if (!row) {
+      throw new NotFoundException('Exercise not found');
+    }
+
+    if (row.session.status !== 'IN_PROGRESS') {
+      throw new ConflictException('Workout session is not in progress');
+    }
+
+    if (dto.exerciseId !== undefined) {
+      const exercise = await this.prisma.exercise.findUnique({
+        where: { id: dto.exerciseId },
+        select: { id: true },
+      });
+      if (!exercise) {
+        throw new NotFoundException('Exercise not found');
+      }
+    }
+
+    await this.prisma.sessionExercise.update({
+      where: { id: row.id },
+      data: {
+        ...(dto.exerciseId !== undefined ? { exerciseId: dto.exerciseId } : {}),
+        ...(dto.exerciseId !== undefined && dto.skipped === undefined
+          ? { skippedAt: null }
+          : {}),
+        ...(dto.skipped === true
+          ? { skippedAt: row.skippedAt ?? new Date() }
+          : {}),
+        ...(dto.skipped === false ? { skippedAt: null } : {}),
       },
     });
 
@@ -185,10 +244,14 @@ export class WorkoutSessionsService {
         throw new ConflictException('Workout session is not in progress');
       }
 
-      const sets = session.exercises.flatMap((item) => item.sets);
-      if (sets.length === 0 || sets.some((set) => set.completedAt === null)) {
+      const active = session.exercises.filter((item) => item.skippedAt == null);
+      const sets = active.flatMap((item) => item.sets);
+      if (
+        active.length > 0 &&
+        (sets.length === 0 || sets.some((set) => set.completedAt === null))
+      ) {
         throw new BadRequestException(
-          'Complete all sets before finishing this workout',
+          'Complete or skip remaining lifts before finishing this workout',
         );
       }
 

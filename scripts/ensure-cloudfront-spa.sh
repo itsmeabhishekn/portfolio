@@ -40,10 +40,12 @@ config = json.dumps({"Comment": "Rewrite Squat SPA routes to /squat/index.html",
 def aws(*args, raw=False):
     result = subprocess.run(
         ["aws", "cloudfront", *args, "--output", "json"],
-        check=True,
         capture_output=True,
         text=True,
     )
+    if result.returncode != 0:
+        sys.stderr.write(result.stderr)
+        sys.exit(result.returncode)
     if raw:
         return result.stdout
     if not result.stdout.strip():

@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/feedback/Spinner";
 import { Button } from "@/components/ui";
 import { paths } from "@/config/paths";
 import { UpcomingSwitcher } from "@/features/dashboard/UpcomingSwitcher";
+import { ReplaceLiftSheet } from "@/features/workouts/ReplaceLiftSheet";
 import { RestTimer } from "@/features/workouts/RestTimer";
 import { SetRow } from "@/features/workouts/SetRow";
 import {
@@ -21,7 +22,7 @@ import { formatMuscleGroup } from "@/lib/workoutMeta";
 import { api } from "@/services/api";
 import { ApiError, loadFailureCopy } from "@/services/api/client";
 import type { SessionBlock, SessionDetail } from "@/services/api/map";
-import type { PerformedSet } from "@/types/domain";
+import type { Exercise, PerformedSet } from "@/types/domain";
 import styles from "./active.module.css";
 
 interface Cursor {
@@ -31,7 +32,11 @@ interface Cursor {
 
 function firstIncomplete(blocks: readonly SessionBlock[]): Cursor | null {
   for (let exerciseIndex = 0; exerciseIndex < blocks.length; exerciseIndex += 1) {
-    const sets = blocks[exerciseIndex]?.sets ?? [];
+    const block = blocks[exerciseIndex];
+    if (!block || block.skipped) {
+      continue;
+    }
+    const sets = block.sets;
     for (let setIndex = 0; setIndex < sets.length; setIndex += 1) {
       if (!sets[setIndex]?.completed) {
         return { exerciseIndex, setIndex };
@@ -41,8 +46,17 @@ function firstIncomplete(blocks: readonly SessionBlock[]): Cursor | null {
   return null;
 }
 
-function allSets(blocks: readonly SessionBlock[]): PerformedSet[] {
-  return blocks.flatMap((block) => [...block.sets]);
+function nextActive(
+  blocks: readonly SessionBlock[],
+  fromIndex: number,
+): SessionBlock | undefined {
+  return blocks.slice(fromIndex + 1).find((block) => !block.skipped);
+}
+
+function remainingSets(blocks: readonly SessionBlock[]): PerformedSet[] {
+  return blocks
+    .filter((block) => !block.skipped)
+    .flatMap((block) => [...block.sets]);
 }
 
 function elapsedMinutes(detail: SessionDetail): number | null {
@@ -77,8 +91,10 @@ export function ActiveWorkoutPage() {
     rpe: null,
   });
   const [draftSetId, setDraftSetId] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"set" | "workout" | null>(null);
+  const [busy, setBusy] = useState<"set" | "workout" | "lift" | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [replaceOpen, setReplaceOpen] = useState(false);
+  const [catalog, setCatalog] = useState<readonly Exercise[] | null>(null);
 
   const live =
     patched && sessionId && patched.session.id === sessionId ? patched : data;
@@ -164,6 +180,63 @@ export function ActiveWorkoutPage() {
     }
   };
 
+  const patchLift = async (
+    sessionExerciseId: string,
+    input: { skipped?: boolean; exerciseId?: string },
+  ) => {
+    if (!sessionId || busy) {
+      return;
+    }
+    setBusy("lift");
+    setSaveError(null);
+    try {
+      const next = await api.sessions.updateSessionExercise(
+        sessionId,
+        sessionExerciseId,
+        input,
+      );
+      setPatched(next);
+      setReplaceOpen(false);
+      timer.skip();
+    } catch (caught: unknown) {
+      const message =
+        caught instanceof ApiError
+          ? caught.message
+          : "We couldn't update that lift. Try again.";
+      setSaveError(message);
+      pushToast(message, "error");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const skipLift = (block: SessionBlock) => {
+    if (
+      !window.confirm(
+        `Skip ${block.exercise.name}? You can finish the workout without logging it.`,
+      )
+    ) {
+      return;
+    }
+    void patchLift(block.item.id, { skipped: true });
+  };
+
+  const openReplace = async () => {
+    if (busy) {
+      return;
+    }
+    setBusy("lift");
+    try {
+      const list = catalog ?? (await api.exercises.listExercises());
+      setCatalog(list);
+      setReplaceOpen(true);
+    } catch {
+      pushToast("Couldn't load the catalog.", "error");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   if ((loading && !live) || !sessionId) {
     return (
       <div className={styles.skeleton} aria-busy="true">
@@ -179,11 +252,15 @@ export function ActiveWorkoutPage() {
     return <LoadError title={copy.title} body={copy.body} onRetry={reload} />;
   }
 
-  const completedSets = allSets(live.blocks).filter((set) => set.completed).length;
-  const totalSets = allSets(live.blocks).length;
+  const completedSets = remainingSets(live.blocks).filter(
+    (set) => set.completed,
+  ).length;
+  const totalSets = remainingSets(live.blocks).length;
   const allLogged = cursor === null;
   const finished = live.session.status === "completed";
-  const nextBlock = cursor ? live.blocks[cursor.exerciseIndex + 1] : undefined;
+  const nextBlock = cursor
+    ? nextActive(live.blocks, cursor.exerciseIndex)
+    : undefined;
   const duration = elapsedMinutes(live);
 
   if (finished) {
@@ -251,6 +328,9 @@ export function ActiveWorkoutPage() {
             <p className="t-secondary">
               {formatMuscleGroup(block.exercise.muscleGroup)}
             </p>
+            {block.exercise.name !== block.plannedName ? (
+              <p className="t-meta">Swapped in for {block.plannedName}</p>
+            ) : null}
           </div>
 
           <div className={styles.sets}>
@@ -285,6 +365,24 @@ export function ActiveWorkoutPage() {
               >
                 {busy === "set" ? "Saving…" : "Complete set"}
               </Button>
+              <div className={styles.liftActions}>
+                <Button
+                  variant="secondary"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    void openReplace();
+                  }}
+                >
+                  {busy === "lift" ? "Working…" : "Replace lift"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={busy !== null}
+                  onClick={() => skipLift(block)}
+                >
+                  Skip lift
+                </Button>
+              </div>
             </div>
           ) : null}
         </section>
@@ -323,6 +421,19 @@ export function ActiveWorkoutPage() {
           onPause={timer.pause}
           onResume={timer.resume}
           onSkip={timer.skip}
+        />
+      ) : null}
+
+      {block && catalog ? (
+        <ReplaceLiftSheet
+          open={replaceOpen}
+          current={block.exercise}
+          exercises={catalog}
+          busy={busy !== null}
+          onClose={() => setReplaceOpen(false)}
+          onPick={(exerciseId) => {
+            void patchLift(block.item.id, { exerciseId });
+          }}
         />
       ) : null}
     </div>

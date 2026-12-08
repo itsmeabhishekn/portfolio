@@ -10,7 +10,7 @@ import {
   decimalToNumber,
   toApiSessionStatus,
 } from '../common/domain-map.js';
-import { toWorkoutExerciseDto } from '../workouts/workout.mapper.js';
+import { toExerciseDto, toWorkoutExerciseDto } from '../workouts/workout.mapper.js';
 import type {
   SessionExerciseResponseDto,
   SetResponseDto,
@@ -44,12 +44,13 @@ function toSessionExerciseDto(
   return {
     id: item.id,
     order: item.order,
-    exercise: toWorkoutExerciseDto(item.workoutExercise).exercise,
+    exercise: toExerciseDto(item.exercise),
     prescription: toWorkoutExerciseDto(item.workoutExercise),
     sets: item.sets
       .slice()
       .sort((a, b) => a.setNumber - b.setNumber)
       .map(toSetDto),
+    skipped: item.skippedAt != null,
   };
 }
 

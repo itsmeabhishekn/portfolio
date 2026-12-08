@@ -73,6 +73,27 @@ export async function updateSet(
   return cacheSession(detail);
 }
 
+export interface UpdateSessionExerciseInput {
+  skipped?: boolean;
+  exerciseId?: string;
+}
+
+export async function updateSessionExercise(
+  sessionId: string,
+  sessionExerciseId: string,
+  input: UpdateSessionExerciseInput,
+): Promise<SessionDetail> {
+  const detail = await apiRequest(
+    `/workout-sessions/${sessionId}/exercises/${sessionExerciseId}`,
+    {
+      method: "PATCH",
+      body: input,
+      parse: parseSessionDetail,
+    },
+  );
+  return cacheSession(detail);
+}
+
 export async function completeSession(
   sessionId: string,
 ): Promise<SessionDetail> {

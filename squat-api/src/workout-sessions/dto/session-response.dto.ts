@@ -43,6 +43,9 @@ export class SessionExerciseResponseDto {
 
   @ApiProperty({ type: [SetResponseDto] })
   sets: SetResponseDto[];
+
+  @ApiProperty()
+  skipped: boolean;
 }
 
 export class WorkoutSessionResponseDto {

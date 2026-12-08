@@ -446,6 +446,105 @@ describe('Squat API e2e', () => {
     expect(foreign.status).toBe(404);
   });
 
+  it('skips a lift so the session can finish without logging it', async () => {
+    await clearOwnerSessions();
+
+    const started = await post(
+      `/api/v1/workouts/${seedIds.workoutPush}/sessions`,
+    );
+    expect(started.status).toBe(200);
+    const sessionId = started.body.data.id as string;
+    const lifts = started.body.data.exercises as {
+      id: string;
+      skipped: boolean;
+      exercise: { name: string };
+      sets: { id: string }[];
+    }[];
+    const last = lifts.at(-1);
+    expect(last?.exercise.name).toBe('Tricep Pushdown');
+
+    const skipped = await patch(
+      `/api/v1/workout-sessions/${sessionId}/exercises/${last?.id}`,
+    ).send({ skipped: true });
+    expect(skipped.status).toBe(200);
+    const skippedLift = (
+      skipped.body.data.exercises as { skipped: boolean; exercise: { name: string } }[]
+    ).at(-1);
+    expect(skippedLift?.skipped).toBe(true);
+    expect(skippedLift?.exercise.name).toBe('Tricep Pushdown');
+
+    const blockedSet = await patch(
+      `/api/v1/workout-sessions/${sessionId}/sets/${last?.sets[0]?.id}`,
+    ).send({ weightKg: 20, reps: 12, completed: true });
+    expect(blockedSet.status).toBe(409);
+
+    const tooSoon = await post(
+      `/api/v1/workout-sessions/${sessionId}/complete`,
+    );
+    expect(tooSoon.status).toBe(400);
+
+    for (const lift of lifts.slice(0, -1)) {
+      const response = await patch(
+        `/api/v1/workout-sessions/${sessionId}/exercises/${lift.id}`,
+      ).send({ skipped: true });
+      expect(response.status).toBe(200);
+    }
+
+    const completed = await post(
+      `/api/v1/workout-sessions/${sessionId}/complete`,
+    );
+    expect(completed.status).toBe(200);
+    expect(completed.body.data.status).toBe('completed');
+  });
+
+  it('swaps a programmed lift for another catalog exercise', async () => {
+    await clearOwnerSessions();
+
+    const started = await post(
+      `/api/v1/workouts/${seedIds.workoutPush}/sessions`,
+    );
+    expect(started.status).toBe(200);
+    const sessionId = started.body.data.id as string;
+    const first = started.body.data.exercises[0] as {
+      id: string;
+      skipped: boolean;
+      exercise: { name: string };
+      prescription: { exercise: { name: string } };
+      sets: { id: string }[];
+    };
+    expect(first.exercise.name).toBe('Barbell Bench Press');
+    expect(first.sets).toHaveLength(4);
+
+    const inclineId = '44444444-4444-4444-8444-444444444403';
+    const swapped = await patch(
+      `/api/v1/workout-sessions/${sessionId}/exercises/${first.id}`,
+    ).send({ exerciseId: inclineId });
+    expect(swapped.status).toBe(200);
+    const live = swapped.body.data.exercises[0] as {
+      skipped: boolean;
+      exercise: { id: string; name: string };
+      prescription: { exercise: { name: string } };
+      sets: { id: string }[];
+    };
+    expect(live.exercise.id).toBe(inclineId);
+    expect(live.exercise.name).toBe('Incline Dumbbell Press');
+    expect(live.prescription.exercise.name).toBe('Barbell Bench Press');
+    expect(live.skipped).toBe(false);
+    expect(live.sets).toHaveLength(4);
+
+    const logged = await patch(
+      `/api/v1/workout-sessions/${sessionId}/sets/${live.sets[0].id}`,
+    ).send({ weightKg: 32.5, reps: 8, completed: true });
+    expect(logged.status).toBe(200);
+    expect(logged.body.data.exercises[0].sets[0].completed).toBe(true);
+
+    const foreign = await patch(
+      `/api/v1/workout-sessions/${sessionId}/exercises/${first.id}`,
+      otherToken,
+    ).send({ skipped: true });
+    expect(foreign.status).toBe(404);
+  });
+
   async function clearOwnerSessions(): Promise<void> {
     await prisma.set.deleteMany({
       where: {

@@ -10,12 +10,21 @@ export const navLinks = [
 export const site = {
   name: "Abhishek N",
   role: "Backend Engineer",
-  headline: "I design and ship reliable backend systems for product teams.",
-  location: "India",
-  availability: "Open to work",
+  headline:
+    "I build backend systems that stay calm under load: APIs, event-driven services and the data layer underneath them.",
+  location: "Kerala, India",
+  availability: "Open to backend roles · On-site or remote",
   url: "https://abhishekn.dev",
-  resumeHref: "/Abhishe_N_SDE.pdf",
+  resumeHref: "/Abhishek_N_SDE.pdf",
 };
+
+/** Hero proof strip. Each figure is from the resume. */
+export const proofPoints = [
+  { value: "3+ yrs", label: "shipping backend in production" },
+  { value: "~30%", label: "lower API latency with Redis caching" },
+  { value: "~50%", label: "faster reads via MongoDB replica sets" },
+  { value: "~60%", label: "faster deploys after containerizing" },
+];
 
 export type SkillGroup = {
   title: string;
@@ -28,20 +37,24 @@ export const skillGroups: SkillGroup[] = [
     items: ["JavaScript", "TypeScript", "Python", "Java"],
   },
   {
-    title: "Frontend",
-    items: ["Angular", "React", "Bootstrap"],
-  },
-  {
     title: "Backend",
-    items: ["Node.js", "NestJS", "Express.js", "Spring Boot"],
+    items: ["Node.js", "NestJS", "Express.js", "REST", "JWT / OAuth", "Spring Boot"],
   },
   {
-    title: "Databases",
-    items: ["MongoDB", "Redis"],
+    title: "Data & messaging",
+    items: ["PostgreSQL", "MongoDB", "Redis", "Kafka", "Prisma", "Supabase"],
   },
   {
     title: "Infrastructure",
-    items: ["Docker", "Kafka", "Git", "Linux", "Postman"],
+    items: ["Docker", "AWS (EC2, S3, CloudFront)", "GitHub Actions", "Jenkins", "Linux", "Bash"],
+  },
+  {
+    title: "Quality & tooling",
+    items: ["Jest", "Swagger / OpenAPI", "Postman", "Git"],
+  },
+  {
+    title: "Frontend",
+    items: ["Angular", "React", "Next.js", "Bootstrap"],
   },
 ];
 
@@ -51,6 +64,7 @@ export type ExperienceEntry = {
   location?: string;
   period: string;
   highlights: string[];
+  stack?: string[];
 };
 
 export const experience: ExperienceEntry[] = [
@@ -60,63 +74,39 @@ export const experience: ExperienceEntry[] = [
     location: "Kerala, India",
     period: "May 2025 – Feb 2026",
     highlights: [
-      "Implemented JWT authentication and payment gateway integration to improve login reliability and transaction stability",
-      "Built and maintained the CRM backend with Odoo ERP integration, cutting manual updates by ~25%",
-      "Introduced Redis caching and query optimization, reducing database query times by 15–20%",
-      "Automated recurring work with cron jobs and notification services to improve operational reliability",
+      "Introduced Redis caching and query optimisation, cutting database query times by 15–20%",
+      "Built and maintained the CRM backend with Odoo ERP integration, reducing manual updates by ~25%",
+      "Implemented JWT authentication and payment gateway integration, improving login reliability and transaction stability",
+      "Automated recurring operations with cron jobs and notification services",
     ],
+    stack: ["Node.js", "Redis", "JWT", "Odoo ERP", "Payments", "Cron"],
   },
   {
     company: "Techgencia Private Limited",
+    role: "Full-Stack Developer",
+    location: "Kerala, India",
     period: "Sep 2023 – Feb 2025",
     highlights: [
-      "Reduced API latency ~30% with Redis caching on high-traffic paths",
-      "Designed Kafka-based event flows between services",
-      "Shipped Node.js integrations for Firebase and Stripe payments",
+      "Added Redis caching and rate limiting, reducing API latency ~30% and failed requests ~20%",
+      "Designed a Kafka event-driven architecture with retries and backpressure for fault-tolerant processing",
+      "Configured MongoDB replica sets, improving read performance ~50% with high availability",
+      "Containerized services with Docker, cutting deployment time ~60%",
+      "Built Node.js services for Firebase notifications and Stripe payments across multiple apps",
       "Improved LCP ~20% on an Angular soccer league application",
-      "Configured MongoDB replica sets and Dockerized services for deployment",
     ],
+    stack: ["Node.js", "Kafka", "Redis", "MongoDB", "Docker", "Stripe", "Firebase", "Angular"],
   },
   {
     company: "NeST Digital",
+    role: "Software Engineer Trainee",
+    location: "Kerala, India",
     period: "Aug 2022 – Aug 2023",
     highlights: [
-      "Migrated a legacy desktop application to an Angular web app",
-      "Built NestJS APIs with Stripe and Kafka integrations",
-      "Delivered responsive Angular interfaces for production workflows",
+      "Built NestJS backend services (10+ endpoints) for a charging-station management system, with Stripe payments and Kafka for high-throughput data streams",
+      "Led the proof of concept and migration of a legacy desktop app to Angular with a Node.js backend; Jenkins automation cut deployment time ~40%",
+      "Delivered 15+ responsive Angular pages integrated with REST APIs",
     ],
-  },
-];
-
-export type Project = {
-  id: string;
-  title: string;
-  summary: string;
-  stack: string[];
-  architecture: string[];
-  href?: string;
-};
-
-export const featuredProjects: Project[] = [
-  {
-    id: "dms",
-    title: "Delivery Management System",
-    summary:
-      "End-to-end logistics platform with decoupled services, resilient messaging, and aggressive caching at the edge of the domain.",
-    stack: [
-      "React",
-      "Node.js",
-      "Microservices",
-      "AWS EC2",
-      "Kafka",
-      "Redis",
-      "Docker",
-    ],
-    architecture: [
-      "React frontend with Node microservices",
-      "Kafka for event-driven coordination",
-      "Redis caching and Dockerized deploy on AWS EC2",
-    ],
+    stack: ["NestJS", "Kafka", "Stripe", "Docker", "Jenkins", "Angular"],
   },
 ];
 
@@ -146,17 +136,17 @@ export const education: EducationEntry[] = [
 ];
 
 export const about = {
-  body: "I'm Abhishek N, a backend engineer in India focused on Node.js, NestJS, and distributed systems. I care about reliability, clear service boundaries, and APIs that stay calm under load — from Kafka event flows to Redis caching and production deploys. Open to backend roles, platform work, and selected freelance systems projects.",
+  body: "I'm Abhishek N, a backend engineer in Kerala focused on Node.js, NestJS and distributed systems. Over three years and three product companies I've shipped Kafka event flows, Redis caching, payment integrations and production deploys. Outside work I run my own small production systems end to end (schema, API, auth, scheduled jobs, infrastructure), and each one is written up below with a live demo. Open to backend and platform roles.",
   stats: [
-    { value: "3+", label: "Years experience" },
+    { value: "3+", label: "Years in production" },
     { value: "3", label: "Product companies" },
-    { value: "Backend", label: "Primary focus" },
+    { value: "4", label: "Systems I run end to end" },
   ],
 };
 
 export const contact = {
   email: "codebyabhishekn@gmail.com",
-  phone: "+91 **********",
+  phone: "+91 75598 96375",
   blurb:
     "Open to backend and platform roles. If you are building systems that need careful architecture, let's talk.",
 };

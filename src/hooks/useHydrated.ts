@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
-/** Avoid SSR painting Framer Motion's opacity:0 initial state. */
+const subscribe = () => () => {};
+
+/**
+ * Avoid SSR painting Framer Motion's opacity:0 initial state.
+ * False during the server render and hydration, true afterwards.
+ */
 export function useHydrated() {
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => {
-    setHydrated(true);
-  }, []);
-  return hydrated;
+  return useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
 }

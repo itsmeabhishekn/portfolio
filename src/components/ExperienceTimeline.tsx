@@ -61,6 +61,18 @@ export function ExperienceTimeline() {
                   </li>
                 ))}
               </ul>
+              {job.stack?.length ? (
+                <ul className="mt-5 flex flex-wrap gap-1.5" aria-label="Technologies">
+                  {job.stack.map((tech) => (
+                    <li
+                      key={tech}
+                      className="rounded-full bg-[var(--elevated)] px-2.5 py-1 text-xs font-medium text-[var(--foreground)]"
+                    >
+                      {tech}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </motion.li>
           ))}
         </ol>

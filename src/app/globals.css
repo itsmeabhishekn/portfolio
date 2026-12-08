@@ -108,6 +108,7 @@ body {
 
 .btn-secondary {
   display: inline-flex;
+  gap: 0.5rem;
   align-items: center;
   height: 3rem;
   padding-inline: 1.5rem;
@@ -128,4 +129,73 @@ body {
   border-color: var(--border-strong);
   box-shadow: var(--shadow-md);
   transform: translateY(-1px);
+}
+
+/* "Back to apps" bar shown inside the side apps (see components/AppsBar.tsx).
+   Each app root sets --apps-bar-max to line up with its own page width. */
+.apps-bar {
+  box-sizing: border-box;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0
+    max(1rem, env(safe-area-inset-left));
+}
+
+.apps-bar-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: var(--apps-bar-max, 64rem);
+  margin: 0 auto;
+  font-size: 0.8125rem;
+  line-height: 1;
+}
+
+.apps-bar .apps-bar-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  padding: 0 0.75rem;
+  border: 1px solid color-mix(in oklab, currentColor 14%, transparent);
+  border-radius: 999px;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  opacity: 0.78;
+  transition:
+    opacity 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.apps-bar .apps-bar-link:hover,
+.apps-bar .apps-bar-link:focus-visible {
+  opacity: 1;
+  background: color-mix(in oklab, currentColor 7%, transparent);
+}
+
+.apps-bar .apps-bar-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.apps-bar-link svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.apps-bar-current {
+  opacity: 0.55;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.apps-bar-home {
+  margin-left: auto;
+}
+
+/* The bar already clears the notch, so the page below only needs a small gap. */
+.apps-bar + .htr-page,
+.apps-bar + .jt-page {
+  padding-top: 1rem;
 }

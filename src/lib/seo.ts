@@ -16,6 +16,14 @@ export function getSiteUrl(): string {
   return site.url;
 }
 
+/** Social preview image (see app/og.png/route.tsx). */
+export const OG_IMAGE = {
+  url: "/og.png",
+  width: 1200,
+  height: 630,
+  alt: `${site.name}, ${site.role}`,
+};
+
 export function isIndexable(): boolean {
   const context = process.env.CONTEXT;
   return context !== "deploy-preview" && context !== "branch-deploy";
@@ -24,7 +32,7 @@ export function isIndexable(): boolean {
 export const seo = {
   title: `${site.name} — ${site.role} | Node.js, NestJS`,
   description:
-    "Abhishek N is a backend engineer in India focused on Node.js, NestJS, Kafka, Redis, and reliable distributed systems. Open to backend roles and product work.",
+    "Abhishek N is a backend engineer in Kerala, India building Node.js and NestJS APIs, Kafka event flows and PostgreSQL/Redis data layers. Case studies with live demos. Open to backend roles.",
   keywords: [
     "Abhishek N",
     "Abhishek Codes",
@@ -47,7 +55,7 @@ export function personJsonLd(url: string) {
     givenName: "Abhishek",
     familyName: "N",
     url,
-    image: `${url}/opengraph-image`,
+    image: `${url}${OG_IMAGE.url}`,
     jobTitle: site.role,
     description: about.body,
     email: contact.email,
@@ -64,7 +72,9 @@ export function websiteJsonLd(url: string) {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: `${site.name} — ${site.role}`,
+    // Google shows this as the site name in results: short and consistent.
+    name: site.name,
+    alternateName: ["abhishekn.dev", "itsmeabhishekn"],
     url,
     description: seo.description,
     inLanguage: "en",

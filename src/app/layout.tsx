@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, JetBrains_Mono, Outfit } from "next/font/google";
 import { site } from "@/data/portfolio";
-import { getSiteUrl, isIndexable, seo } from "@/lib/seo";
+import { getSiteUrl, isIndexable, OG_IMAGE, seo } from "@/lib/seo";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -43,7 +43,9 @@ export const metadata: Metadata = {
   category: "technology",
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "48x48" },
+      // ICO first for old browsers; modern ones pick the SVG (sharp at any size).
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/icon.svg", type: "image/svg+xml" },
       { url: "/icon.png", type: "image/png", sizes: "192x192" },
     ],
     apple: [
@@ -73,9 +75,10 @@ export const metadata: Metadata = {
   openGraph: {
     type: "profile",
     url: "/",
-    siteName: `${site.name} — ${site.role}`,
+    siteName: site.name,
     title: seo.title,
     description: seo.description,
+    images: [OG_IMAGE],
     locale: "en_IN",
     firstName: "Abhishek",
     lastName: "N",
@@ -85,6 +88,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: seo.title,
     description: seo.description,
+    images: [OG_IMAGE.url],
   },
   ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
     ? {

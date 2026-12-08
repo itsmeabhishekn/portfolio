@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Menu, X } from "lucide-react";
+import { Download, Menu, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { navLinks, site } from "@/data/portfolio";
 
@@ -27,12 +27,14 @@ export function Navbar() {
           : "border-transparent bg-transparent"
       }`}
     >
+      {/* Keep the menu out of Google's result snippets. */}
+      <div data-nosnippet="">
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <a
           href="#hero"
           className="font-display text-base font-semibold tracking-tight text-[var(--foreground)]"
         >
-          {site.name}
+          {site.name}{" "}
           <span className="ml-2 hidden text-xs font-medium uppercase tracking-[0.14em] text-[var(--muted)] sm:inline">
             {site.role}
           </span>
@@ -44,6 +46,14 @@ export function Navbar() {
               {l.label}
             </a>
           ))}
+          <a
+            href={site.resumeHref}
+            download
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3.5 py-1.5 text-sm font-medium text-[var(--foreground)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden />
+            Resume
+          </a>
         </div>
 
         <button
@@ -77,10 +87,19 @@ export function Navbar() {
                   {l.label}
                 </a>
               ))}
+              <a
+                href={site.resumeHref}
+                download
+                className="rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--accent)] hover:bg-[var(--elevated)]"
+                onClick={() => setOpen(false)}
+              >
+                Download resume
+              </a>
             </div>
           </motion.div>
         ) : null}
       </AnimatePresence>
+      </div>
     </header>
   );
 }

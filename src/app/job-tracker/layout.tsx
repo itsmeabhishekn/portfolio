@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@job-tracker/styles.css";
+import { AppsBar } from "@/components/AppsBar";
+import { FOCUS_QUOTE } from "@/data/apps";
 
 export const viewport: Viewport = {
   themeColor: "#f2f0eb",
@@ -18,5 +20,10 @@ export default function JobTrackerLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return <div className="jt-root">{children}</div>;
+  return (
+    <div className="jt-root">
+      <AppsBar current="job-tracker" quote={FOCUS_QUOTE} />
+      {children}
+    </div>
+  );
 }

@@ -1,10 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import type { Session } from "@supabase/supabase-js";
+import { DemoBanner } from "@/components/DemoBanner";
+import { DEMO_READ_ONLY_NOTICE, isDemoUrl, setDemoUrl, subscribeDemo } from "@/lib/demo";
 import { ForgeDashboard } from "@htracker/components/ForgeDashboard";
 import { allowedEmail, htrackerRedirectUrl, isConfigured } from "@htracker/lib/config";
 import { addDays, dayKey, monthStart } from "@htracker/lib/dates";
+import { demoHabitBoard } from "@htracker/lib/demo-data";
 import { XP_PER_CHECK } from "@htracker/lib/stats";
 import { getSupabase } from "@htracker/lib/supabase";
 import type { Checkin, Habit } from "@htracker/lib/types";
@@ -23,6 +33,29 @@ export function HtrackerApp() {
   const [busy, setBusy] = useState(false);
 
   const today = dayKey();
+
+  // Read-only demo (?demo=1): sample data instead of Supabase, writes refused.
+  const demo = useSyncExternalStore(subscribeDemo, isDemoUrl, () => false);
+  const demoBoard = useMemo(() => (demo ? demoHabitBoard(today) : null), [demo, today]);
+  const view = demoBoard ?? { habits, checkins, xp };
+  const shownStatus: Status = demo ? "ready" : status;
+
+  function startDemo() {
+    setMessage("");
+    setDemoUrl(true);
+  }
+
+  function exitDemo() {
+    // The auth effect re-subscribes and puts the signed-in board back.
+    setMessage("");
+    setDemoUrl(false);
+  }
+
+  /** True (and explains why) when a write must be refused in demo mode. */
+  function blockedByDemo() {
+    if (demo) setMessage(DEMO_READ_ONLY_NOTICE);
+    return demo;
+  }
 
   const load = useCallback(
     async (userId: string) => {
@@ -77,10 +110,10 @@ export function HtrackerApp() {
   );
 
   useEffect(() => {
-    if (!supabase) {
-      setStatus("setup");
-      return;
-    }
+    if (demo) return;
+
+    // No client means no keys, and the initial status is already "setup".
+    if (!supabase) return;
 
     const {
       data: { subscription },
@@ -104,7 +137,7 @@ export function HtrackerApp() {
     return () => {
       subscription.unsubscribe();
     };
-  }, [load, supabase]);
+  }, [demo, load, supabase]);
 
   async function signIn() {
     if (!supabase) return;
@@ -124,12 +157,17 @@ export function HtrackerApp() {
   }
 
   async function signOut() {
+    if (demo) {
+      exitDemo();
+      return;
+    }
     if (!supabase) return;
     await supabase.auth.signOut();
   }
 
   async function addHabit(event: FormEvent) {
     event.preventDefault();
+    if (blockedByDemo()) return;
     if (!supabase || !session) return;
     const name = draft.trim();
     if (!name) return;
@@ -138,7 +176,7 @@ export function HtrackerApp() {
     const { error } = await supabase.from("habits").insert({
       user_id: session.user.id,
       name,
-      sort_order: habits.length,
+      sort_order: habits.reduce((max, habit) => Math.max(max, habit.sort_order + 1), 0),
     });
     setBusy(false);
     if (error) {
@@ -150,6 +188,7 @@ export function HtrackerApp() {
   }
 
   async function toggle(habitId: string, day: string) {
+    if (blockedByDemo()) return;
     if (!supabase || !session) return;
     const existing = checkins.find(
       (row) => row.habit_id === habitId && row.day === day,
@@ -180,11 +219,86 @@ export function HtrackerApp() {
     await load(session.user.id);
   }
 
+  async function reorderHabits(orderedIds: string[]) {
+    if (blockedByDemo()) return;
+    if (!supabase || !session) return;
+    const byId = new Map(habits.map((habit) => [habit.id, habit]));
+    const next = orderedIds
+      .map((id, index) => {
+        const habit = byId.get(id);
+        return habit ? { ...habit, sort_order: index } : null;
+      })
+      .filter((habit): habit is Habit => habit !== null);
+    const changed = next.filter(
+      (habit) => byId.get(habit.id)?.sort_order !== habit.sort_order,
+    );
+
+    setHabits(next);
+    if (changed.length === 0) return;
+
+    setBusy(true);
+    const results = await Promise.all(
+      changed.map((habit) =>
+        supabase
+          .from("habits")
+          .update({ sort_order: habit.sort_order })
+          .eq("id", habit.id)
+          .eq("user_id", session.user.id),
+      ),
+    );
+    setBusy(false);
+    const failed = results.find((result) => result.error);
+    if (failed?.error) {
+      setMessage(failed.error.message);
+      await load(session.user.id);
+    }
+  }
+
+  async function renameHabit(habitId: string, name: string) {
+    if (blockedByDemo()) return;
+    if (!supabase || !session) return;
+    const trimmed = name.trim();
+    if (!trimmed) return;
+
+    setBusy(true);
+    const { error } = await supabase
+      .from("habits")
+      .update({ name: trimmed })
+      .eq("id", habitId)
+      .eq("user_id", session.user.id);
+    setBusy(false);
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+    setHabits((rows) =>
+      rows.map((row) => (row.id === habitId ? { ...row, name: trimmed } : row)),
+    );
+  }
+
+  async function deleteHabit(habitId: string) {
+    if (blockedByDemo()) return;
+    if (!supabase || !session) return;
+
+    setBusy(true);
+    const { error } = await supabase
+      .from("habits")
+      .delete()
+      .eq("id", habitId)
+      .eq("user_id", session.user.id);
+    setBusy(false);
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+    await load(session.user.id);
+  }
+
   return (
     <main className="htr-page">
-      {status === "boot" ? <p className="htr-meta">Loading the board…</p> : null}
+      {shownStatus === "boot" ? <p className="htr-meta">Loading the board…</p> : null}
 
-      {status === "setup" ? (
+      {shownStatus === "setup" ? (
         <section className="htr-gate">
           <p className="htr-kicker">Habit Logs</p>
           <h1>Supabase keys are missing</h1>
@@ -192,21 +306,29 @@ export function HtrackerApp() {
             Copy <code>.env.example</code> to <code>.env.local</code>, paste your
             project URL and anon key, then restart <code>npm run dev</code>.
           </p>
-        </section>
-      ) : null}
-
-      {status === "guest" ? (
-        <section className="htr-gate">
-          <p className="htr-kicker">Habit Logsa</p>
-          <h1>Continue your run</h1>
-          <p>Sign in with the Google account on the allowlist.</p>
-          <button className="htr-btn" type="button" onClick={() => void signIn()} disabled={busy}>
-            Continue with Google
+          <button className="htr-btn htr-btn-ghost" type="button" onClick={startDemo}>
+            Explore the demo
           </button>
         </section>
       ) : null}
 
-      {status === "blocked" ? (
+      {shownStatus === "guest" ? (
+        <section className="htr-gate">
+          <p className="htr-kicker">Habit Logs</p>
+          <h1>Continue your run</h1>
+          <p>Sign in with the Google account on the allowlist.</p>
+          <div className="htr-gate-actions">
+            <button className="htr-btn" type="button" onClick={() => void signIn()} disabled={busy}>
+              Continue with Google
+            </button>
+            <button className="htr-btn htr-btn-ghost" type="button" onClick={startDemo}>
+              Explore the demo
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {shownStatus === "blocked" ? (
         <section className="htr-gate">
           <p className="htr-kicker">Locked</p>
           <h1>This account is not allowed</h1>
@@ -220,7 +342,7 @@ export function HtrackerApp() {
         </section>
       ) : null}
 
-      {status === "error" ? (
+      {shownStatus === "error" ? (
         <section className="htr-gate">
           <p className="htr-kicker">Error</p>
           <h1>The board failed to load</h1>
@@ -231,19 +353,30 @@ export function HtrackerApp() {
         </section>
       ) : null}
 
-      {status === "ready" && session?.user.email ? (
+      {shownStatus === "ready" && demo ? (
+        <DemoBanner
+          notice={message}
+          onDismissNotice={() => setMessage("")}
+          onExit={exitDemo}
+        />
+      ) : null}
+
+      {shownStatus === "ready" && (demo || session?.user.email) ? (
         <ForgeDashboard
-          email={session.user.email}
+          email={demo ? "Demo account · sample data" : (session?.user.email ?? "")}
           today={today}
-          habits={habits}
-          checkins={checkins}
-          xp={xp}
+          habits={view.habits}
+          checkins={view.checkins}
+          xp={view.xp}
           draft={draft}
           busy={busy}
-          message={message}
+          message={demo ? "" : message}
           onDraft={setDraft}
           onAdd={(event) => void addHabit(event)}
           onToggle={(habitId, day) => void toggle(habitId, day)}
+          onReorder={(orderedIds) => void reorderHabits(orderedIds)}
+          onRename={(habitId, name) => void renameHabit(habitId, name)}
+          onDelete={(habitId) => void deleteHabit(habitId)}
           onSignOut={() => void signOut()}
         />
       ) : null}

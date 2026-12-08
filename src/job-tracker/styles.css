@@ -1,6 +1,9 @@
 /* Job tracker. Scoped under .jt-root like htracker's .htracker-root. */
 .jt-root {
   --jt-bg: #f2f0eb;
+  --apps-bar-max: 100rem; /* matches .jt-page */
+  --apps-accent: #1f4e45; /* FocusQuote */
+  --apps-card: #ffffff;
   --jt-ink: #1f2226;
   --jt-muted: #6a6d72;
   --jt-card: #ffffff;
@@ -160,6 +163,12 @@
 
 .jt-gate .jt-btn {
   margin-top: 0.75rem;
+}
+
+.jt-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
 }
 
 .jt-empty h2 {
@@ -802,22 +811,168 @@
   gap: 0.3rem;
 }
 
-.jt-search-links {
+/* Find people to contact (ContactFinder.tsx) */
+.jt-contacts > .jt-meta {
+  margin: 0 0 0.75rem;
+}
+
+.jt-contacts-found {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.75rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.6rem;
+  background: var(--jt-accent-soft);
+  font-size: 0.88rem;
+}
+
+.jt-contacts-group {
+  padding: 0.75rem 0 0.2rem;
+  border-top: 1px solid var(--jt-line);
+}
+
+.jt-contacts-title {
+  margin: 0;
+  font-weight: 650;
+  font-size: 0.88rem;
+}
+
+.jt-contacts-group > .jt-meta {
+  margin: 0.15rem 0 0.5rem;
+}
+
+.jt-contacts-group ul {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.35rem 0.75rem;
-  margin-top: 0.85rem;
+  gap: 0.45rem;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.jt-contacts-group li {
+  display: grid;
+  gap: 0.05rem;
+  font-size: 0.86rem;
+}
+
+.jt-contacts-group li a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 550;
+}
+
+.jt-contacts-group li .jt-meta {
+  padding-left: 1.2rem;
+  font-size: 0.78rem;
+}
+
+.jt-contacts-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.jt-contacts-inputs label {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.78rem;
+  color: var(--jt-muted);
+}
+
+.jt-contacts-inputs input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.2rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--jt-line);
+  border-radius: 0.5rem;
+  background: var(--jt-card);
+  color: var(--jt-ink);
+}
+
+.jt-contacts-group .jt-guesses li {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: 0.5rem;
+}
+
+.jt-contacts-group .jt-guesses li:first-child {
+  background: var(--jt-accent-soft);
+}
+
+.jt-guesses code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.84rem;
+}
+
+.jt-contacts-group .jt-guesses .jt-meta {
+  padding: 0;
+}
+
+.jt-guess-actions {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.jt-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--jt-line);
+  border-radius: 0.45rem;
+  background: var(--jt-card);
+  color: var(--jt-ink);
+  cursor: pointer;
+}
+
+.jt-icon-btn:hover,
+.jt-icon-btn:focus-visible {
+  border-color: var(--jt-accent);
+  color: var(--jt-accent);
+}
+
+.jt-contacts-draft {
+  margin-top: 0.4rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--jt-line);
+}
+
+.jt-contacts-draft summary {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 0.88rem;
+}
+
+.jt-contacts-subject {
+  margin: 0.6rem 0 0.4rem;
   font-size: 0.85rem;
 }
 
-.jt-search-links .jt-meta {
-  grid-column: 1 / -1;
+.jt-contacts-draft pre {
+  margin: 0 0 0.6rem;
+  padding: 0.7rem;
+  border-radius: 0.55rem;
+  background: color-mix(in oklab, var(--jt-ink) 4%, var(--jt-card));
+  font: inherit;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
 }
 
-.jt-search-links a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
+@media (max-width: 520px) {
+  .jt-contacts-inputs {
+    grid-template-columns: 1fr;
+  }
 }
 
 .jt-description {
@@ -907,10 +1062,6 @@
 
   .jt-watch-row {
     grid-template-columns: 1fr 1fr;
-  }
-
-  .jt-search-links {
-    grid-template-columns: 1fr;
   }
 
   .jt-run-body {

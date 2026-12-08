@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { FunctionsFetchError, FunctionsHttpError } from "@supabase/supabase-js";
+import { DemoBanner } from "@/components/DemoBanner";
+import { DEMO_READ_ONLY_NOTICE, isDemoUrl, setDemoUrl, subscribeDemo } from "@/lib/demo";
 import { allowedEmail, isConfigured } from "@htracker/lib/config";
 import { dayKey } from "@htracker/lib/dates";
 import { getSupabase } from "@htracker/lib/supabase";
@@ -14,6 +16,7 @@ import { SummaryBar } from "@job-tracker/components/SummaryBar";
 import { Toolbar } from "@job-tracker/components/Toolbar";
 import { downloadCsv, filterJobs, summarize, type Filters } from "@job-tracker/lib/board";
 import { jobTrackerRedirectUrl } from "@job-tracker/lib/config";
+import { demoJobDetails, demoJobs, demoProfile, demoRuns } from "@job-tracker/lib/demo-data";
 import { JOB_LIST_COLUMNS, type CrawlRun, type Job, type JobStatus, type Profile } from "@job-tracker/lib/types";
 
 type Status = "boot" | "setup" | "guest" | "blocked" | "ready" | "error";
@@ -26,9 +29,9 @@ export function JobTrackerApp() {
   const supabase = useMemo(() => getSupabase(), []);
   const [status, setStatus] = useState<Status>(isConfigured && supabase ? "boot" : "setup");
   const [session, setSession] = useState<Session | null>(null);
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [runs, setRuns] = useState<CrawlRun[]>([]);
+  const [liveJobs, setJobs] = useState<Job[]>([]);
+  const [liveProfile, setProfile] = useState<Profile | null>(null);
+  const [liveRuns, setRuns] = useState<CrawlRun[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<View>("board");
@@ -48,6 +51,35 @@ export function JobTrackerApp() {
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const minScoreSet = useRef(false);
   const userId = session?.user.id ?? null;
+
+  // Read-only demo (?demo=1): bundled sample board instead of Supabase.
+  const demo = useSyncExternalStore(subscribeDemo, isDemoUrl, () => false);
+  const demoBoard = useMemo(
+    () => (demo ? { jobs: demoJobs(today), profile: demoProfile(), runs: demoRuns(today) } : null),
+    [demo, today],
+  );
+  const jobs = demoBoard?.jobs ?? liveJobs;
+  const profile = demoBoard?.profile ?? liveProfile;
+  const runs = demoBoard?.runs ?? liveRuns;
+  const shownStatus: Status = demo ? "ready" : status;
+
+  function startDemo() {
+    setMessage("");
+    setDemoUrl(true);
+  }
+
+  function exitDemo() {
+    setMessage("");
+    setSelectedId(null);
+    setSettingsOpen(false);
+    setDemoUrl(false);
+  }
+
+  /** True (and explains why) when a write must be refused in demo mode. */
+  function blockedByDemo() {
+    if (demo) setMessage(DEMO_READ_ONLY_NOTICE);
+    return demo;
+  }
 
   const load = useCallback(
     async (uid: string) => {
@@ -104,7 +136,7 @@ export function JobTrackerApp() {
 
   // Auth, same flow and allowlist as /htracker.
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase || demo) return;
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, next) => {
@@ -122,7 +154,7 @@ export function JobTrackerApp() {
       void load(next.user.id);
     });
     return () => subscription.unsubscribe();
-  }, [load, supabase]);
+  }, [demo, load, supabase]);
 
   // Live updates: new jobs from the crawler and crawl run progress.
   useEffect(() => {
@@ -170,10 +202,15 @@ export function JobTrackerApp() {
   }
 
   async function signOut() {
+    if (demo) {
+      exitDemo();
+      return;
+    }
     await supabase?.auth.signOut();
   }
 
   async function updateJob(id: string, patch: Partial<Pick<Job, "status" | "notes" | "follow_up_date" | "applied_date">>) {
+    if (blockedByDemo()) return false;
     if (!supabase) return false;
     const before = jobs.find((job) => job.id === id);
     if (!before) return false;
@@ -195,6 +232,7 @@ export function JobTrackerApp() {
   }
 
   async function saveProfile(patch: Partial<Profile>) {
+    if (blockedByDemo()) return false;
     if (!supabase || !userId) return false;
     const { data, error } = await supabase.from("job_profile").update(patch).eq("user_id", userId).select("*").single();
     if (error) {
@@ -208,6 +246,7 @@ export function JobTrackerApp() {
   }
 
   async function runCrawl() {
+    if (blockedByDemo()) return;
     if (!supabase) return;
     setBusy(true);
     setMessage("");
@@ -240,9 +279,9 @@ export function JobTrackerApp() {
 
   return (
     <main className="jt-page">
-      {status === "boot" ? <p className="jt-meta">Loading the board…</p> : null}
+      {shownStatus === "boot" ? <p className="jt-meta">Loading the board…</p> : null}
 
-      {status === "setup" ? (
+      {shownStatus === "setup" ? (
         <section className="jt-gate">
           <p className="jt-kicker">Job tracker</p>
           <h1>Supabase keys are missing</h1>
@@ -250,21 +289,29 @@ export function JobTrackerApp() {
             Copy <code>.env.example</code> to <code>.env.local</code>, add the project URL and anon key, then restart{" "}
             <code>npm run dev</code>.
           </p>
-        </section>
-      ) : null}
-
-      {status === "guest" ? (
-        <section className="jt-gate">
-          <p className="jt-kicker">Job tracker</p>
-          <h1>Your application board</h1>
-          <p>Sign in with the Google account on the allowlist.</p>
-          <button className="jt-btn" type="button" onClick={() => void signIn()} disabled={busy}>
-            Continue with Google
+          <button className="jt-btn jt-btn-ghost" type="button" onClick={startDemo}>
+            Explore the demo
           </button>
         </section>
       ) : null}
 
-      {status === "blocked" ? (
+      {shownStatus === "guest" ? (
+        <section className="jt-gate">
+          <p className="jt-kicker">Job tracker</p>
+          <h1>Your application board</h1>
+          <p>Sign in with the Google account on the allowlist.</p>
+          <div className="jt-gate-actions">
+            <button className="jt-btn" type="button" onClick={() => void signIn()} disabled={busy}>
+              Continue with Google
+            </button>
+            <button className="jt-btn jt-btn-ghost" type="button" onClick={startDemo}>
+              Explore the demo
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {shownStatus === "blocked" ? (
         <section className="jt-gate">
           <p className="jt-kicker">Locked</p>
           <h1>This account is not allowed</h1>
@@ -275,7 +322,7 @@ export function JobTrackerApp() {
         </section>
       ) : null}
 
-      {status === "error" ? (
+      {shownStatus === "error" ? (
         <section className="jt-gate">
           <p className="jt-kicker">Error</p>
           <h1>The board failed to load</h1>
@@ -286,8 +333,12 @@ export function JobTrackerApp() {
         </section>
       ) : null}
 
-      {status === "ready" && profile ? (
+      {shownStatus === "ready" && profile ? (
         <>
+          {demo ? (
+            <DemoBanner notice={message} onDismissNotice={() => setMessage("")} onExit={exitDemo} />
+          ) : null}
+
           <header className="jt-top">
             <div>
               <p className="jt-kicker">Job tracker</p>
@@ -298,7 +349,7 @@ export function JobTrackerApp() {
                 Settings
               </button>
               <button className="jt-btn jt-btn-ghost" type="button" onClick={() => void signOut()}>
-                Sign out
+                {demo ? "Exit demo" : "Sign out"}
               </button>
             </div>
           </header>
@@ -326,7 +377,7 @@ export function JobTrackerApp() {
             exportCount={visible.length}
           />
 
-          {message ? (
+          {message && !demo ? (
             <p className="jt-message" role="status">
               {message}
               <button type="button" className="jt-link" onClick={() => setMessage("")}>
@@ -356,6 +407,7 @@ export function JobTrackerApp() {
               today={today}
               onClose={() => setSelectedId(null)}
               onUpdate={(patch) => updateJob(selected.id, patch)}
+              loadDetails={demo ? demoJobDetails : undefined}
             />
           ) : null}
 

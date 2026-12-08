@@ -1,0 +1,102 @@
+/* Uses the same per-app variables as FocusQuote (--apps-accent, --apps-card). */
+.demo-banner {
+  --db-accent: var(--apps-accent, #0a6b60);
+
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 1.25rem;
+  padding: 0.65rem 0.75rem 0.65rem 0.7rem;
+  border: 1px solid color-mix(in oklab, var(--db-accent) 30%, transparent);
+  border-radius: 0.9rem;
+  background: color-mix(in oklab, var(--db-accent) 9%, var(--apps-card, #fff));
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.demo-banner-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.6rem;
+  background: var(--db-accent);
+  color: #fff;
+}
+
+.demo-banner-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.demo-banner-copy {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.5rem;
+  margin: 0;
+}
+
+.demo-banner-copy strong {
+  color: var(--db-accent);
+  font-weight: 700;
+}
+
+.demo-banner-copy span {
+  opacity: 0.8;
+}
+
+.demo-banner-dismiss,
+.demo-banner-exit {
+  flex: none;
+  border: 1px solid color-mix(in oklab, currentColor 16%, transparent);
+  background: var(--apps-card, #fff);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.demo-banner-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+}
+
+.demo-banner-dismiss svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.demo-banner-exit {
+  min-height: 2rem;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.demo-banner-dismiss:hover,
+.demo-banner-exit:hover,
+.demo-banner-dismiss:focus-visible,
+.demo-banner-exit:focus-visible {
+  background: color-mix(in oklab, var(--db-accent) 12%, var(--apps-card, #fff));
+}
+
+@media (max-width: 520px) {
+  .demo-banner {
+    flex-wrap: wrap;
+  }
+
+  .demo-banner-copy {
+    flex-basis: calc(100% - 3rem);
+  }
+
+  .demo-banner-exit {
+    margin-left: auto;
+  }
+}

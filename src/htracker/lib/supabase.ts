@@ -16,6 +16,8 @@ export function getSupabase(): SupabaseClient | null {
         persistSession: true,
         detectSessionInUrl: true,
         flowType: "implicit",
+        // Navigator Web Locks can deadlock and leave auth init pending forever.
+        lockAcquireTimeout: 2_000,
       },
     });
   }

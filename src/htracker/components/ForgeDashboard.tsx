@@ -1,7 +1,7 @@
 "use client";
 
 import { Flame, Plus } from "lucide-react";
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   currentWeekDays,
   elapsedDays,
@@ -19,6 +19,7 @@ import {
   XP_PER_CHECK,
 } from "@htracker/lib/stats";
 import type { Checkin, Habit } from "@htracker/lib/types";
+import { QuestManager } from "@htracker/components/QuestManager";
 
 type Props = {
   email: string;
@@ -32,6 +33,9 @@ type Props = {
   onDraft: (value: string) => void;
   onAdd: (event: FormEvent) => void;
   onToggle: (habitId: string, day: string) => void;
+  onReorder: (orderedIds: string[]) => void;
+  onRename: (habitId: string, name: string) => void;
+  onDelete: (habitId: string) => void;
   onSignOut: () => void;
 };
 
@@ -95,6 +99,9 @@ export function ForgeDashboard({
   onDraft,
   onAdd,
   onToggle,
+  onReorder,
+  onRename,
+  onDelete,
   onSignOut,
 }: Props) {
   const weekDays = currentWeekDays(today);
@@ -111,6 +118,11 @@ export function ForgeDashboard({
   const weekRatio = rangeFill(habits, checkins, weekElapsed);
   const monthRatio = rangeFill(habits, checkins, monthElapsed);
   const ranked = consistencyBoard(habits, checkins, weekElapsed);
+  const [editing, setEditing] = useState(false);
+  const isEditing = editing && habits.length > 0;
+  const doneToday = habits.filter((habit) =>
+    isChecked(checkins, habit.id, today),
+  ).length;
 
   return (
     <>
@@ -125,184 +137,223 @@ export function ForgeDashboard({
         </button>
       </header>
 
-      <section className="htr-hud" aria-label="Run stats">
-        <article className="htr-stat htr-stat-level">
-          <p className="htr-kicker">Level {level}</p>
-          <p className="htr-stat-value">{rank}</p>
-          <div className="htr-xp" aria-hidden="true">
-            <span style={{ width: `${pct}%` }} />
-          </div>
-          <p className="htr-stat-sub">
-            {into}/{need} XP
-          </p>
-        </article>
-        <article className="htr-stat">
-          <p className="htr-kicker">
-            <Flame className="htr-ico" aria-hidden="true" /> Streak
-          </p>
-          <p className="htr-stat-value">{streak}</p>
-          <p className="htr-stat-sub">perfect days in a row</p>
-        </article>
-      </section>
+      <div className="htr-shell">
+        <aside className="htr-rail" aria-label="Stats">
+          <section className="htr-hud" aria-label="Run stats">
+            <article className="htr-stat htr-stat-level">
+              <p className="htr-kicker">Level {level}</p>
+              <p className="htr-stat-value">{rank}</p>
+              <div className="htr-xp" aria-hidden="true">
+                <span style={{ width: `${pct}%` }} />
+              </div>
+              <p className="htr-stat-sub">
+                {into}/{need} XP
+              </p>
+            </article>
+            <article className="htr-stat">
+              <p className="htr-kicker">
+                <Flame className="htr-ico" aria-hidden="true" /> Streak
+              </p>
+              <p className="htr-stat-value">{streak}</p>
+              <p className="htr-stat-sub">perfect days in a row</p>
+            </article>
+            <div className="htr-panel htr-rings" aria-label="Progress">
+              <ProgressRing label="Daily" ratio={todayRatio} tone="day" />
+              <ProgressRing label="Weekly" ratio={weekRatio} tone="week" />
+              <ProgressRing label="Monthly" ratio={monthRatio} tone="month" />
+            </div>
+          </section>
 
-      <section className="htr-insight">
-        <div className="htr-panel htr-rings" aria-label="Progress">
-          <ProgressRing label="Daily" ratio={todayRatio} tone="day" />
-          <ProgressRing label="Weekly" ratio={weekRatio} tone="week" />
-          <ProgressRing label="Monthly" ratio={monthRatio} tone="month" />
-        </div>
-
-        <div className="htr-panel">
-          <div className="htr-panel-head">
-            <h2>Best consistency</h2>
-            <p>This week</p>
-          </div>
-          {ranked.length === 0 ? (
-            <p className="htr-empty">Quests you add will rank here.</p>
-          ) : (
-            <ol className="htr-rank">
-              {ranked.map((row, index) => (
-                <li key={row.habit.id}>
-                  <span className="htr-rank-n">{index + 1}</span>
-                  <span className="htr-rank-name">{row.habit.name}</span>
-                  <span className="htr-rank-bar" aria-hidden="true">
-                    <span style={{ width: `${Math.round(row.ratio * 100)}%` }} />
-                  </span>
-                  <span className="htr-rank-pct">
-                    {Math.round(row.ratio * 100)}%
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      </section>
-
-      <section className="htr-panel">
-        <div className="htr-panel-head">
-          <h2>Today’s quests</h2>
-          <p>+{XP_PER_CHECK} XP each</p>
-        </div>
-
-        {habits.length === 0 ? (
-          <p className="htr-empty">Add one quest you will actually finish.</p>
-        ) : (
-          <ul className="htr-quests">
-            {habits.map((habit) => {
-              const on = isChecked(checkins, habit.id, today);
-              const run = habitStreak(habit.id, checkins, today);
-
-              return (
-                <li key={habit.id}>
-                  <button
-                    className={`htr-quest ${on ? "is-on" : ""}`}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => onToggle(habit.id, today)}
-                  >
-                    <span className="htr-mark" aria-hidden="true">
-                      {on ? "✓" : ""}
+          <section className="htr-panel">
+            <div className="htr-panel-head">
+              <h2>Best consistency</h2>
+              <p>This week</p>
+            </div>
+            {ranked.length === 0 ? (
+              <p className="htr-empty">Quests you add will rank here.</p>
+            ) : (
+              <ol className="htr-rank">
+                {ranked.map((row, index) => (
+                  <li key={row.habit.id}>
+                    <span className="htr-rank-n">{index + 1}</span>
+                    <span className="htr-rank-name">{row.habit.name}</span>
+                    <span className="htr-rank-bar" aria-hidden="true">
+                      <span
+                        style={{ width: `${Math.round(row.ratio * 100)}%` }}
+                      />
                     </span>
-                    <span className="htr-quest-body">
-                      <span className="htr-name">{habit.name}</span>
-                      <span className="htr-quest-meta">
-                        {run > 0 ? `${run}-day streak` : "Start a streak"}
-                      </span>
+                    <span className="htr-rank-pct">
+                      {Math.round(row.ratio * 100)}%
                     </span>
-                    <span className="htr-xp-chip">
-                      {on ? "Logged" : `+${XP_PER_CHECK} XP`}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        <form className="htr-add" onSubmit={onAdd}>
-          <Plus className="htr-ico" aria-hidden="true" />
-          <input
-            value={draft}
-            onChange={(event) => onDraft(event.target.value)}
-            placeholder="Name a new quest"
-            maxLength={40}
-            aria-label="New habit"
-          />
-          <button className="htr-btn" type="submit" disabled={busy || !draft.trim()}>
-            Add
-          </button>
-        </form>
-      </section>
-
-      {habits.length > 0 ? (
-        <section className="htr-panel">
-          <div className="htr-panel-head">
-            <h2>Monthly board</h2>
-            <p className="htr-board-hint">{monthLabel(today)}</p>
-          </div>
-          <div className="htr-board-wrap">
-            <table className="htr-board htr-month-board">
-              <thead>
-                <tr>
-                  <th scope="col" className="htr-habit-col">
-                    Quest
-                  </th>
-                  {monthBands.map((band) => (
-                    <th
-                      key={band.week}
-                      scope="col"
-                      colSpan={band.days.length}
-                      className={`htr-week-head week-${band.week}`}
-                    >
-                      Week {band.week}
-                    </th>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="htr-habit-col" />
-                  {monthBands.flatMap((band) =>
-                    band.days.map((day) => (
-                      <th
-                        key={day}
-                        scope="col"
-                        className={`week-${band.week} ${day === today ? "is-today" : ""}`}
-                      >
-                        {Number(day.slice(-2))}
-                      </th>
-                    )),
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {habits.map((habit) => (
-                  <tr key={habit.id}>
-                    <th scope="row" className="htr-habit-col">
-                      {habit.name}
-                    </th>
-                    {monthBands.flatMap((band) =>
-                      band.days.map((day) => {
-                        const on = isChecked(checkins, habit.id, day);
-                        const future = day > today;
-                        return (
-                          <td key={day} className={`week-${band.week}`}>
-                            <button
-                              className={`htr-cell week-${band.week} ${on ? "is-on" : ""} ${day === today ? "is-today" : ""}`}
-                              type="button"
-                              disabled={future}
-                              aria-label={`${habit.name} ${day}`}
-                              onClick={() => onToggle(habit.id, day)}
-                            />
-                          </td>
-                        );
-                      }),
-                    )}
-                  </tr>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
+              </ol>
+            )}
+          </section>
+        </aside>
+
+        <div className="htr-maincol">
+          <section className="htr-panel">
+            <div className="htr-panel-head">
+              <h2>Today’s quests</h2>
+              <div className="htr-panel-tools">
+                <p>
+                  {isEditing
+                    ? "Drag or use arrows to reorder"
+                    : `${doneToday}/${habits.length} done · +${XP_PER_CHECK} XP each`}
+                </p>
+                {habits.length > 0 ? (
+                  <button
+                    className={`htr-edit-toggle ${isEditing ? "is-on" : ""}`}
+                    type="button"
+                    aria-pressed={isEditing}
+                    onClick={() => setEditing((on) => !on)}
+                  >
+                    {isEditing ? "Done" : "Edit"}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            {habits.length === 0 ? (
+              <p className="htr-empty">
+                Add one quest you will actually finish.
+              </p>
+            ) : isEditing ? (
+              <QuestManager
+                habits={habits}
+                busy={busy}
+                onReorder={onReorder}
+                onRename={onRename}
+                onDelete={onDelete}
+              />
+            ) : (
+              <ul className="htr-quests">
+                {habits.map((habit) => {
+                  const on = isChecked(checkins, habit.id, today);
+                  const run = habitStreak(habit.id, checkins, today);
+
+                  return (
+                    <li key={habit.id}>
+                      <button
+                        className={`htr-quest ${on ? "is-on" : ""}`}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => onToggle(habit.id, today)}
+                      >
+                        <span className="htr-mark" aria-hidden="true">
+                          {on ? "✓" : ""}
+                        </span>
+                        <span className="htr-name">{habit.name}</span>
+                        {run > 0 ? (
+                          <span
+                            className="htr-streak-chip"
+                            aria-label={`${run}-day streak`}
+                          >
+                            <Flame className="htr-ico" aria-hidden="true" />
+                            {run}d
+                          </span>
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <form className="htr-add" onSubmit={onAdd}>
+              <Plus className="htr-ico" aria-hidden="true" />
+              <input
+                value={draft}
+                onChange={(event) => onDraft(event.target.value)}
+                placeholder="Name a new quest"
+                maxLength={40}
+                aria-label="New habit"
+              />
+              <button
+                className="htr-btn"
+                type="submit"
+                disabled={busy || !draft.trim()}
+              >
+                Add
+              </button>
+            </form>
+          </section>
+
+          {habits.length > 0 ? (
+            <section className="htr-panel">
+              <div className="htr-panel-head">
+                <h2>Monthly board</h2>
+                <p className="htr-board-hint">{monthLabel(today)}</p>
+              </div>
+              <div className="htr-board-wrap">
+                <table className="htr-board htr-month-board">
+                  <colgroup>
+                    <col className="htr-col-habit" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th scope="col" className="htr-habit-col">
+                        Quest
+                      </th>
+                      {monthBands.map((band) => (
+                        <th
+                          key={band.week}
+                          scope="col"
+                          colSpan={band.days.length}
+                          className={`htr-week-head week-${band.week}`}
+                        >
+                          Week {band.week}
+                        </th>
+                      ))}
+                    </tr>
+                    <tr>
+                      <td className="htr-habit-col" />
+                      {monthBands.flatMap((band) =>
+                        band.days.map((day) => (
+                          <th
+                            key={day}
+                            scope="col"
+                            className={`week-${band.week} ${day === today ? "is-today" : ""}`}
+                          >
+                            {Number(day.slice(-2))}
+                          </th>
+                        )),
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {habits.map((habit) => (
+                      <tr key={habit.id}>
+                        <th scope="row" className="htr-habit-col">
+                          {habit.name}
+                        </th>
+                        {monthBands.flatMap((band) =>
+                          band.days.map((day) => {
+                            const on = isChecked(checkins, habit.id, day);
+                            const future = day > today;
+                            return (
+                              <td key={day} className={`week-${band.week}`}>
+                                <button
+                                  className={`htr-cell week-${band.week} ${on ? "is-on" : ""} ${day === today ? "is-today" : ""}`}
+                                  type="button"
+                                  disabled={future}
+                                  aria-label={`${habit.name} ${day}`}
+                                  onClick={() => onToggle(habit.id, day)}
+                                />
+                              </td>
+                            );
+                          }),
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : null}
+        </div>
+      </div>
 
       {message ? <p className="htr-meta">{message}</p> : null}
     </>

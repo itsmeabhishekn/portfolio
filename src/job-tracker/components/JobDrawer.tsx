@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Building2, ExternalLink, Link2, Mail, Search, X } from "lucide-react";
+import { Building2, ExternalLink, Link2, Mail, X } from "lucide-react";
 import { getSupabase } from "@htracker/lib/supabase";
+import { ContactFinder } from "@job-tracker/components/ContactFinder";
 import { ScoreChip } from "@job-tracker/components/JobCard";
 import { shortDate, sourceLabel } from "@job-tracker/lib/board";
 import { STATUSES, STATUS_LABELS, type Job, type JobStatus, type StatusChange } from "@job-tracker/lib/types";
@@ -12,6 +13,8 @@ type Props = {
   today: string;
   onClose: () => void;
   onUpdate: (patch: Partial<Pick<Job, "status" | "notes" | "follow_up_date" | "applied_date">>) => Promise<boolean>;
+  /** Demo mode: supplies description and history instead of Supabase. */
+  loadDetails?: (job: Job) => { description: string; history: StatusChange[] };
 };
 
 const hostOf = (url: string) => {
@@ -22,16 +25,19 @@ const hostOf = (url: string) => {
   }
 };
 
-export function JobDrawer({ job, today, onClose, onUpdate }: Props) {
+export function JobDrawer({ job, today, onClose, onUpdate, loadDetails }: Props) {
   const supabase = useMemo(() => getSupabase(), []);
-  const [description, setDescription] = useState<string | null>(null);
-  const [history, setHistory] = useState<StatusChange[]>([]);
+  const local = useMemo(() => loadDetails?.(job) ?? null, [loadDetails, job]);
+  const [fetchedDescription, setDescription] = useState<string | null>(null);
+  const [fetchedHistory, setHistory] = useState<StatusChange[]>([]);
+  const description = local ? local.description : fetchedDescription;
+  const history = local ? local.history : fetchedHistory;
   const [notes, setNotes] = useState(job.notes ?? "");
   const [saved, setSaved] = useState<"" | "saving" | "saved">("");
 
   // Description and history are not in the board query; fetch them per job.
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase || loadDetails) return;
     let alive = true;
     void Promise.all([
       supabase.from("jobs").select("description").eq("id", job.id).single(),
@@ -44,7 +50,7 @@ export function JobDrawer({ job, today, onClose, onUpdate }: Props) {
     return () => {
       alive = false;
     };
-  }, [job.id, job.status, supabase]);
+  }, [job.id, job.status, loadDetails, supabase]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -58,6 +64,15 @@ export function JobDrawer({ job, today, onClose, onUpdate }: Props) {
     if ((job.notes ?? "") === notes) return;
     setSaved("saving");
     const ok = await onUpdate({ notes: notes || null });
+    setSaved(ok ? "saved" : "");
+  }
+
+  /** Adds a line to the notes and saves it right away. */
+  async function appendNote(line: string) {
+    const next = notes.trim() ? `${notes.trimEnd()}\n${line}` : line;
+    setNotes(next);
+    setSaved("saving");
+    const ok = await onUpdate({ notes: next });
     setSaved(ok ? "saved" : "");
   }
 
@@ -236,21 +251,13 @@ export function JobDrawer({ job, today, onClose, onUpdate }: Props) {
                 ) : null}
               </dl>
               {!company.enriched_at ? <p className="jt-meta">Company details are filled in on the next crawl.</p> : null}
-              {company.recruiter_search_urls && company.recruiter_search_urls.length > 0 ? (
-                <div className="jt-search-links">
-                  <p className="jt-meta">People to reach (opens a search, nothing is scraped)</p>
-                  {company.recruiter_search_urls.map((link) => (
-                    <a key={link.url} href={link.url} target="_blank" rel="noreferrer">
-                      <Search size={13} aria-hidden /> {link.label}
-                    </a>
-                  ))}
-                </div>
-              ) : null}
             </>
           ) : (
             <p className="jt-meta">No company record.</p>
           )}
         </section>
+
+        <ContactFinder job={job} onAddNote={(line) => void appendNote(line)} />
 
         <section className="jt-drawer-section">
           <h3>Description</h3>

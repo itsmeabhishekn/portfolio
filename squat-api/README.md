@@ -242,6 +242,8 @@ The endpoint answers `404` unless the demo is switched on and seeded.
 
 ```bash
 npm run demo:seed            # creates/rebuilds demo@abhishekn.dev with 6 weeks of history
+# on the EC2 host (no Node there):
+# docker compose -f docker-compose.prod.yml --profile import run --rm --build seed-demo
 # then set DEMO_ENABLED=true in .env and restart the API
 ```
 

@@ -57,3 +57,17 @@ services:
       - import
     entrypoint: ["npx", "--no-install", "tsx", "scripts/import-exercises.ts"]
     restart: "no"
+
+  # Rebuilds the public read-only demo account (docker compose run --rm seed-demo).
+  seed-demo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: importer
+    image: squat-api-import:latest
+    env_file:
+      - .env
+    profiles:
+      - import
+    entrypoint: ["npx", "--no-install", "tsx", "scripts/seed-demo.ts"]
+    restart: "no"

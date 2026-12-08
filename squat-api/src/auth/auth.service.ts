@@ -12,6 +12,7 @@ import {
   type GoogleIdentity,
 } from './google-identity.service.js';
 import { SessionTokenService } from './session-token.service.js';
+import { DEMO_GOOGLE_SUB } from './demo-account.js';
 
 const userFields = {
   id: true,
@@ -19,12 +20,7 @@ const userFields = {
   displayName: true,
 } satisfies Prisma.UserSelect;
 
-/**
- * The public demo account. Real Google subjects are numeric strings, so this
- * value can never be produced by a Google sign-in. Created by
- * `npm run demo:seed`.
- */
-export const DEMO_GOOGLE_SUB = 'squat-demo';
+export { DEMO_GOOGLE_SUB };
 
 export type SessionUser = AuthenticatedUser & { readOnly: boolean };
 

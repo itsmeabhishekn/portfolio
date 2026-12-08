@@ -12,7 +12,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import { Equipment, Prisma, PrismaClient, WorkoutSessionStatus } from '@prisma/client';
-import { DEMO_GOOGLE_SUB } from '../src/auth/auth.service.js';
+import { DEMO_GOOGLE_SUB } from '../src/auth/demo-account.js';
 import { importProgramForUser } from '../src/programs/import-program.js';
 import { loadProgramCatalog } from '../src/programs/program-catalog.js';
 

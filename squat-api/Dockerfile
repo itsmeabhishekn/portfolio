@@ -31,6 +31,8 @@ COPY src/programs/import-exercises.ts ./src/programs/import-exercises.ts
 COPY src/programs/exercise-catalog.ts ./src/programs/exercise-catalog.ts
 COPY scripts/import-program.ts ./scripts/import-program.ts
 COPY scripts/import-exercises.ts ./scripts/import-exercises.ts
+COPY src/auth/demo-account.ts ./src/auth/demo-account.ts
+COPY scripts/seed-demo.ts ./scripts/seed-demo.ts
 COPY data/programs ./data/programs
 COPY data/exercises ./data/exercises
 ENTRYPOINT ["npx", "--no-install", "tsx", "scripts/import-program.ts"]

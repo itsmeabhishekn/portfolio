@@ -17,6 +17,8 @@ interface SetRowProps {
   draft: SetDraft;
   disabled: boolean;
   onChange: (draft: SetDraft) => void;
+  /** Reopens a completed set for correction. Omitted where sets are read-only. */
+  onEdit?: (set: PerformedSet) => void;
 }
 
 export function SetRow({
@@ -26,6 +28,7 @@ export function SetRow({
   draft,
   disabled,
   onChange,
+  onEdit,
 }: SetRowProps) {
   if (!current) {
     return (
@@ -39,13 +42,25 @@ export function SetRow({
         <span className="t-body">
           {set.reps == null ? "—" : `${set.reps} reps`}
         </span>
-        <span className="t-secondary">
-          {set.completed
-            ? set.rpe == null
-              ? "Done"
-              : `RPE ${set.rpe}`
-            : "Up next"}
-        </span>
+        {set.completed && onEdit ? (
+          <button
+            type="button"
+            className={styles.editSet}
+            disabled={disabled}
+            aria-label={`Edit set ${set.setNumber}`}
+            onClick={() => onEdit(set)}
+          >
+            {set.rpe == null ? "Edit" : `RPE ${set.rpe} · Edit`}
+          </button>
+        ) : (
+          <span className="t-secondary">
+            {set.completed
+              ? set.rpe == null
+                ? "Done"
+                : `RPE ${set.rpe}`
+              : "Up next"}
+          </span>
+        )}
       </div>
     );
   }

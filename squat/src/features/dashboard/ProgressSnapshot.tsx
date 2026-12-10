@@ -34,11 +34,11 @@ export function ProgressSnapshot({
           )}
         </div>
         <div>
-          <p className="t-meta">Workout streak</p>
+          <p className="t-meta">Training streak</p>
           <p className={styles.metricValue}>
-            {streak} {streak === 1 ? "workout" : "workouts"}
+            {streak} {streak === 1 ? "day" : "days"}
           </p>
-          <p className="t-secondary">Consecutive training days</p>
+          <p className="t-secondary">Consecutive days with a workout</p>
         </div>
       </div>
     </section>

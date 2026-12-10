@@ -178,7 +178,7 @@ export async function apiRequest<T>(
             : status === 0
               ? NETWORK_MESSAGE
               : method === "PATCH"
-                ? "We couldn't save that set. Try again."
+                ? "We couldn't save that change. Try again."
                 : method === "GET"
                   ? "We couldn't load your workout. Try again."
                   : "We couldn't complete that request. Try again.";

@@ -1,29 +1,14 @@
-import { apiRequest, notFound } from "@/services/api/client";
+import { apiRequest } from "@/services/api/client";
 import { parseSessionDetail, type SessionDetail } from "@/services/api/map";
 import { getUpcomingWorkoutDetail } from "@/services/api/workouts";
-import type {
-  PerformedSet,
-  SessionExercise,
-  WorkoutHistoryItem,
-  WorkoutSession,
-} from "@/types/domain";
+import type { WorkoutSession } from "@/types/domain";
 
 export type { SessionDetail };
 
-const sessionCache = new Map<string, SessionDetail>();
-
-function cacheSession(detail: SessionDetail): SessionDetail {
-  sessionCache.set(detail.session.id, detail);
-  return detail;
-}
-
-export async function getSessionDetail(
-  sessionId: string,
-): Promise<SessionDetail> {
-  const detail = await apiRequest(`/workout-sessions/${sessionId}`, {
+export function getSessionDetail(sessionId: string): Promise<SessionDetail> {
+  return apiRequest(`/workout-sessions/${sessionId}`, {
     parse: parseSessionDetail,
   });
-  return cacheSession(detail);
 }
 
 export async function getInProgressForWorkout(
@@ -36,10 +21,7 @@ export async function getInProgressForWorkout(
       notFoundValue: null,
     },
   );
-  if (!detail) {
-    return null;
-  }
-  return cacheSession(detail).session;
+  return detail?.session ?? null;
 }
 
 export async function startWorkout(workoutId: string): Promise<WorkoutSession> {
@@ -47,7 +29,7 @@ export async function startWorkout(workoutId: string): Promise<WorkoutSession> {
     method: "POST",
     parse: parseSessionDetail,
   });
-  return cacheSession(detail).session;
+  return detail.session;
 }
 
 export interface UpdateSetInput {
@@ -57,20 +39,16 @@ export interface UpdateSetInput {
   completed?: boolean;
 }
 
-export async function updateSet(
+export function updateSet(
   sessionId: string,
   setId: string,
   input: UpdateSetInput,
 ): Promise<SessionDetail> {
-  const detail = await apiRequest(
-    `/workout-sessions/${sessionId}/sets/${setId}`,
-    {
-      method: "PATCH",
-      body: input,
-      parse: parseSessionDetail,
-    },
-  );
-  return cacheSession(detail);
+  return apiRequest(`/workout-sessions/${sessionId}/sets/${setId}`, {
+    method: "PATCH",
+    body: input,
+    parse: parseSessionDetail,
+  });
 }
 
 export interface UpdateSessionExerciseInput {
@@ -78,12 +56,12 @@ export interface UpdateSessionExerciseInput {
   exerciseId?: string;
 }
 
-export async function updateSessionExercise(
+export function updateSessionExercise(
   sessionId: string,
   sessionExerciseId: string,
   input: UpdateSessionExerciseInput,
 ): Promise<SessionDetail> {
-  const detail = await apiRequest(
+  return apiRequest(
     `/workout-sessions/${sessionId}/exercises/${sessionExerciseId}`,
     {
       method: "PATCH",
@@ -91,78 +69,39 @@ export async function updateSessionExercise(
       parse: parseSessionDetail,
     },
   );
-  return cacheSession(detail);
 }
 
-export async function completeSession(
-  sessionId: string,
-): Promise<SessionDetail> {
-  const detail = await apiRequest(`/workout-sessions/${sessionId}/complete`, {
+export function completeSession(sessionId: string): Promise<SessionDetail> {
+  return apiRequest(`/workout-sessions/${sessionId}/complete`, {
     method: "POST",
     parse: parseSessionDetail,
   });
-  return cacheSession(detail);
 }
 
-export async function getActiveSessionId(): Promise<string | null> {
-  const upcoming = await getUpcomingWorkoutDetail();
-  if (!upcoming?.inProgress) {
-    return null;
-  }
-  const session = await getInProgressForWorkout(upcoming.workout.id);
-  return session?.id ?? null;
-}
-
+/**
+ * Where the Workout tab goes. The API keeps at most one session open per user,
+ * and while one is open it is always the upcoming workout.
+ */
 export async function getWorkoutTabTarget(): Promise<{
   activeSessionId: string | null;
   upcomingWorkoutId: string | null;
+  upcomingName: string | null;
 }> {
   const upcoming = await getUpcomingWorkoutDetail();
   if (!upcoming) {
-    return { activeSessionId: null, upcomingWorkoutId: null };
+    return { activeSessionId: null, upcomingWorkoutId: null, upcomingName: null };
   }
   if (!upcoming.inProgress) {
     return {
       activeSessionId: null,
       upcomingWorkoutId: upcoming.workout.id,
+      upcomingName: upcoming.workout.name,
     };
   }
   const session = await getInProgressForWorkout(upcoming.workout.id);
   return {
     activeSessionId: session?.id ?? null,
     upcomingWorkoutId: upcoming.workout.id,
+    upcomingName: upcoming.workout.name,
   };
-}
-
-export function listSessions(): Promise<readonly WorkoutSession[]> {
-  return Promise.resolve([]);
-}
-
-export async function getSession(sessionId: string): Promise<WorkoutSession> {
-  return (await getSessionDetail(sessionId)).session;
-}
-
-export async function listSessionExercises(
-  sessionId: string,
-): Promise<readonly SessionExercise[]> {
-  const detail = await getSessionDetail(sessionId);
-  return detail.blocks.map((block) => block.item);
-}
-
-export async function listSets(
-  sessionExerciseId: string,
-): Promise<readonly PerformedSet[]> {
-  for (const detail of sessionCache.values()) {
-    const block = detail.blocks.find(
-      (item) => item.item.id === sessionExerciseId,
-    );
-    if (block) {
-      return block.sets;
-    }
-  }
-  throw notFound("Set group", sessionExerciseId);
-}
-
-export function listHistory(): Promise<readonly WorkoutHistoryItem[]> {
-  return Promise.resolve([]);
 }

@@ -114,12 +114,17 @@ Product routes are prefixed with `/api/v1`. Health and Swagger are not.
 | `GET` | `/api/v1/programs/:programId` | One program and its workout templates |
 | `GET` | `/api/v1/workouts` | Workout templates on the active program |
 | `GET` | `/api/v1/workouts/upcoming` | Next planned workout for the current user |
-| `POST` | `/api/v1/workouts/upcoming/skip` | Skip the shown day (abandons an open session; does not complete it) |
+| `POST` | `/api/v1/workouts/upcoming/skip` | Skip the queued rotation day and clear any day chosen for today (abandons an open session; does not complete it) |
 | `POST` | `/api/v1/workouts/upcoming/choose` | Train a different day today; queued day stays. Abandons an open session. |
 | `GET` | `/api/v1/workouts/:workoutId` | Workout template (prescription only) |
 | `GET` | `/api/v1/workouts/:workoutId/sessions/in-progress` | Active session, or 404 |
-| `POST` | `/api/v1/workouts/:workoutId/sessions` | Start or resume a session |
+| `POST` | `/api/v1/workouts/:workoutId/sessions` | Start or resume a session. Starting one abandons any other open session. |
 | `GET` | `/api/v1/workout-sessions/:sessionId` | Performed session graph |
+| `PATCH` | `/api/v1/workout-sessions/:sessionId/sets/:setId` | Log, edit, or reopen (`completed: false`) a set |
+| `PATCH` | `/api/v1/workout-sessions/:sessionId/exercises/:sessionExerciseId` | Skip, un-skip, or swap a lift (swap only before a set of it is logged) |
+| `POST` | `/api/v1/workout-sessions/:sessionId/complete` | Finish an in-progress session |
+| `GET` | `/api/v1/progress/history` | Completed sessions, newest first: duration, sets, volume |
+| `GET` | `/api/v1/progress` | Personal records (best Epley e1RM per lift), per-lift strength and volume series, latest record |
 
 Successful product responses are wrapped as `{ "data": ... }`. Errors use `{ statusCode, message, error }`.
 
@@ -193,13 +198,13 @@ Performed work:
 
 `Set` stores performed weight/reps/RPE only. Planned reps live on `WorkoutExercise`.
 
-A partial unique index enforces **one `IN_PROGRESS` session per user per workout** at the database level:
+A partial unique index enforces **at most one `IN_PROGRESS` session per user** at the database level:
 
 ```sql
-UNIQUE (user_id, workout_id) WHERE status = 'IN_PROGRESS'
+UNIQUE (user_id) WHERE status = 'IN_PROGRESS'
 ```
 
-Prisma cannot express that constraint, so it is added in SQL. Session creation still checks for an existing row first, and a unique-violation race resumes the winner instead of failing.
+Prisma cannot express that constraint, so it is added in SQL. Starting a workout abandons any other open session in the same transaction, so none is left in progress forever. Session creation still checks for an existing row first, and a unique-violation race resumes the winner when it is the same workout, or returns 409 otherwise.
 
 ## Authentication
 

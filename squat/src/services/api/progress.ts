@@ -1,9 +1,12 @@
-import type { ExerciseProgress, PersonalRecord } from "@/types/domain";
+import { apiRequest } from "@/services/api/client";
+import { parseHistoryList, parseProgressSummary } from "@/services/api/map";
+import type { ProgressSummary, WorkoutHistoryItem } from "@/types/domain";
 
-export function listPersonalRecords(): Promise<readonly PersonalRecord[]> {
-  return Promise.resolve([]);
+/** Completed sessions, newest first. */
+export function listHistory(): Promise<readonly WorkoutHistoryItem[]> {
+  return apiRequest("/progress/history", { parse: parseHistoryList });
 }
 
-export function listExerciseProgress(): Promise<readonly ExerciseProgress[]> {
-  return Promise.resolve([]);
+export function getProgress(): Promise<ProgressSummary> {
+  return apiRequest("/progress", { parse: parseProgressSummary });
 }

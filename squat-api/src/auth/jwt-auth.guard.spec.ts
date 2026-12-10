@@ -6,6 +6,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { mockFn } from '../testing/mock-fn.js';
 import type { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { SessionTokenService } from './session-token.service.js';
@@ -25,8 +26,8 @@ describe('JwtAuthGuard', () => {
   const tokens = new SessionTokenService(
     new JwtService({ secret: 'test-secret-that-is-long-enough-123456' }),
   );
-  const auth = { loadUser: jest.fn() };
-  const reflector = { getAllAndOverride: jest.fn() };
+  const auth = { loadUser: mockFn() };
+  const reflector = { getAllAndOverride: mockFn() };
   let guard: JwtAuthGuard;
 
   beforeEach(() => {

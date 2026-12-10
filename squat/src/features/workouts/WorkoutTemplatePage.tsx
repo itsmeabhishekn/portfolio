@@ -5,6 +5,7 @@ import { LoadError } from "@/components/feedback/LoadError";
 import { EmptyState } from "@/components/ui";
 import { paths } from "@/config/paths";
 import { useAsyncValue } from "@/hooks/useAsyncValue";
+import { useGoBack } from "@/hooks/useGoBack";
 import { useToast } from "@/hooks/useToast";
 import { api } from "@/services/api";
 import { ApiError, loadFailureCopy } from "@/services/api/client";
@@ -54,6 +55,7 @@ async function loadTemplate(workoutId: string): Promise<TemplateData> {
 export function WorkoutTemplatePage() {
   const { workoutId } = useParams();
   const navigate = useNavigate();
+  const goBack = useGoBack(paths.dashboard);
   const { pushToast } = useToast();
   const [pending, setPending] = useState(false);
   const { data, error, loading, reload } = useAsyncValue(() => {
@@ -70,10 +72,29 @@ export function WorkoutTemplatePage() {
 
     setPending(true);
     try {
+      if (!data.inProgress) {
+        // Only one workout can be open; starting this one discards the other.
+        const open = await api.sessions.getWorkoutTabTarget();
+        if (
+          open.activeSessionId !== null &&
+          open.upcomingWorkoutId !== data.workout.id &&
+          !window.confirm(
+            `${open.upcomingName ?? "Another workout"} is still in progress. Start ${data.workout.name} instead? Sets logged there will be discarded.`,
+          )
+        ) {
+          setPending(false);
+          return;
+        }
+      }
       const session = await api.sessions.startWorkout(data.workout.id);
       navigate(paths.workoutSession(session.id));
-    } catch {
-      pushToast("Couldn't start this workout.", "error");
+    } catch (caught: unknown) {
+      pushToast(
+        caught instanceof ApiError
+          ? caught.message
+          : "Couldn't start this workout.",
+        "error",
+      );
       setPending(false);
     }
   };
@@ -108,7 +129,7 @@ export function WorkoutTemplatePage() {
         type="button"
         className={styles.back}
         aria-label="Back"
-        onClick={() => navigate(-1)}
+        onClick={goBack}
       >
         ← Back
       </button>

@@ -6,23 +6,24 @@ import {
 import { Test } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { mockFn } from '../testing/mock-fn.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { WorkoutsService } from '../workouts/workouts.service.js';
 import { WorkoutSessionsService } from './workout-sessions.service.js';
 
 describe('WorkoutSessionsService', () => {
   const prisma = {
-    workoutSession: { findFirst: jest.fn(), update: jest.fn() },
-    workoutExercise: { findMany: jest.fn() },
-    sessionExercise: { findFirst: jest.fn(), update: jest.fn() },
-    exercise: { findUnique: jest.fn() },
-    set: { findFirst: jest.fn(), update: jest.fn() },
-    $transaction: jest.fn(),
+    workoutSession: { findFirst: mockFn(), update: mockFn() },
+    workoutExercise: { findMany: mockFn() },
+    sessionExercise: { findFirst: mockFn(), update: mockFn() },
+    exercise: { findUnique: mockFn() },
+    set: { findFirst: mockFn(), update: mockFn(), count: mockFn() },
+    $transaction: mockFn(),
   };
 
   const workouts = {
-    assertOwned: jest.fn(),
-    advanceAfterComplete: jest.fn(),
+    assertOwned: mockFn(),
+    advanceAfterComplete: mockFn(),
   };
 
   let service: WorkoutSessionsService;
@@ -82,16 +83,18 @@ describe('WorkoutSessionsService', () => {
         targetWeightKg: null,
       },
     ]);
+    const abandonOthers = mockFn().mockResolvedValue({ count: 1 });
     prisma.$transaction.mockImplementation(
       async (callback: (tx: unknown) => Promise<string>) => {
         const tx = {
           workoutSession: {
-            create: jest.fn().mockResolvedValue({ id: 'session-new' }),
+            updateMany: abandonOthers,
+            create: mockFn().mockResolvedValue({ id: 'session-new' }),
           },
           sessionExercise: {
-            create: jest.fn().mockResolvedValue({ id: 'se-1' }),
+            create: mockFn().mockResolvedValue({ id: 'se-1' }),
           },
-          set: { createMany: jest.fn().mockResolvedValue({ count: 2 }) },
+          set: { createMany: mockFn().mockResolvedValue({ count: 2 }) },
         };
         return callback(tx);
       },
@@ -101,6 +104,15 @@ describe('WorkoutSessionsService', () => {
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(result.id).toBe('session-new');
+    // Any other open session is ended so only one is ever in progress.
+    expect(abandonOthers).toHaveBeenCalledWith({
+      where: {
+        userId: 'user-1',
+        status: 'IN_PROGRESS',
+        workoutId: { not: 'workout-1' },
+      },
+      data: { status: 'ABANDONED' },
+    });
   });
 
   it('does not return another users session', async () => {
@@ -530,12 +542,31 @@ describe('WorkoutSessionsService', () => {
     expect(result.exercises[0]?.skipped).toBe(true);
   });
 
-  it('swaps the live lift while keeping the programmed sets', async () => {
+  it('refuses to swap a lift once a set of it is logged', async () => {
     prisma.sessionExercise.findFirst.mockResolvedValue({
       id: 'se-1',
+      exerciseId: 'ex-db',
       skippedAt: null,
       session: { status: 'IN_PROGRESS', userId: 'user-1' },
     });
+    prisma.set.count.mockResolvedValue(1);
+
+    await expect(
+      service.updateExercise('session-1', 'se-1', 'user-1', {
+        exerciseId: 'ex-barbell',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.sessionExercise.update).not.toHaveBeenCalled();
+  });
+
+  it('swaps the live lift while keeping the programmed sets', async () => {
+    prisma.sessionExercise.findFirst.mockResolvedValue({
+      id: 'se-1',
+      exerciseId: 'ex-db',
+      skippedAt: null,
+      session: { status: 'IN_PROGRESS', userId: 'user-1' },
+    });
+    prisma.set.count.mockResolvedValue(0);
     prisma.exercise.findUnique.mockResolvedValue({ id: 'ex-barbell' });
     prisma.sessionExercise.update.mockResolvedValue({});
     prisma.workoutSession.findFirst.mockResolvedValue({

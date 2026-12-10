@@ -133,38 +133,30 @@ export function estimateWorkoutMinutes(
   return Math.max(1, Math.round(seconds / 60));
 }
 
-export function completedWorkoutStreak(
-  startedAtDates: readonly string[],
-): number {
-  const days = [
-    ...new Set(
-      startedAtDates.map((iso) => {
-        const date = new Date(iso);
-        const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-        const day = String(date.getUTCDate()).padStart(2, "0");
-        return `${date.getUTCFullYear()}-${month}-${day}`;
-      }),
-    ),
-  ].sort();
-
-  const latest = days.at(-1);
-  if (!latest) {
-    return 0;
-  }
-
-  let streak = 0;
-  const cursor = new Date(`${latest}T00:00:00.000Z`);
-
-  while (days.includes(toUtcDay(cursor))) {
-    streak += 1;
-    cursor.setUTCDate(cursor.getUTCDate() - 1);
-  }
-
-  return streak;
+function localDayKey(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
-function toUtcDay(date: Date): string {
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  return `${date.getUTCFullYear()}-${month}-${day}`;
+/**
+ * Consecutive calendar days with a completed workout, in the user's own time
+ * zone, ending today. A streak that reached yesterday still counts until today
+ * is over; anything older is broken.
+ */
+export function trainingDayStreak(
+  workoutDates: readonly string[],
+  now = new Date(),
+): number {
+  const days = new Set(workoutDates.map((iso) => localDayKey(new Date(iso))));
+  const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (!days.has(localDayKey(cursor))) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  let streak = 0;
+  while (days.has(localDayKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
 }

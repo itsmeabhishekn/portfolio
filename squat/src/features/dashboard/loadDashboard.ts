@@ -1,3 +1,4 @@
+import { trainingDayStreak } from "@/lib/workoutMeta";
 import { api } from "@/services/api";
 import type { UpcomingSource } from "@/services/api/map";
 import type {
@@ -32,8 +33,19 @@ export interface DashboardData {
   streak: number;
 }
 
+/** History and records are extras on Home: a failure there hides them only. */
+function orNull<T>(promise: Promise<T>): Promise<T | null> {
+  return promise.catch(() => null);
+}
+
 export async function loadDashboard(): Promise<DashboardData> {
-  const todayDetail = await api.workouts.getUpcomingWorkoutDetail();
+  const [todayDetail, history, progress] = await Promise.all([
+    api.workouts.getUpcomingWorkoutDetail(),
+    orNull(api.progress.listHistory()),
+    orNull(api.progress.getProgress()),
+  ]);
+
+  const latest = progress?.latestRecord ?? null;
 
   return {
     today: todayDetail
@@ -48,8 +60,19 @@ export async function loadDashboard(): Promise<DashboardData> {
           queuedName: todayDetail.queuedName,
         }
       : null,
-    recent: null,
-    pr: null,
-    streak: 0,
+    recent: history?.[0] ?? null,
+    pr: latest
+      ? {
+          exerciseName: latest.exerciseName,
+          weightKg: latest.weightKg,
+          reps: latest.reps,
+          deltaKg: latest.deltaKg,
+        }
+      : null,
+    streak: trainingDayStreak(
+      (history ?? []).map(
+        (item) => item.session.completedAt ?? item.session.startedAt,
+      ),
+    ),
   };
 }

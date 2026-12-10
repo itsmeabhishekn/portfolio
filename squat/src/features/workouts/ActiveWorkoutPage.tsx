@@ -5,16 +5,19 @@ import { Skeleton } from "@/components/feedback/Spinner";
 import { Button } from "@/components/ui";
 import { paths } from "@/config/paths";
 import { UpcomingSwitcher } from "@/features/dashboard/UpcomingSwitcher";
+import { LoggedLifts } from "@/features/workouts/LoggedLifts";
 import { ReplaceLiftSheet } from "@/features/workouts/ReplaceLiftSheet";
+import { primeRestAlert } from "@/features/workouts/restAlert";
 import { RestTimer } from "@/features/workouts/RestTimer";
 import { SetRow } from "@/features/workouts/SetRow";
 import {
   canCompleteSet,
-  draftFromSet,
+  draftForSet,
   type SetDraft,
 } from "@/features/workouts/setDraft";
 import { useRestTimer } from "@/features/workouts/useRestTimer";
 import { useAsyncValue } from "@/hooks/useAsyncValue";
+import { useGoBack } from "@/hooks/useGoBack";
 import { useToast } from "@/hooks/useToast";
 import { cx } from "@/lib/cx";
 import { formatDuration } from "@/lib/format";
@@ -76,7 +79,8 @@ export function ActiveWorkoutPage() {
   const { sessionId } = useParams();
   const navigate = useNavigate();
   const { pushToast } = useToast();
-  const timer = useRestTimer();
+  const goBack = useGoBack(paths.dashboard);
+  const timer = useRestTimer(sessionId ?? null);
   const { data, error, loading, reload } = useAsyncValue(() => {
     if (!sessionId) {
       return Promise.reject(new Error("Missing session."));
@@ -110,8 +114,8 @@ export function ActiveWorkoutPage() {
   const activeDraft =
     currentSet && draftSetId === currentSet.id
       ? draft
-      : currentSet
-        ? draftFromSet(currentSet)
+      : currentSet && currentBlock
+        ? draftForSet(currentSet, currentBlock.sets, currentBlock.prescription)
         : draft;
 
   const updateDraft = (next: SetDraft) => {
@@ -130,6 +134,8 @@ export function ActiveWorkoutPage() {
       return;
     }
 
+    // Runs inside the tap, which is what lets the end-of-rest beep play later.
+    primeRestAlert();
     setBusy("set");
     setSaveError(null);
     try {
@@ -210,6 +216,31 @@ export function ActiveWorkoutPage() {
     }
   };
 
+  const reopenSet = async (set: PerformedSet) => {
+    if (!sessionId || busy || !inProgress) {
+      return;
+    }
+    setBusy("set");
+    setSaveError(null);
+    try {
+      const next = await api.sessions.updateSet(sessionId, set.id, {
+        completed: false,
+      });
+      setPatched(next);
+      // Start the reopened set from its logged numbers, not a stale draft.
+      setDraftSetId(null);
+    } catch (caught: unknown) {
+      const message =
+        caught instanceof ApiError
+          ? caught.message
+          : "We couldn't reopen that set. Try again.";
+      setSaveError(message);
+      pushToast(message, "error");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const skipLift = (block: SessionBlock) => {
     if (
       !window.confirm(
@@ -262,29 +293,46 @@ export function ActiveWorkoutPage() {
     ? nextActive(live.blocks, cursor.exerciseIndex)
     : undefined;
   const duration = elapsedMinutes(live);
+  const workedBlocks = live.blocks.filter(
+    (item) => item.skipped || item.sets.some((set) => set.completed),
+  );
 
-  if (finished) {
+  if (finished || live.session.status === "abandoned") {
+    // Matches History: every logged set counts, even on a lift skipped later.
+    const loggedSets = live.blocks
+      .flatMap((item) => item.sets)
+      .filter((set) => set.completed).length;
     return (
       <div className={styles.page}>
         <div className={styles.summary}>
-          <p className="t-meta">Workout complete</p>
+          <p className="t-meta">
+            {finished ? "Workout complete" : "Workout discarded"}
+          </p>
           <h1 className={styles.title}>{live.session.name}</h1>
           <p className="t-body">
-            {completedSets} {completedSets === 1 ? "set" : "sets"} completed
+            {loggedSets} {loggedSets === 1 ? "set" : "sets"} completed
           </p>
-          {duration ? (
+          {finished && duration ? (
             <p className="t-secondary">{formatDuration(duration)}</p>
           ) : null}
           <Button size="lg" onClick={() => navigate(paths.dashboard)}>
             Back to Home
           </Button>
         </div>
+        <LoggedLifts title="Lifts" blocks={workedBlocks} disabled />
       </div>
     );
   }
 
   const block = currentBlock ?? live.blocks[0];
-  const exerciseIndex = cursor?.exerciseIndex ?? Math.max(0, live.blocks.length - 1);
+  const activeBlocks = live.blocks.filter((item) => !item.skipped);
+  const exercisePosition = currentBlock
+    ? activeBlocks.indexOf(currentBlock) + 1
+    : activeBlocks.length;
+  const earlierBlocks = workedBlocks.filter((item) => item !== currentBlock);
+  const canReplace =
+    currentBlock !== undefined &&
+    !currentBlock.sets.some((set) => set.completed);
 
   return (
     <div className={cx(styles.page, timer.visible && styles.pageTimer)}>
@@ -292,7 +340,7 @@ export function ActiveWorkoutPage() {
         type="button"
         className={styles.back}
         aria-label="Back"
-        onClick={() => navigate(-1)}
+        onClick={goBack}
       >
         ← Back
       </button>
@@ -301,7 +349,7 @@ export function ActiveWorkoutPage() {
         <p className="t-meta">
           {allLogged
             ? "All sets logged"
-            : `Exercise ${exerciseIndex + 1} of ${live.blocks.length}`}
+            : `Exercise ${exercisePosition} of ${activeBlocks.length}`}
         </p>
         <h1 className={styles.title}>{live.session.name}</h1>
         {totalSets > 0 ? (
@@ -345,6 +393,9 @@ export function ActiveWorkoutPage() {
                 draft={activeDraft}
                 disabled={busy !== null || !inProgress}
                 onChange={updateDraft}
+                onEdit={(target) => {
+                  void reopenSet(target);
+                }}
               />
             ))}
           </div>
@@ -366,15 +417,17 @@ export function ActiveWorkoutPage() {
                 {busy === "set" ? "Saving…" : "Complete set"}
               </Button>
               <div className={styles.liftActions}>
-                <Button
-                  variant="secondary"
-                  disabled={busy !== null}
-                  onClick={() => {
-                    void openReplace();
-                  }}
-                >
-                  {busy === "lift" ? "Working…" : "Replace lift"}
-                </Button>
+                {canReplace ? (
+                  <Button
+                    variant="secondary"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      void openReplace();
+                    }}
+                  >
+                    {busy === "lift" ? "Working…" : "Replace lift"}
+                  </Button>
+                ) : null}
                 <Button
                   variant="ghost"
                   disabled={busy !== null}
@@ -407,6 +460,20 @@ export function ActiveWorkoutPage() {
         </div>
       ) : null}
 
+      {inProgress ? (
+        <LoggedLifts
+          title={allLogged ? "Review before finishing" : "Logged lifts"}
+          blocks={earlierBlocks}
+          disabled={busy !== null}
+          onEditSet={(target) => {
+            void reopenSet(target);
+          }}
+          onUnskip={(target) => {
+            void patchLift(target.item.id, { skipped: false });
+          }}
+        />
+      ) : null}
+
       {nextBlock && inProgress && !allLogged ? (
         <p className={`t-secondary ${styles.next}`}>
           Next: {nextBlock.exercise.name}
@@ -424,7 +491,7 @@ export function ActiveWorkoutPage() {
         />
       ) : null}
 
-      {block && catalog ? (
+      {block && catalog && canReplace ? (
         <ReplaceLiftSheet
           open={replaceOpen}
           current={block.exercise}

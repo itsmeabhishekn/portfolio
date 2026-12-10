@@ -1,8 +1,64 @@
 import { useCallback, useEffect, useState } from "react";
+import { playRestAlert } from "@/features/workouts/restAlert";
 
 const TICK_MS = 200;
+/** A rest that ended longer ago than this, e.g. while the phone slept, ends silently. */
+const ALERT_GRACE_MS = 10_000;
+const STORAGE_PREFIX = "squat:rest:";
 
-export function useRestTimer(): {
+interface TimerState {
+  /** Wall-clock end while running; null while paused or idle. */
+  endAt: number | null;
+  pausedMs: number;
+  totalMs: number;
+}
+
+const IDLE: TimerState = { endAt: null, pausedMs: 0, totalMs: 0 };
+
+function readStored(key: string | null): TimerState {
+  if (key === null) {
+    return IDLE;
+  }
+  try {
+    const raw = localStorage.getItem(STORAGE_PREFIX + key);
+    if (raw === null) {
+      return IDLE;
+    }
+    const parsed = JSON.parse(raw) as Partial<TimerState>;
+    const state: TimerState = {
+      endAt: typeof parsed.endAt === "number" ? parsed.endAt : null,
+      pausedMs: typeof parsed.pausedMs === "number" ? parsed.pausedMs : 0,
+      totalMs: typeof parsed.totalMs === "number" ? parsed.totalMs : 0,
+    };
+    if (state.endAt !== null && state.endAt <= Date.now()) {
+      return IDLE;
+    }
+    return state;
+  } catch {
+    return IDLE;
+  }
+}
+
+function writeStored(key: string | null, state: TimerState): void {
+  if (key === null) {
+    return;
+  }
+  try {
+    if (state.totalMs <= 0) {
+      localStorage.removeItem(STORAGE_PREFIX + key);
+    } else {
+      localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(state));
+    }
+  } catch {
+    // Storage can be full or blocked; the timer still works for this page.
+  }
+}
+
+/**
+ * Rest countdown for one workout session. It survives a reload (keyed by
+ * `storageKey`) and vibrates and beeps when the rest is over.
+ */
+export function useRestTimer(storageKey: string | null): {
   remainingMs: number;
   totalMs: number;
   running: boolean;
@@ -12,10 +68,19 @@ export function useRestTimer(): {
   resume: () => void;
   skip: () => void;
 } {
-  const [endAt, setEndAt] = useState<number | null>(null);
-  const [pausedMs, setPausedMs] = useState(0);
-  const [totalMs, setTotalMs] = useState(0);
+  const [state, setState] = useState<TimerState>(() => readStored(storageKey));
+  const [loadedKey, setLoadedKey] = useState(storageKey);
   const [now, setNow] = useState(() => Date.now());
+
+  // Moving to another session swaps in that session's timer.
+  if (loadedKey !== storageKey) {
+    setLoadedKey(storageKey);
+    setState(readStored(storageKey));
+  }
+
+  useEffect(() => {
+    writeStored(storageKey, state);
+  }, [state, storageKey]);
 
   useEffect(() => {
     const sync = () => setNow(Date.now());
@@ -27,6 +92,8 @@ export function useRestTimer(): {
     };
   }, []);
 
+  const { endAt } = state;
+
   useEffect(() => {
     if (endAt === null) {
       return;
@@ -37,6 +104,10 @@ export function useRestTimer(): {
       setNow(stamped);
       if (stamped >= endAt) {
         window.clearInterval(id);
+        if (stamped - endAt <= ALERT_GRACE_MS) {
+          playRestAlert();
+        }
+        setState(IDLE);
       }
     }, TICK_MS);
 
@@ -44,51 +115,50 @@ export function useRestTimer(): {
   }, [endAt]);
 
   const remainingMs =
-    endAt === null ? pausedMs : Math.max(0, endAt - now);
-  const running = endAt !== null && remainingMs > 0;
-  const visible = totalMs > 0 && remainingMs > 0;
+    state.endAt === null ? state.pausedMs : Math.max(0, state.endAt - now);
+  const running = state.endAt !== null && remainingMs > 0;
+  const visible = state.totalMs > 0 && remainingMs > 0;
 
   const start = useCallback((seconds: number) => {
     const duration = Math.max(0, Math.round(seconds) * 1000);
     if (duration === 0) {
-      setEndAt(null);
-      setPausedMs(0);
-      setTotalMs(0);
+      setState(IDLE);
       return;
     }
     const stamped = Date.now();
-    setTotalMs(duration);
-    setPausedMs(0);
     setNow(stamped);
-    setEndAt(stamped + duration);
+    setState({ endAt: stamped + duration, pausedMs: 0, totalMs: duration });
   }, []);
 
   const pause = useCallback(() => {
-    if (endAt === null) {
-      return;
-    }
-    setPausedMs(Math.max(0, endAt - Date.now()));
-    setEndAt(null);
-  }, [endAt]);
+    setState((current) =>
+      current.endAt === null
+        ? current
+        : {
+            ...current,
+            endAt: null,
+            pausedMs: Math.max(0, current.endAt - Date.now()),
+          },
+    );
+  }, []);
 
   const resume = useCallback(() => {
-    if (pausedMs <= 0) {
-      return;
-    }
     const stamped = Date.now();
     setNow(stamped);
-    setEndAt(stamped + pausedMs);
-  }, [pausedMs]);
+    setState((current) =>
+      current.endAt !== null || current.pausedMs <= 0
+        ? current
+        : { ...current, endAt: stamped + current.pausedMs, pausedMs: 0 },
+    );
+  }, []);
 
   const skip = useCallback(() => {
-    setEndAt(null);
-    setPausedMs(0);
-    setTotalMs(0);
+    setState(IDLE);
   }, []);
 
   return {
     remainingMs,
-    totalMs,
+    totalMs: state.totalMs,
     running,
     visible,
     start,

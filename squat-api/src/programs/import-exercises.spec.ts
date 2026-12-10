@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { mockFn } from '../testing/mock-fn.js';
 import type { Prisma } from '@prisma/client';
 import { importExerciseCatalogTx } from './import-exercises.js';
 import type { ExerciseCatalog } from './exercise-catalog.js';
@@ -27,9 +28,9 @@ const catalog: ExerciseCatalog = {
 describe('importExerciseCatalogTx', () => {
   const tx = {
     exercise: {
-      findUnique: jest.fn(),
-      create: jest.fn(async () => ({ id: 'new' })),
-      update: jest.fn(async () => ({ id: 'old' })),
+      findUnique: mockFn(),
+      create: mockFn().mockImplementation(async () => ({ id: 'new' })),
+      update: mockFn().mockImplementation(async () => ({ id: 'old' })),
     },
   };
 

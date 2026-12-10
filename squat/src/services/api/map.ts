@@ -2,6 +2,12 @@ import { ApiError } from "@/services/api/client";
 import type {
   Equipment,
   Exercise,
+  ExerciseProgress,
+  LatestPersonalRecord,
+  PersonalRecord,
+  ProgressPoint,
+  ProgressSummary,
+  WorkoutHistoryItem,
   MuscleGroup,
   PerformedSet,
   Program,
@@ -495,5 +501,104 @@ export function parseAuthSession(value: unknown): AuthSession {
   return {
     token: asString(value.token, "auth.token"),
     user: parseUser(value.user),
+  };
+}
+
+export function parseHistoryItem(value: unknown): WorkoutHistoryItem {
+  if (!isRecord(value)) {
+    throw unexpected("history");
+  }
+  return {
+    session: {
+      id: asString(value.id, "history.id"),
+      userId: "",
+      workoutId: asString(value.workoutId, "history.workoutId"),
+      name: asString(value.name, "history.name"),
+      status: "completed",
+      startedAt: asString(value.startedAt, "history.startedAt"),
+      completedAt: asNullableString(value.completedAt, "history.completedAt"),
+      durationMinutes: asNullableNumber(
+        value.durationMinutes,
+        "history.durationMinutes",
+      ),
+      notes: null,
+    },
+    exerciseNames: asStringArray(value.exerciseNames, "history.exerciseNames"),
+    setCount: asNumber(value.setCount, "history.setCount"),
+    volumeKg: asNumber(value.volumeKg, "history.volumeKg"),
+  };
+}
+
+export function parseHistoryList(value: unknown): WorkoutHistoryItem[] {
+  if (!Array.isArray(value)) {
+    throw unexpected("history");
+  }
+  return value.map(parseHistoryItem);
+}
+
+function parsePersonalRecord(value: unknown): PersonalRecord {
+  if (!isRecord(value)) {
+    throw unexpected("record");
+  }
+  return {
+    exerciseId: asString(value.exerciseId, "record.exerciseId"),
+    exerciseName: asString(value.exerciseName, "record.exerciseName"),
+    sessionId: asString(value.sessionId, "record.sessionId"),
+    weightKg: asNumber(value.weightKg, "record.weightKg"),
+    reps: asNumber(value.reps, "record.reps"),
+    estimated1RmKg: asNumber(value.estimated1RmKg, "record.estimated1RmKg"),
+    achievedAt: asString(value.achievedAt, "record.achievedAt"),
+  };
+}
+
+function parseLatestRecord(value: unknown): LatestPersonalRecord | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (!isRecord(value)) {
+    throw unexpected("latestRecord");
+  }
+  return {
+    ...parsePersonalRecord(value),
+    deltaKg: asNullableNumber(value.deltaKg, "latestRecord.deltaKg"),
+  };
+}
+
+function parseProgressPoint(value: unknown): ProgressPoint {
+  if (!isRecord(value)) {
+    throw unexpected("point");
+  }
+  return {
+    sessionId: asString(value.sessionId, "point.sessionId"),
+    date: asString(value.date, "point.date"),
+    estimated1RmKg: asNumber(value.estimated1RmKg, "point.estimated1RmKg"),
+    topWeightKg: asNumber(value.topWeightKg, "point.topWeightKg"),
+    volumeKg: asNumber(value.volumeKg, "point.volumeKg"),
+  };
+}
+
+function parseExerciseProgress(value: unknown): ExerciseProgress {
+  if (!isRecord(value) || !Array.isArray(value.points)) {
+    throw unexpected("series");
+  }
+  return {
+    exerciseId: asString(value.exerciseId, "series.exerciseId"),
+    exerciseName: asString(value.exerciseName, "series.exerciseName"),
+    points: value.points.map(parseProgressPoint),
+  };
+}
+
+export function parseProgressSummary(value: unknown): ProgressSummary {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.records) ||
+    !Array.isArray(value.series)
+  ) {
+    throw unexpected("progress");
+  }
+  return {
+    records: value.records.map(parsePersonalRecord),
+    series: value.series.map(parseExerciseProgress),
+    latestRecord: parseLatestRecord(value.latestRecord),
   };
 }

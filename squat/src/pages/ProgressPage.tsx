@@ -16,14 +16,15 @@ function parseTab(value: string | null): ProgressTab {
   return TABS.find((tab) => tab === value) ?? "sessions";
 }
 
+/** Bars shown per lift: enough to see a trend on a phone. */
+const CHART_POINTS = 12;
+
 async function loadProgress() {
-  const [history, records, series, exerciseList] = await Promise.all([
-    api.sessions.listHistory(),
-    api.progress.listPersonalRecords(),
-    api.progress.listExerciseProgress(),
-    api.exercises.listExercises(),
+  const [history, progress] = await Promise.all([
+    api.progress.listHistory(),
+    api.progress.getProgress(),
   ]);
-  return { history, records, series, exerciseList };
+  return { history, records: progress.records, series: progress.series };
 }
 
 function SessionList({ items }: { items: readonly WorkoutHistoryItem[] }) {
@@ -43,7 +44,9 @@ function SessionList({ items }: { items: readonly WorkoutHistoryItem[] }) {
           <div className={styles.cardBody}>
             <div className={styles.row}>
               <h2 className="t-exercise">{item.session.name}</h2>
-              <span className="t-meta">{formatDate(item.session.startedAt)}</span>
+              <span className="t-meta">
+                {formatDate(item.session.completedAt ?? item.session.startedAt)}
+              </span>
             </div>
             <p className="t-secondary">
               {item.session.durationMinutes
@@ -85,9 +88,8 @@ export function ProgressPage() {
 
   const namedSeries = data.series.map((entry) => ({
     ...entry,
-    name:
-      data.exerciseList.find((exercise) => exercise.id === entry.exerciseId)
-        ?.name ?? "Exercise",
+    name: entry.exerciseName,
+    points: entry.points.slice(-CHART_POINTS),
   }));
 
   const empty =
@@ -138,24 +140,26 @@ export function ProgressPage() {
                       <div className={styles.row}>
                         <h2 className="t-exercise">{entry.name}</h2>
                         <span className="t-metric" style={{ fontSize: "1.35rem" }}>
-                          {entry.points.at(-1)?.estimated1RmKg ?? "—"}
+                          {entry.points.at(-1)?.estimated1RmKg ?? "—"} kg
                         </span>
                       </div>
                       <p className="t-secondary">Estimated 1RM</p>
                       <div className={styles.chart} aria-hidden="true">
-                        {entry.points.map((point) => {
+                        {(() => {
                           const max = Math.max(
+                            1,
                             ...entry.points.map((item) => item.estimated1RmKg),
                           );
-                          const height = `${Math.max(12, (point.estimated1RmKg / max) * 100)}%`;
-                          return (
+                          return entry.points.map((point) => (
                             <span
-                              key={point.date}
+                              key={point.sessionId}
                               className={styles.bar}
-                              style={{ height }}
+                              style={{
+                                height: `${Math.max(12, (point.estimated1RmKg / max) * 100)}%`,
+                              }}
                             />
-                          );
-                        })}
+                          ));
+                        })()}
                       </div>
                     </Card>
                   ))
@@ -163,23 +167,19 @@ export function ProgressPage() {
                 {data.records.length > 0 ? (
                   <section className={styles.section}>
                     <h2 className="t-section">Personal records</h2>
-                    {data.records.map((record) => {
-                      const name =
-                        data.exerciseList.find(
-                          (exercise) => exercise.id === record.exerciseId,
-                        )?.name ?? "Exercise";
-                      return (
-                        <Card key={record.id}>
-                          <div className={styles.row}>
-                            <h3 className="t-exercise">{name}</h3>
-                            <Badge tone="success">PR</Badge>
-                          </div>
-                          <p className="t-secondary">
-                            {record.weightKg} kg × {record.reps}
-                          </p>
-                        </Card>
-                      );
-                    })}
+                    {data.records.map((record) => (
+                      <Card key={record.exerciseId}>
+                        <div className={styles.row}>
+                          <h3 className="t-exercise">{record.exerciseName}</h3>
+                          <Badge tone="success">PR</Badge>
+                        </div>
+                        <p className="t-secondary">
+                          {record.weightKg} kg × {record.reps}
+                          {" · "}
+                          {formatDate(record.achievedAt)}
+                        </p>
+                      </Card>
+                    ))}
                   </section>
                 ) : null}
               </div>
@@ -201,6 +201,9 @@ export function ProgressPage() {
                       <h2 className="t-exercise">{entry.name}</h2>
                       <p className="t-secondary">
                         Latest volume {formatKg(entry.points.at(-1)?.volumeKg ?? 0)}
+                        {entry.points.length > 1
+                          ? ` · previous ${formatKg(entry.points.at(-2)?.volumeKg ?? 0)}`
+                          : ""}
                       </p>
                     </Card>
                   ))

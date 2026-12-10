@@ -76,22 +76,31 @@ export class WorkoutsService {
     return this.getById(upcoming.workoutId, currentUserId);
   }
 
+  /**
+   * Skips the queued rotation day: the cursor moves past it and any day chosen
+   * for today is cleared. Skipping while a different day is shown still skips
+   * only the queued one, never the days between.
+   */
   async skipUpcoming(
     currentUserId: string,
   ): Promise<WorkoutTemplateResponseDto> {
-    await this.abandonOpenSessions(currentUserId);
-    const program = await this.loadActiveProgram(currentUserId);
-    if (!program || program.workouts.length === 0) {
-      throw new NotFoundException('No upcoming workout');
-    }
-    const shownId = await this.shownIdFor(program);
-    if (!shownId) {
-      throw new NotFoundException('No upcoming workout');
-    }
-    const nextId = nextWorkoutAfter(program.workouts, shownId);
-    await this.prisma.program.update({
-      where: { id: program.id },
-      data: { nextWorkoutId: nextId, overrideWorkoutId: null },
+    await this.prisma.$transaction(async (tx) => {
+      const program = await this.loadActiveProgram(currentUserId, tx);
+      if (!program || program.workouts.length === 0) {
+        throw new NotFoundException('No upcoming workout');
+      }
+      const queuedId = await this.ensureQueuedId(program, tx);
+      if (!queuedId) {
+        throw new NotFoundException('No upcoming workout');
+      }
+      await this.abandonOpenSessions(currentUserId, tx);
+      await tx.program.update({
+        where: { id: program.id },
+        data: {
+          nextWorkoutId: nextWorkoutAfter(program.workouts, queuedId),
+          overrideWorkoutId: null,
+        },
+      });
     });
     return this.getUpcoming(currentUserId);
   }
@@ -100,20 +109,22 @@ export class WorkoutsService {
     currentUserId: string,
     workoutId: string,
   ): Promise<WorkoutTemplateResponseDto> {
-    await this.abandonOpenSessions(currentUserId);
-    const program = await this.loadActiveProgram(currentUserId);
-    if (!program || program.workouts.length === 0) {
-      throw new NotFoundException('No upcoming workout');
-    }
-    if (!program.workouts.some((item) => item.id === workoutId)) {
-      throw new NotFoundException('Workout not found');
-    }
-    const queuedId = await this.ensureQueuedId(program);
-    await this.prisma.program.update({
-      where: { id: program.id },
-      data: {
-        overrideWorkoutId: workoutId === queuedId ? null : workoutId,
-      },
+    await this.prisma.$transaction(async (tx) => {
+      const program = await this.loadActiveProgram(currentUserId, tx);
+      if (!program || program.workouts.length === 0) {
+        throw new NotFoundException('No upcoming workout');
+      }
+      if (!program.workouts.some((item) => item.id === workoutId)) {
+        throw new NotFoundException('Workout not found');
+      }
+      const queuedId = await this.ensureQueuedId(program, tx);
+      await this.abandonOpenSessions(currentUserId, tx);
+      await tx.program.update({
+        where: { id: program.id },
+        data: {
+          overrideWorkoutId: workoutId === queuedId ? null : workoutId,
+        },
+      });
     });
     return this.getUpcoming(currentUserId);
   }
@@ -205,17 +216,11 @@ export class WorkoutsService {
     };
   }
 
-  private async shownIdFor(program: ActiveProgram): Promise<string | null> {
-    const queuedId = await this.ensureQueuedId(program);
-    return shownWorkoutId(
-      queuedId,
-      program.overrideWorkoutId,
-      program.workouts,
-    );
-  }
-
-  private async ensureQueuedId(program: ActiveProgram): Promise<string | null> {
-    const lastCompleted = await this.prisma.workoutSession.findFirst({
+  private async ensureQueuedId(
+    program: ActiveProgram,
+    db: Db = this.prisma,
+  ): Promise<string | null> {
+    const lastCompleted = await db.workoutSession.findFirst({
       where: {
         userId: program.userId,
         status: 'COMPLETED',
@@ -230,7 +235,7 @@ export class WorkoutsService {
       lastCompleted?.workoutId ?? null,
     );
     if (queuedId !== null && queuedId !== program.nextWorkoutId) {
-      await this.prisma.program.update({
+      await db.program.update({
         where: { id: program.id },
         data: { nextWorkoutId: queuedId },
       });
@@ -239,16 +244,19 @@ export class WorkoutsService {
     return queuedId;
   }
 
-  private async loadActiveProgram(currentUserId: string) {
-    return this.prisma.program.findFirst({
+  private async loadActiveProgram(currentUserId: string, db: Db = this.prisma) {
+    return db.program.findFirst({
       where: { userId: currentUserId, isActive: true },
       orderBy: { createdAt: 'desc' },
       include: { workouts: { orderBy: { order: 'asc' } } },
     });
   }
 
-  private async abandonOpenSessions(currentUserId: string): Promise<void> {
-    await this.prisma.workoutSession.updateMany({
+  private async abandonOpenSessions(
+    currentUserId: string,
+    db: Db,
+  ): Promise<void> {
+    await db.workoutSession.updateMany({
       where: { userId: currentUserId, status: 'IN_PROGRESS' },
       data: { status: 'ABANDONED' },
     });

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { mockFn } from '../testing/mock-fn.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { AuthService, DEMO_GOOGLE_SUB } from './auth.service.js';
 import {
@@ -27,13 +28,13 @@ function uniqueViolation(): Prisma.PrismaClientKnownRequestError {
 describe('AuthService', () => {
   const prisma = {
     user: {
-      findUnique: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
+      findUnique: mockFn(),
+      create: mockFn(),
+      update: mockFn(),
     },
   };
-  const google = { verify: jest.fn() };
-  const tokens = { issue: jest.fn(), readUserId: jest.fn() };
+  const google = { verify: mockFn() };
+  const tokens = { issue: mockFn(), readUserId: mockFn() };
   const settings: Record<string, unknown> = {};
   const config = { get: (key: string) => settings[key] };
 

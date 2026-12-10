@@ -1,4 +1,6 @@
-import { formatRelativeDate } from "@/lib/format";
+import { Link } from "react-router-dom";
+import { paths } from "@/config/paths";
+import { formatDuration, formatKg, formatRelativeDate } from "@/lib/format";
 import type { WorkoutHistoryItem } from "@/types/domain";
 import styles from "./dashboard.module.css";
 
@@ -17,15 +19,24 @@ export function RecentWorkout({
           <div className={styles.recentTop}>
             <h2 className="t-exercise">{recent.session.name}</h2>
             <p className="t-secondary">
-              {formatRelativeDate(recent.session.startedAt)}
+              {formatRelativeDate(
+                recent.session.completedAt ?? recent.session.startedAt,
+              )}
             </p>
           </div>
           <p className="t-secondary">
             {recent.setCount} {recent.setCount === 1 ? "set" : "sets"}
+            {recent.volumeKg > 0 ? ` · ${formatKg(recent.volumeKg)}` : ""}
             {recent.session.durationMinutes
-              ? ` · ${recent.session.durationMinutes} min`
+              ? ` · ${formatDuration(recent.session.durationMinutes)}`
               : ""}
           </p>
+          <Link
+            className="t-secondary"
+            to={paths.workoutSession(recent.session.id)}
+          >
+            View session
+          </Link>
         </div>
       ) : (
         <p className={styles.empty}>

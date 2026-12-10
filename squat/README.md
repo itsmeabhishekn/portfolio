@@ -4,7 +4,7 @@ Isolated fitness tracking frontend. It does not share code, styles, or routing w
 
 ## Local development
 
-Sign-in, Home, the upcoming workout, templates, the active session, and the Library (programs, workouts, and the exercise catalog) talk to the NestJS API. Progress sessions, strength, and volume still render empty until you complete workouts.
+Sign-in, Home, the upcoming workout, templates, the active session, and the Library (programs, workouts, and the exercise catalog) talk to the NestJS API. Progress (session history, personal records, strength and volume trends) and the Home recent-workout, PR, and streak cards fill in as you complete workouts.
 
 Copy `.env.example` to `.env`. Both values are required, and the build fails without them:
 

@@ -545,20 +545,163 @@ describe('Squat API e2e', () => {
     expect(foreign.status).toBe(404);
   });
 
-  async function clearOwnerSessions(): Promise<void> {
-    await prisma.set.deleteMany({
-      where: {
-        sessionExercise: {
-          session: { userId: seedIds.user, status: 'IN_PROGRESS' },
-        },
-      },
-    });
-    await prisma.sessionExercise.deleteMany({
-      where: { session: { userId: seedIds.user, status: 'IN_PROGRESS' } },
-    });
-    await prisma.workoutSession.deleteMany({
+  it('keeps at most one open session per user', async () => {
+    await clearOwnerSessions();
+
+    const push = await post(`/api/v1/workouts/${seedIds.workoutPush}/sessions`);
+    expect(push.status).toBe(200);
+    const pull = await post(`/api/v1/workouts/${seedIds.workoutPull}/sessions`);
+    expect(pull.status).toBe(200);
+
+    const open = await prisma.workoutSession.findMany({
       where: { userId: seedIds.user, status: 'IN_PROGRESS' },
     });
+    expect(open.map((row) => row.id)).toEqual([pull.body.data.id]);
+
+    const earlier = await get(`/api/v1/workout-sessions/${push.body.data.id}`);
+    expect(earlier.body.data.status).toBe('abandoned');
+
+    const upcoming = await get('/api/v1/workouts/upcoming');
+    expect(upcoming.body.data.id).toBe(seedIds.workoutPull);
+    expect(upcoming.body.data.inProgress).toBe(true);
+  });
+
+  it('refuses to swap a lift once a set of it is logged', async () => {
+    await clearOwnerSessions();
+
+    const started = await post(
+      `/api/v1/workouts/${seedIds.workoutPush}/sessions`,
+    );
+    const sessionId = started.body.data.id as string;
+    const [first, second] = started.body.data.exercises as {
+      id: string;
+      sets: { id: string }[];
+    }[];
+    const inclineId = '44444444-4444-4444-8444-444444444403';
+
+    await patch(
+      `/api/v1/workout-sessions/${sessionId}/sets/${first?.sets[0]?.id}`,
+    ).send({ weightKg: 60, reps: 5, completed: true });
+
+    const blocked = await patch(
+      `/api/v1/workout-sessions/${sessionId}/exercises/${first?.id}`,
+    ).send({ exerciseId: inclineId });
+    expect(blocked.status).toBe(409);
+
+    const allowed = await patch(
+      `/api/v1/workout-sessions/${sessionId}/exercises/${second?.id}`,
+    ).send({ exerciseId: inclineId });
+    expect(allowed.status).toBe(200);
+  });
+
+  it('reopens a completed set so it can be corrected', async () => {
+    await clearOwnerSessions();
+
+    const started = await post(
+      `/api/v1/workouts/${seedIds.workoutPush}/sessions`,
+    );
+    const sessionId = started.body.data.id as string;
+    const setId = started.body.data.exercises[0].sets[0].id as string;
+    const path = `/api/v1/workout-sessions/${sessionId}/sets/${setId}`;
+
+    await patch(path).send({ weightKg: 60, reps: 5, completed: true });
+    const reopened = await patch(path).send({ completed: false });
+    expect(reopened.status).toBe(200);
+    const set = reopened.body.data.exercises[0].sets[0];
+    expect(set).toMatchObject({ completed: false, weightKg: 60, reps: 5 });
+
+    const fixed = await patch(path).send({ reps: 6, completed: true });
+    expect(fixed.body.data.exercises[0].sets[0]).toMatchObject({
+      completed: true,
+      reps: 6,
+    });
+  });
+
+  it('skips only the queued day while another day is chosen', async () => {
+    await clearOwnerSessions();
+    const rotation: string[] = [
+      seedIds.workoutPush,
+      seedIds.workoutPull,
+      seedIds.workoutLegs,
+    ];
+
+    const before = await get('/api/v1/workouts/upcoming');
+    const queued = before.body.data.id as string;
+    const other = rotation.find((id) => id !== queued) as string;
+
+    const chosen = await post('/api/v1/workouts/upcoming/choose').send({
+      workoutId: other,
+    });
+    expect(chosen.body.data.id).toBe(other);
+
+    const skipped = await post('/api/v1/workouts/upcoming/skip');
+    expect(skipped.status).toBe(200);
+    const expected = rotation[(rotation.indexOf(queued) + 1) % rotation.length];
+    expect(skipped.body.data.id).toBe(expected);
+    expect(skipped.body.data.source).toBe('rotation');
+  });
+
+  it('reports history and progress from completed sessions', async () => {
+    await clearOwnerSessions({ includeFinished: true });
+
+    const started = await post(
+      `/api/v1/workouts/${seedIds.workoutPush}/sessions`,
+    );
+    const sessionId = started.body.data.id as string;
+    const lifts = started.body.data.exercises as {
+      exercise: { name: string };
+      sets: { id: string }[];
+    }[];
+
+    for (const [liftIndex, lift] of lifts.entries()) {
+      for (const [setIndex, set] of lift.sets.entries()) {
+        // One heavier bench single-digit set becomes the bench record.
+        const heavy = liftIndex === 0 && setIndex === 0;
+        const response = await patch(
+          `/api/v1/workout-sessions/${sessionId}/sets/${set.id}`,
+        ).send({ weightKg: heavy ? 60 : 50, reps: 5, completed: true });
+        expect(response.status).toBe(200);
+      }
+    }
+    const completed = await post(
+      `/api/v1/workout-sessions/${sessionId}/complete`,
+    );
+    expect(completed.status).toBe(200);
+
+    const history = await get('/api/v1/progress/history');
+    expect(history.status).toBe(200);
+    expect(history.body.data).toHaveLength(1);
+    expect(history.body.data[0]).toMatchObject({
+      id: sessionId,
+      name: 'Push A',
+      setCount: 16,
+      volumeKg: 15 * 250 + 300,
+    });
+    expect(history.body.data[0].exerciseNames).toHaveLength(lifts.length);
+
+    const progress = await get('/api/v1/progress');
+    expect(progress.status).toBe(200);
+    const bench = (
+      progress.body.data.records as { exerciseName: string }[]
+    ).find((record) => record.exerciseName === 'Barbell Bench Press');
+    expect(bench).toMatchObject({ weightKg: 60, reps: 5, estimated1RmKg: 70 });
+    expect(progress.body.data.series).toHaveLength(lifts.length);
+    expect(progress.body.data.latestRecord).not.toBeNull();
+
+    const foreign = await get('/api/v1/progress/history', otherToken);
+    expect(foreign.body.data).toEqual([]);
+  });
+
+  async function clearOwnerSessions(
+    options: { includeFinished?: boolean } = {},
+  ): Promise<void> {
+    const session = {
+      userId: seedIds.user,
+      ...(options.includeFinished ? {} : { status: 'IN_PROGRESS' as const }),
+    };
+    await prisma.set.deleteMany({ where: { sessionExercise: { session } } });
+    await prisma.sessionExercise.deleteMany({ where: { session } });
+    await prisma.workoutSession.deleteMany({ where: session });
   }
 
   async function ensureOtherUser(): Promise<void> {

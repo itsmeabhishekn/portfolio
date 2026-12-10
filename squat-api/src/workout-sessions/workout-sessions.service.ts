@@ -103,7 +103,14 @@ export class WorkoutSessionsService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        return this.getInProgress(workoutId, currentUserId);
+        // Lost a race with another start. Resume it if it is this workout.
+        try {
+          return await this.getInProgress(workoutId, currentUserId);
+        } catch {
+          throw new ConflictException(
+            'Another workout was started at the same time. Reload and try again.',
+          );
+        }
       }
       throw error;
     }
@@ -193,7 +200,17 @@ export class WorkoutSessionsService {
       throw new ConflictException('Workout session is not in progress');
     }
 
-    if (dto.exerciseId !== undefined) {
+    if (dto.exerciseId !== undefined && dto.exerciseId !== row.exerciseId) {
+      // Logged sets belong to the lift that was performed; relabelling them
+      // would credit that work to a different exercise.
+      const logged = await this.prisma.set.count({
+        where: { sessionExerciseId: row.id, completedAt: { not: null } },
+      });
+      if (logged > 0) {
+        throw new ConflictException(
+          'Sets are already logged for this lift, so it can no longer be replaced',
+        );
+      }
       const exercise = await this.prisma.exercise.findUnique({
         where: { id: dto.exerciseId },
         select: { id: true },
@@ -282,6 +299,17 @@ export class WorkoutSessionsService {
     });
 
     return this.prisma.$transaction(async (tx) => {
+      // One open session per user: starting a workout ends any other one, so
+      // none is left in progress forever. The client confirms this first.
+      await tx.workoutSession.updateMany({
+        where: {
+          userId: currentUserId,
+          status: 'IN_PROGRESS',
+          workoutId: { not: workoutId },
+        },
+        data: { status: 'ABANDONED' },
+      });
+
       const session = await tx.workoutSession.create({
         data: {
           userId: currentUserId,

@@ -145,24 +145,38 @@ export interface PerformedSet {
 }
 
 export interface PersonalRecord {
-  id: string;
-  userId: string;
   exerciseId: string;
+  exerciseName: string;
+  sessionId: string;
   weightKg: number;
   reps: number;
   estimated1RmKg: number;
   achievedAt: string;
 }
 
+export interface LatestPersonalRecord extends PersonalRecord {
+  /** Gain in estimated 1RM over the previous best; null for a first record. */
+  deltaKg: number | null;
+}
+
 export interface ProgressPoint {
+  sessionId: string;
   date: string;
   estimated1RmKg: number;
+  topWeightKg: number;
   volumeKg: number;
 }
 
 export interface ExerciseProgress {
   exerciseId: string;
+  exerciseName: string;
   points: readonly ProgressPoint[];
+}
+
+export interface ProgressSummary {
+  records: readonly PersonalRecord[];
+  series: readonly ExerciseProgress[];
+  latestRecord: LatestPersonalRecord | null;
 }
 
 export interface WorkoutHistoryItem {

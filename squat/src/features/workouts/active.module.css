@@ -228,3 +228,44 @@
   flex-direction: column;
   gap: var(--space-5);
 }
+
+.editSet {
+  min-height: var(--touch);
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-accent);
+  font: var(--text-meta);
+  text-align: right;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.editSet:disabled {
+  color: var(--color-text-meta);
+  text-decoration: none;
+}
+
+.logged {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.loggedBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.loggedHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}

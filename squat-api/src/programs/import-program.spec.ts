@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { mockFn } from '../testing/mock-fn.js';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import {
   importProgramForEmail,
@@ -48,34 +49,34 @@ function fakeTx(options?: {
 }): Prisma.TransactionClient {
   return {
     exercise: {
-      findUnique: jest.fn(async () => null),
-      create: jest.fn(async () => ({
+      findUnique: mockFn().mockImplementation(async () => null),
+      create: mockFn().mockImplementation(async () => ({
         id: 'exercise-1',
         name: 'Lat Pulldown',
       })),
     },
     workout: {
-      findFirst: jest.fn(async () => ({ id: 'workout-1' })),
+      findFirst: mockFn().mockImplementation(async () => ({ id: 'workout-1' })),
     },
     program: {
-      findFirst: jest.fn(async () =>
+      findFirst: mockFn().mockImplementation(async () =>
         options?.latestProgramId ? { id: options.latestProgramId } : null,
       ),
-      delete: jest.fn(async () => ({ id: options?.latestProgramId })),
-      updateMany: jest.fn(async () => ({ count: 1 })),
-      create: jest.fn(async () => ({ id: 'program-new' })),
-      update: jest.fn(async () => ({ id: 'program-new' })),
+      delete: mockFn().mockImplementation(async () => ({ id: options?.latestProgramId })),
+      updateMany: mockFn().mockImplementation(async () => ({ count: 1 })),
+      create: mockFn().mockImplementation(async () => ({ id: 'program-new' })),
+      update: mockFn().mockImplementation(async () => ({ id: 'program-new' })),
     },
     workoutSession: {
-      count: jest.fn(async () => options?.sessionCount ?? 0),
+      count: mockFn().mockImplementation(async () => options?.sessionCount ?? 0),
     },
   } as unknown as Prisma.TransactionClient;
 }
 
 describe('importProgramForEmail', () => {
   const prisma = {
-    user: { findFirst: jest.fn() },
-    $transaction: jest.fn(),
+    user: { findFirst: mockFn() },
+    $transaction: mockFn(),
   };
 
   beforeEach(() => {

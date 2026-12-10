@@ -1,13 +1,14 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { mockFn } from '../testing/mock-fn.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { ProgramsService } from './programs.service.js';
 
 describe('ProgramsService', () => {
   const prisma = {
-    program: { findMany: jest.fn(), findFirst: jest.fn() },
-    workoutSession: { findMany: jest.fn() },
+    program: { findMany: mockFn(), findFirst: mockFn() },
+    workoutSession: { findMany: mockFn() },
   };
 
   let service: ProgramsService;

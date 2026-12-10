@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import "@htracker/styles.css";
-import { AppsBar } from "@/components/AppsBar";
-import { FOCUS_QUOTE } from "@/data/apps";
 
 export const viewport: Viewport = {
   themeColor: "#f3eee4",
@@ -27,7 +25,7 @@ export default function HtrackerLayout({
 }>) {
   return (
     <div className="htracker-root">
-      <AppsBar current="htracker" quote={FOCUS_QUOTE} />
+      {/* HtrackerApp renders the apps bar, so it can hold the view switch. */}
       {children}
     </div>
   );

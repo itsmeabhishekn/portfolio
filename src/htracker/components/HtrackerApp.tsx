@@ -9,15 +9,23 @@ import {
   type FormEvent,
 } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { AppsBar } from "@/components/AppsBar";
 import { DemoBanner } from "@/components/DemoBanner";
+import { FOCUS_QUOTE } from "@/data/apps";
 import { DEMO_READ_ONLY_NOTICE, isDemoUrl, setDemoUrl, subscribeDemo } from "@/lib/demo";
+import { DueTasksPanel } from "@htracker/components/DueTasksPanel";
 import { ForgeDashboard } from "@htracker/components/ForgeDashboard";
+import { TaskBoard } from "@htracker/components/TaskBoard";
+import { ViewSwitch } from "@htracker/components/ViewSwitch";
 import { allowedEmail, htrackerRedirectUrl, isConfigured } from "@htracker/lib/config";
 import { addDays, dayKey, monthStart } from "@htracker/lib/dates";
 import { demoHabitBoard } from "@htracker/lib/demo-data";
 import { XP_PER_CHECK } from "@htracker/lib/stats";
 import { getSupabase } from "@htracker/lib/supabase";
 import type { Checkin, Habit } from "@htracker/lib/types";
+import { dueSummary } from "@htracker/lib/tasks";
+import { useTasks } from "@htracker/lib/useTasks";
+import { readView, saveView, subscribeView } from "@htracker/lib/view-pref";
 
 type Status = "boot" | "setup" | "guest" | "blocked" | "ready" | "error";
 
@@ -56,6 +64,18 @@ export function HtrackerApp() {
     if (demo) setMessage(DEMO_READ_ONLY_NOTICE);
     return demo;
   }
+
+  // Last view (Habits or Tasks) is remembered per browser.
+  const dashView = useSyncExternalStore(subscribeView, readView, () => "habits" as const);
+  const taskBoard = useTasks({
+    supabase,
+    userId: session?.user.id ?? null,
+    demo,
+    today,
+    guard: blockedByDemo,
+    report: setMessage,
+  });
+  const loadTasks = taskBoard.load;
 
   const load = useCallback(
     async (userId: string) => {
@@ -132,12 +152,13 @@ export function HtrackerApp() {
         return;
       }
       void load(next.user.id);
+      void loadTasks(next.user.id);
     });
 
     return () => {
       subscription.unsubscribe();
     };
-  }, [demo, load, supabase]);
+  }, [demo, load, loadTasks, supabase]);
 
   async function signIn() {
     if (!supabase) return;
@@ -294,92 +315,144 @@ export function HtrackerApp() {
     await load(session.user.id);
   }
 
+  const boardShown = shownStatus === "ready" && Boolean(demo || session?.user.email);
+
   return (
-    <main className="htr-page">
-      {shownStatus === "boot" ? <p className="htr-meta">Loading the board…</p> : null}
+    <>
+      <AppsBar
+        current="htracker"
+        quote={FOCUS_QUOTE}
+        tools={
+          boardShown ? (
+            <>
+              <ViewSwitch
+                view={dashView}
+                onView={saveView}
+                taskBadge={dueSummary(taskBoard.tasks, today)}
+              />
+              {/* The demo banner already has Exit demo. */}
+              {demo ? null : (
+                <button
+                  className="htr-signout"
+                  type="button"
+                  title={`Signed in as ${session?.user.email}`}
+                  onClick={() => void signOut()}
+                >
+                  Sign out
+                </button>
+              )}
+            </>
+          ) : null
+        }
+      />
+      <main className="htr-page">
+        {shownStatus === "boot" ? <p className="htr-meta">Loading the board…</p> : null}
 
-      {shownStatus === "setup" ? (
-        <section className="htr-gate">
-          <p className="htr-kicker">Habit Logs</p>
-          <h1>Supabase keys are missing</h1>
-          <p>
-            Copy <code>.env.example</code> to <code>.env.local</code>, paste your
-            project URL and anon key, then restart <code>npm run dev</code>.
-          </p>
-          <button className="htr-btn htr-btn-ghost" type="button" onClick={startDemo}>
-            Explore the demo
-          </button>
-        </section>
-      ) : null}
-
-      {shownStatus === "guest" ? (
-        <section className="htr-gate">
-          <p className="htr-kicker">Habit Logs</p>
-          <h1>Continue your run</h1>
-          <p>Sign in with the Google account on the allowlist.</p>
-          <div className="htr-gate-actions">
-            <button className="htr-btn" type="button" onClick={() => void signIn()} disabled={busy}>
-              Continue with Google
-            </button>
+        {shownStatus === "setup" ? (
+          <section className="htr-gate">
+            <p className="htr-kicker">Habit Logs</p>
+            <h1>Supabase keys are missing</h1>
+            <p>
+              Copy <code>.env.example</code> to <code>.env.local</code>, paste your
+              project URL and anon key, then restart <code>npm run dev</code>.
+            </p>
             <button className="htr-btn htr-btn-ghost" type="button" onClick={startDemo}>
               Explore the demo
             </button>
-          </div>
-        </section>
-      ) : null}
+          </section>
+        ) : null}
 
-      {shownStatus === "blocked" ? (
-        <section className="htr-gate">
-          <p className="htr-kicker">Locked</p>
-          <h1>This account is not allowed</h1>
-          <p>
-            Signed in as {session?.user.email}. Add that address to the allowlist,
-            or switch Google accounts.
-          </p>
-          <button className="htr-btn htr-btn-ghost" type="button" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        </section>
-      ) : null}
+        {shownStatus === "guest" ? (
+          <section className="htr-gate">
+            <p className="htr-kicker">Habit Logs</p>
+            <h1>Continue your run</h1>
+            <p>Sign in with the Google account on the allowlist.</p>
+            <div className="htr-gate-actions">
+              <button className="htr-btn" type="button" onClick={() => void signIn()} disabled={busy}>
+                Continue with Google
+              </button>
+              <button className="htr-btn htr-btn-ghost" type="button" onClick={startDemo}>
+                Explore the demo
+              </button>
+            </div>
+          </section>
+        ) : null}
 
-      {shownStatus === "error" ? (
-        <section className="htr-gate">
-          <p className="htr-kicker">Error</p>
-          <h1>The board failed to load</h1>
-          <p>{message || "Check the browser console and your Supabase SQL."}</p>
-          <button className="htr-btn htr-btn-ghost" type="button" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        </section>
-      ) : null}
+        {shownStatus === "blocked" ? (
+          <section className="htr-gate">
+            <p className="htr-kicker">Locked</p>
+            <h1>This account is not allowed</h1>
+            <p>
+              Signed in as {session?.user.email}. Add that address to the allowlist,
+              or switch Google accounts.
+            </p>
+            <button className="htr-btn htr-btn-ghost" type="button" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          </section>
+        ) : null}
 
-      {shownStatus === "ready" && demo ? (
-        <DemoBanner
-          notice={message}
-          onDismissNotice={() => setMessage("")}
-          onExit={exitDemo}
-        />
-      ) : null}
+        {shownStatus === "error" ? (
+          <section className="htr-gate">
+            <p className="htr-kicker">Error</p>
+            <h1>The board failed to load</h1>
+            <p>{message || "Check the browser console and your Supabase SQL."}</p>
+            <button className="htr-btn htr-btn-ghost" type="button" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          </section>
+        ) : null}
 
-      {shownStatus === "ready" && (demo || session?.user.email) ? (
-        <ForgeDashboard
-          email={demo ? "Demo account · sample data" : (session?.user.email ?? "")}
-          today={today}
-          habits={view.habits}
-          checkins={view.checkins}
-          xp={view.xp}
-          draft={draft}
-          busy={busy}
-          message={demo ? "" : message}
-          onDraft={setDraft}
-          onAdd={(event) => void addHabit(event)}
-          onToggle={(habitId, day) => void toggle(habitId, day)}
-          onReorder={(orderedIds) => void reorderHabits(orderedIds)}
-          onRename={(habitId, name) => void renameHabit(habitId, name)}
-          onDelete={(habitId) => void deleteHabit(habitId)}
-          onSignOut={() => void signOut()}
-        />
-      ) : null}
-    </main>
+        {shownStatus === "ready" && demo ? (
+          <DemoBanner
+            notice={message}
+            onDismissNotice={() => setMessage("")}
+            onExit={exitDemo}
+          />
+        ) : null}
+
+        {boardShown ? (
+          <ForgeDashboard
+            view={dashView}
+            tasksView={
+              taskBoard.loaded ? (
+                <TaskBoard
+                  today={today}
+                  lists={taskBoard.lists}
+                  tasks={taskBoard.tasks}
+                  actions={taskBoard.actions}
+                />
+              ) : (
+                <p className="htr-meta htr-tasks-loading">Loading tasks…</p>
+              )
+            }
+            duePanel={
+              taskBoard.loaded ? (
+                <DueTasksPanel
+                  today={today}
+                  lists={taskBoard.lists}
+                  tasks={taskBoard.tasks}
+                  actions={taskBoard.actions}
+                  onOpenTasks={() => saveView("tasks")}
+                />
+              ) : null
+            }
+            today={today}
+            habits={view.habits}
+            checkins={view.checkins}
+            xp={view.xp}
+            draft={draft}
+            busy={busy}
+            message={demo ? "" : message}
+            onDraft={setDraft}
+            onAdd={(event) => void addHabit(event)}
+            onToggle={(habitId, day) => void toggle(habitId, day)}
+            onReorder={(orderedIds) => void reorderHabits(orderedIds)}
+            onRename={(habitId, name) => void renameHabit(habitId, name)}
+            onDelete={(habitId) => void deleteHabit(habitId)}
+          />
+        ) : null}
+      </main>
+    </>
   );
 }

@@ -1,6 +1,7 @@
 .htracker-root {
   --htr-bg: #f3eee4;
-  --apps-bar-max: 64rem; /* matches .htr-page */
+  /* .htr-page content width: its max-width minus 1rem side padding. */
+  --apps-bar-max: 62rem;
   --apps-accent: #b8922e; /* FocusQuote */
   --apps-card: #fffcf7;
   --htr-ink: #2a241c;
@@ -44,18 +45,6 @@
   padding-left: max(1rem, env(safe-area-inset-left));
 }
 
-.htr-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.htr-top .htr-signout {
-  flex-shrink: 0;
-}
-
-.htr-top h1,
 .htr-gate h1 {
   margin: 0.15rem 0 0;
   font-family: var(--font-display), system-ui, sans-serif;
@@ -76,13 +65,6 @@
   font-size: 0.72rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-}
-
-.htr-player {
-  margin: 0.45rem 0 0;
-  color: var(--htr-muted);
-  font-size: 0.85rem;
-  overflow-wrap: anywhere;
 }
 
 .htr-hud {
@@ -845,7 +827,9 @@
 /* Wide screens: main area + sticky stats rail */
 @media (min-width: 1200px) {
   .htracker-root {
-    --apps-bar-max: 96rem; /* keep the apps bar and quote in line with the page */
+    /* .htr-page content width: 96rem minus 2rem side padding, so the bar and
+       quote line up with the panels. */
+    --apps-bar-max: 92rem;
   }
 
   .htracker-root .apps-bar {
@@ -921,4 +905,675 @@
     min-width: 0;
     aspect-ratio: 1;
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Habits / Tasks switch
+   --------------------------------------------------------------------------- */
+.htr-views {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--htr-line);
+  border-radius: 999px;
+  background: var(--htr-card);
+}
+
+.htr-view {
+  height: 2.25rem;
+  padding: 0 1.1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--htr-muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 650;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.htr-view:hover {
+  color: var(--htr-ink);
+}
+
+.htr-view.is-on {
+  background: var(--htr-accent);
+  color: var(--htr-card);
+}
+
+.htr-tasks-loading {
+  margin-top: 1.25rem;
+}
+
+/* ---------------------------------------------------------------------------
+   Tasks view
+   --------------------------------------------------------------------------- */
+.htr-tasks {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  min-width: 0;
+}
+
+.htr-tasks .htr-panel {
+  margin-top: 0;
+}
+
+/* List picker: horizontal chips on phones, a sidebar on wider screens. */
+.htr-tlists {
+  padding: 0.6rem;
+  min-width: 0;
+}
+
+.htr-tlists-head {
+  display: none;
+}
+
+.htr-tlists ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.htr-tlists li {
+  flex: none;
+}
+
+.htr-tlist {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-height: 2.4rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--htr-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--htr-ink);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.htr-tlist span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.htr-tlist em {
+  font-style: normal;
+  font-size: 0.75rem;
+  color: var(--htr-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.htr-tlist.is-on {
+  background: var(--htr-accent);
+  border-color: var(--htr-accent);
+  color: var(--htr-card);
+}
+
+.htr-tlist.is-on em {
+  color: color-mix(in oklab, var(--htr-card) 75%, transparent);
+}
+
+.htr-tlist-new {
+  color: var(--htr-muted);
+  border-style: dashed;
+}
+
+.htr-tlist-form {
+  min-width: 15rem;
+}
+
+.htr-tmain .htr-panel-head {
+  min-height: 2.25rem;
+  align-items: center;
+}
+
+.htr-tmain .htr-panel-tools {
+  gap: 0.1rem;
+}
+
+.htr-tlist-items,
+.htr-tsubs,
+.htr-tdue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.htr-tlist-items {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.85rem;
+}
+
+.htr-titem {
+  border: 1px solid var(--htr-line);
+  border-radius: 0.9rem;
+  background: #fff;
+  transition:
+    border-color 0.15s ease,
+    opacity 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.htr-titem.is-dragging {
+  opacity: 0.45;
+}
+
+.htr-titem.is-over {
+  border-color: var(--htr-gold);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--htr-gold) 25%, transparent);
+}
+
+.htr-trow {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.5rem 0.4rem 0.5rem 0.6rem;
+}
+
+.htr-tgrip {
+  margin-top: 0.55rem;
+  margin-right: -0.25rem;
+}
+
+.htr-tcheck {
+  flex: none;
+  width: 1.45rem;
+  height: 1.45rem;
+  margin-top: 0.3rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid color-mix(in oklab, var(--htr-ink) 30%, transparent);
+  border-radius: 999px;
+  background: #fff;
+  color: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.htr-tcheck:hover {
+  border-color: var(--htr-week);
+  color: var(--htr-week);
+}
+
+.htr-tcheck.is-on {
+  background: var(--htr-week);
+  border-color: var(--htr-week);
+  color: #fff;
+}
+
+.htr-tbody {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.3rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+span.htr-tbody {
+  cursor: default;
+}
+
+.htr-ttitle {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.htr-tnotes {
+  color: var(--htr-muted);
+  font-size: 0.82rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.htr-tmeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+  color: var(--htr-muted);
+  font-size: 0.75rem;
+}
+
+.htr-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--htr-line);
+  border-radius: 999px;
+  color: var(--htr-ink);
+  font-weight: 600;
+}
+
+.htr-due .htr-ico {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.htr-due.is-overdue {
+  border-color: color-mix(in oklab, var(--htr-fill-4) 45%, transparent);
+  background: color-mix(in oklab, var(--htr-w4) 50%, #fff);
+  color: #a3412f;
+}
+
+.htr-due.is-today {
+  border-color: color-mix(in oklab, var(--htr-day) 45%, transparent);
+  background: color-mix(in oklab, var(--htr-w1) 55%, #fff);
+  color: #2f5f93;
+}
+
+.htr-star {
+  margin-top: 0.05rem;
+}
+
+.htr-star.is-on {
+  color: var(--htr-gold);
+}
+
+.htr-star.is-on svg {
+  fill: currentColor;
+}
+
+.htr-titem.is-done .htr-ttitle {
+  color: var(--htr-muted);
+  text-decoration: line-through;
+  font-weight: 500;
+}
+
+/* Subtasks */
+.htr-tsubs {
+  display: grid;
+  gap: 0.1rem;
+  margin: -0.25rem 0 0.35rem 2.45rem;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--htr-line);
+}
+
+.htr-trow.is-sub {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+
+.htr-trow.is-sub .htr-tcheck {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.htr-trow.is-sub .htr-ttitle {
+  font-weight: 500;
+  font-size: 0.92rem;
+}
+
+.htr-tsub-add {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0.6rem;
+  color: var(--htr-muted);
+}
+
+.htr-tsub-add input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--htr-ink);
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+
+/* Inline details editor */
+.htr-teditor {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0 0.6rem 0.6rem 2.65rem;
+  padding: 0.6rem;
+  border-radius: 0.7rem;
+  background: color-mix(in oklab, var(--htr-bg) 60%, #fff);
+}
+
+.htr-tsubs .htr-teditor {
+  margin-left: 2rem;
+}
+
+.htr-tfield,
+.htr-tselect,
+.htr-tdate input {
+  box-sizing: border-box;
+  border: 1px solid var(--htr-line);
+  border-radius: 0.6rem;
+  background: #fff;
+  color: var(--htr-ink);
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+
+.htr-tfield {
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  resize: vertical;
+}
+
+.htr-tfield-title {
+  font-weight: 600;
+}
+
+.htr-tfield:focus,
+.htr-tselect:focus,
+.htr-tdate input:focus {
+  border-color: var(--htr-gold);
+}
+
+.htr-teditor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.htr-teditor-spacer {
+  flex: 1;
+}
+
+.htr-tdate {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--htr-muted);
+}
+
+.htr-tdate input,
+.htr-tselect {
+  height: 2.25rem;
+  padding: 0 0.5rem;
+  font-size: 0.88rem;
+}
+
+.htr-tselect {
+  max-width: 11rem;
+}
+
+/* Completed section */
+.htr-tdone {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--htr-line);
+}
+
+.htr-tdone-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+}
+
+.htr-tdone-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--htr-muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.htr-tdone-toggle:hover {
+  color: var(--htr-ink);
+}
+
+.htr-tdone-confirm {
+  flex: none;
+}
+
+/* Due panel on the habits rail */
+.htr-tdue {
+  display: grid;
+  margin-top: 0.5rem;
+}
+
+.htr-tdue .htr-trow {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.htr-tdue .htr-trow + .htr-trow {
+  border-top: 1px solid var(--htr-line);
+}
+
+@media (min-width: 820px) {
+  .htr-tasks {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .htr-tlists {
+    position: sticky;
+    top: 1rem;
+    padding: 0.85rem 0.6rem;
+  }
+
+  .htr-tlists-head {
+    display: flex;
+    padding: 0 0.5rem 0.5rem;
+  }
+
+  .htr-tlists ul {
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .htr-tlist {
+    border-color: transparent;
+    border-radius: 0.7rem;
+    background: transparent;
+  }
+
+  .htr-tlist:hover:not(.is-on) {
+    background: color-mix(in oklab, var(--htr-ink) 5%, transparent);
+  }
+
+  .htr-tlist-new {
+    border-style: solid;
+  }
+
+  .htr-tlist-form {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 1200px) {
+  .htr-tasks {
+    grid-template-columns: 17rem minmax(0, 52rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .htr-titem,
+  .htr-tcheck {
+    transition: none;
+  }
+}
+
+/* Touch screens can't use HTML5 drag; reorder with the arrows in the editor. */
+@media (hover: none) {
+  .htr-tgrip {
+    display: none;
+  }
+}
+
+/* Count of tasks due on the Tasks tab, so they aren't missed from Habits. */
+.htr-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.htr-view-badge {
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.35rem;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--htr-day);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.htr-view-badge.is-overdue {
+  background: #c4523d;
+}
+
+.htr-tdue-star {
+  flex: none;
+  margin-top: 0.45rem;
+  color: var(--htr-gold);
+  fill: currentColor;
+}
+
+/* ---------------------------------------------------------------------------
+   Compact top: the view switch and sign out live in the apps bar (see
+   HtrackerApp) and the quote card is slimmer, so the board starts above the
+   fold. Scoped to Habit Logs.
+   --------------------------------------------------------------------------- */
+.htr-page {
+  padding-top: max(1rem, env(safe-area-inset-top));
+}
+
+
+.htracker-root .focus-quote {
+  margin-top: 0.75rem;
+  padding: 0.7rem 1.1rem 0.75rem 1.25rem;
+  border-radius: 1rem;
+}
+
+.htracker-root .focus-quote-mark {
+  font-size: 5.5rem;
+  top: -1rem;
+}
+
+.htracker-root .focus-quote-text {
+  margin-top: 0.4rem;
+  font-size: clamp(1rem, 2vw, 1.15rem);
+}
+
+@media (min-width: 720px) {
+  .htr-page {
+    padding-top: max(1.1rem, env(safe-area-inset-top));
+  }
+
+  /* Label and quote side by side: one line instead of three. */
+  .htracker-root .focus-quote {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+  }
+
+  .htracker-root .focus-quote-label {
+    flex: none;
+  }
+
+  .htracker-root .focus-quote-text {
+    margin-top: 0;
+    max-width: none;
+  }
+}
+
+/* Below the two-column layout, lead with what you act on: quests, then tasks
+   due, then stats, then the month. The rail and main column dissolve into one
+   grid so their panels can interleave. */
+@media (max-width: 1199px) {
+  /* The month table is wide; keep it scrolling inside its panel. */
+  .htr-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .htr-rail,
+  .htr-maincol {
+    display: contents;
+  }
+
+  .htr-sec-quests {
+    order: 1;
+  }
+
+  .htr-sec-due {
+    order: 2;
+  }
+
+  .htr-hud {
+    order: 3;
+  }
+
+  .htr-sec-board {
+    order: 4;
+  }
+
+  .htr-sec-rank {
+    order: 5;
+  }
+}
+
+/* View switch and sign out sized to sit in the apps bar line. */
+.apps-bar .htr-views {
+  padding: 0.2rem;
+}
+
+.apps-bar .htr-view {
+  height: 1.9rem;
+  padding: 0 0.85rem;
+  font-size: 0.8125rem;
+}
+
+.apps-bar .htr-signout {
+  height: 2.3rem;
+  padding: 0 0.85rem;
+  font-size: 0.8125rem;
+}
+
+.htr-page > .htr-shell:first-child,
+.htr-page > .htr-tasks:first-child {
+  margin-top: 0;
 }

@@ -69,3 +69,6 @@ grant select, insert, update, delete on public.checkins to authenticated;
 insert into public.htracker_allowlist (email)
 values ('YOUR_GOOGLE_EMAIL@gmail.com')
 on conflict (email) do nothing;
+
+-- Task manager tables (lists, tasks, subtasks) live in
+-- supabase/migrations/20261210090000_htracker_tasks.sql. Run it after this file.

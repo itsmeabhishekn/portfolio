@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowLeft, House } from "lucide-react";
 import { FocusQuote } from "@/components/FocusQuote";
 import {
@@ -7,6 +8,7 @@ import {
   type FocusQuote as FocusQuoteData,
   type SideApp,
 } from "@/data/apps";
+import "./apps-bar.css";
 
 /**
  * Thin navigation bar shown at the top of every side app (rendered from the
@@ -16,9 +18,12 @@ import {
 export function AppsBar({
   current,
   quote,
+  tools,
 }: {
   current: SideApp["id"];
   quote?: FocusQuoteData;
+  /** App controls shown in the bar before the Portfolio link (own row on phones). */
+  tools?: ReactNode;
 }) {
   const app = sideApps.find((a) => a.id === current);
 
@@ -34,6 +39,7 @@ export function AppsBar({
             {app.name}
           </span>
         ) : null}
+        {tools ? <div className="apps-bar-tools">{tools}</div> : null}
         <Link href="/" className="apps-bar-link apps-bar-home">
           <House aria-hidden="true" />
           <span>Portfolio</span>

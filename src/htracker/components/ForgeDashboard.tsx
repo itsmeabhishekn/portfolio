@@ -1,7 +1,7 @@
 "use client";
 
 import { Flame, Plus } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import {
   currentWeekDays,
   elapsedDays,
@@ -19,10 +19,15 @@ import {
   XP_PER_CHECK,
 } from "@htracker/lib/stats";
 import type { Checkin, Habit } from "@htracker/lib/types";
+import type { DashboardView } from "@htracker/lib/view-pref";
 import { QuestManager } from "@htracker/components/QuestManager";
 
 type Props = {
-  email: string;
+  view: DashboardView;
+  /** The Tasks view, shown in place of the habit board. */
+  tasksView: ReactNode;
+  /** Rail panel on the habits view listing tasks due today. */
+  duePanel: ReactNode;
   today: string;
   habits: Habit[];
   checkins: Checkin[];
@@ -36,7 +41,6 @@ type Props = {
   onReorder: (orderedIds: string[]) => void;
   onRename: (habitId: string, name: string) => void;
   onDelete: (habitId: string) => void;
-  onSignOut: () => void;
 };
 
 function ProgressRing({
@@ -88,7 +92,9 @@ function ProgressRing({
 }
 
 export function ForgeDashboard({
-  email,
+  view,
+  tasksView,
+  duePanel,
   today,
   habits,
   checkins,
@@ -102,7 +108,6 @@ export function ForgeDashboard({
   onReorder,
   onRename,
   onDelete,
-  onSignOut,
 }: Props) {
   const weekDays = currentWeekDays(today);
   const weekElapsed = elapsedDays(weekDays, today);
@@ -126,17 +131,7 @@ export function ForgeDashboard({
 
   return (
     <>
-      <header className="htr-top">
-        <div>
-          <p className="htr-kicker">Habit Logs</p>
-          <h1>Daily system</h1>
-          <p className="htr-player">{email}</p>
-        </div>
-        <button className="htr-signout" type="button" onClick={onSignOut}>
-          Sign out
-        </button>
-      </header>
-
+      {view === "tasks" ? tasksView : (
       <div className="htr-shell">
         <aside className="htr-rail" aria-label="Stats">
           <section className="htr-hud" aria-label="Run stats">
@@ -164,7 +159,7 @@ export function ForgeDashboard({
             </div>
           </section>
 
-          <section className="htr-panel">
+          <section className="htr-panel htr-sec-rank">
             <div className="htr-panel-head">
               <h2>Best consistency</h2>
               <p>This week</p>
@@ -190,10 +185,12 @@ export function ForgeDashboard({
               </ol>
             )}
           </section>
+
+          {duePanel}
         </aside>
 
         <div className="htr-maincol">
-          <section className="htr-panel">
+          <section className="htr-panel htr-sec-quests">
             <div className="htr-panel-head">
               <h2>Today’s quests</h2>
               <div className="htr-panel-tools">
@@ -281,7 +278,7 @@ export function ForgeDashboard({
           </section>
 
           {habits.length > 0 ? (
-            <section className="htr-panel">
+            <section className="htr-panel htr-sec-board">
               <div className="htr-panel-head">
                 <h2>Monthly board</h2>
                 <p className="htr-board-hint">{monthLabel(today)}</p>
@@ -354,6 +351,7 @@ export function ForgeDashboard({
           ) : null}
         </div>
       </div>
+      )}
 
       {message ? <p className="htr-meta">{message}</p> : null}
     </>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, Menu, X } from "lucide-react";
+import { ArrowUpRight, Download, Menu, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { navLinks, site } from "@/data/portfolio";
 
@@ -47,6 +47,13 @@ export function Navbar() {
             </a>
           ))}
           <a
+            href="#apps"
+            className="inline-flex items-center gap-0.5 text-sm font-medium text-[var(--accent)] transition-colors hover:text-[var(--foreground)]"
+          >
+            Apps
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+          </a>
+          <a
             href={site.resumeHref}
             download
             className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3.5 py-1.5 text-sm font-medium text-[var(--foreground)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
@@ -87,6 +94,14 @@ export function Navbar() {
                   {l.label}
                 </a>
               ))}
+              <a
+                href="#apps"
+                className="inline-flex items-center gap-1 rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--accent)] hover:bg-[var(--elevated)]"
+                onClick={() => setOpen(false)}
+              >
+                Apps
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+              </a>
               <a
                 href={site.resumeHref}
                 download

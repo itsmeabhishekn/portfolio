@@ -178,7 +178,8 @@ export function LoginPage() {
           </p>
         ) : (
           <p className={`t-secondary ${auth.note}`}>
-            Google only confirms who you are. Squat never sees a password.
+            Google only confirms who you are. Squat never sees a password.{" "}
+            <a href="/privacy/">Privacy</a>
           </p>
         )}
       </section>

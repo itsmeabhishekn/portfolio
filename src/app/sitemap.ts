@@ -15,6 +15,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 1,
     },
+    {
+      url: `${url.replace(/\/$/, "")}/privacy/`,
+      lastModified: new Date(),
+      changeFrequency: "yearly",
+      priority: 0.2,
+    },
     ...caseStudies.map((study) => ({
       url: `${url.replace(/\/$/, "")}${caseStudyPath(study.slug)}`,
       lastModified: new Date(),

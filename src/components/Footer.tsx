@@ -29,6 +29,12 @@ export function Footer() {
             LinkedIn
           </a>
           <Link
+            href="/privacy/"
+            className="transition-colors hover:text-[var(--foreground)]"
+          >
+            Privacy
+          </Link>
+          <Link
             href={APPS_HUB_PATH}
             className="inline-flex items-center gap-1 font-medium text-[var(--accent)] transition-colors hover:text-[var(--foreground)]"
           >

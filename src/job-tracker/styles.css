@@ -184,7 +184,8 @@
 /* Summary */
 .jt-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Daily goal tile first and a little wider, then the four counters. */
+  grid-template-columns: minmax(0, 1.35fr) repeat(4, minmax(0, 1fr));
   gap: 0.6rem;
   margin-top: 1.25rem;
 }
@@ -225,6 +226,67 @@
   outline: 2px solid var(--jt-accent);
   outline-offset: -1px;
   background: color-mix(in oklab, var(--jt-accent) 5%, var(--jt-card));
+}
+
+/* Daily application goal */
+.jt-goal {
+  border-color: color-mix(in oklab, var(--jt-s-applied) 28%, var(--jt-line));
+}
+
+.jt-goal .jt-tile-label {
+  color: var(--jt-s-applied);
+  font-weight: 600;
+}
+
+.jt-goal-of {
+  margin-left: 0.1rem;
+  color: var(--jt-muted);
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.jt-goal-bar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.25rem;
+  margin-top: 0.15rem;
+}
+
+.jt-goal-bar span {
+  height: 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--jt-ink) 9%, transparent);
+  transition: background 0.25s ease;
+}
+
+.jt-goal-bar span.is-on {
+  background: var(--jt-s-applied);
+}
+
+.jt-goal-note {
+  color: var(--jt-muted);
+  font-size: 0.75rem;
+}
+
+.jt-goal.is-hit {
+  border-color: var(--jt-s-offer);
+  background: color-mix(in oklab, var(--jt-s-offer) 8%, var(--jt-card));
+}
+
+.jt-goal.is-hit .jt-tile-label,
+.jt-goal.is-hit .jt-goal-note {
+  color: var(--jt-s-offer);
+}
+
+.jt-goal.is-hit .jt-goal-bar span.is-on {
+  background: var(--jt-s-offer);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jt-goal-bar span {
+    transition: none;
+  }
 }
 
 /* Toolbar */
@@ -541,6 +603,14 @@
 .jt-card-foot .is-warn {
   color: var(--jt-warn);
   font-weight: 600;
+}
+
+/* Deadline passed: ranked near the bottom by apply priority. */
+.jt-card-foot .is-closed {
+  color: var(--jt-s-rejected);
+  font-weight: 600;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
 }
 
 .jt-card-move {
@@ -1044,6 +1114,17 @@
   margin-top: 1rem;
   padding: 0.75rem 0;
   background: var(--jt-bg);
+}
+
+@media (max-width: 1000px) {
+  .jt-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  /* Goal tile gets its own full-width row above the counters. */
+  .jt-goal {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 760px) {

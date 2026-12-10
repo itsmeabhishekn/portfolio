@@ -104,7 +104,7 @@ const ROWS: Row[] = [
   },
   {
     key: "coir", title: "Backend Developer, Node.js", location: "Technopark, Trivandrum", mode: "onsite", exp: "2-4 years",
-    source: "technopark", score: 78, status: "applied", seen: 4, posted: 6, appliedAgo: 2, followUpIn: 5,
+    source: "technopark", score: 78, status: "applied", seen: 4, posted: 6, appliedAgo: 0, followUpIn: 5,
     skills: ["Node.js", "Express", "MongoDB", "Redis"],
     reasons: ["Skills: Node.js, Express, MongoDB, Redis (4/4) +35", "Title matches Node.js +15", "Location: Trivandrum +30", "Experience 2-4 yrs overlaps -2"],
     description: "Patient scheduling and notifications for a network of clinics. Express services, MongoDB, Redis-backed queues for reminders.",
@@ -119,7 +119,7 @@ const ROWS: Row[] = [
   },
   {
     key: "monsoon", title: "Full Stack Engineer (Node + React)", location: "Remote, India", mode: "remote", exp: "4+ years",
-    source: "lever", score: 74, status: "applied", seen: 10, posted: 11, appliedAgo: 1, followUpIn: 6,
+    source: "lever", score: 74, status: "applied", seen: 10, posted: 11, appliedAgo: 0, followUpIn: 6,
     skills: ["Node.js", "React", "Next.js", "PostgreSQL"],
     reasons: ["Skills: Node.js, PostgreSQL (2/4) +18", "React, Next.js on your learning list +8", "Title matches Node.js +15", "Remote (India) +30", "Experience 4+ yrs overlaps +3"],
     description: "Dashboard and API for usage-based billing. Node.js services, a Next.js admin app, PostgreSQL.",
@@ -274,7 +274,7 @@ export function demoProfile(): Profile {
       { name: "Monsoon Cloud", ats: "ashby", slug: "monsoon" },
     ],
     sources: ["infopark", "technopark", "cutshort", "instahyre", "greenhouse", "lever", "ashby", "careers"],
-    min_score: 40,
+    min_score: 55,
     lookback_days: 21,
   };
 }

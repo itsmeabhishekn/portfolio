@@ -3,6 +3,7 @@
 import { MapPin } from "lucide-react";
 import { addDays } from "@htracker/lib/dates";
 import { shortDate, sourceLabel } from "@job-tracker/lib/board";
+import { applyPriority } from "@job-tracker/lib/priority";
 import { STATUSES, STATUS_LABELS, type Job, type JobStatus } from "@job-tracker/lib/types";
 
 export function ScoreChip({ score }: { score: number }) {
@@ -28,6 +29,10 @@ type Props = {
 export function JobCard({ job, isLatest, today, dragging, onOpen, onMove, onDragStart, onDragEnd }: Props) {
   const followUpDue = job.follow_up_date && job.follow_up_date <= today;
   const deadlineSoon = job.deadline && job.deadline >= today && job.deadline <= addDays(today, 7);
+  const deciding = job.status === "new" || job.status === "shortlisted";
+  const priority = deciding ? applyPriority(job, today) : null;
+  // Only worth flagging while still deciding; it is why the card sank in the column.
+  const closed = deciding && job.deadline && job.deadline.slice(0, 10) < today;
 
   return (
     <article
@@ -40,7 +45,12 @@ export function JobCard({ job, isLatest, today, dragging, onOpen, onMove, onDrag
       }}
       onDragEnd={onDragEnd}
     >
-      <button type="button" className="jt-card-open" onClick={onOpen}>
+      <button
+        type="button"
+        className="jt-card-open"
+        onClick={onOpen}
+        title={priority ? `Apply priority ${priority.value}: ${priority.reasons.join(" · ")}` : undefined}
+      >
         <span className="jt-card-head">
           <ScoreChip score={job.match_score} />
           {isLatest ? <span className="jt-badge">New</span> : null}
@@ -57,6 +67,7 @@ export function JobCard({ job, isLatest, today, dragging, onOpen, onMove, onDrag
           {job.posted_date ? <span>{shortDate(job.posted_date, today)}</span> : null}
           {followUpDue ? <span className="is-warn">Follow up</span> : null}
           {deadlineSoon ? <span className="is-warn">Closes {shortDate(job.deadline, today)}</span> : null}
+          {closed ? <span className="is-closed">Closed {shortDate(job.deadline, today)}</span> : null}
         </span>
       </button>
       {/* Touch screens have no drag and drop: move with this instead. */}

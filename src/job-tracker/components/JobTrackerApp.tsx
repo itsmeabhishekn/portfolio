@@ -44,9 +44,10 @@ export function JobTrackerApp() {
     status: "all",
     source: "",
     location: "",
-    minScore: 40,
+    minScore: 55,
     postedWithin: null,
     focus: null,
+    showClosed: false,
   });
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const minScoreSet = useRef(false);
@@ -274,6 +275,10 @@ export function JobTrackerApp() {
     () => filterJobs(jobs, { ...filters, minScore: 0 }, today, view === "board").length - visible.length,
     [jobs, filters, today, view, visible.length],
   );
+  const hiddenClosed = useMemo(
+    () => filterJobs(jobs, { ...filters, showClosed: true }, today, view === "board").length - visible.length,
+    [jobs, filters, today, view, visible.length],
+  );
   const summary = useMemo(() => summarize(jobs, today), [jobs, today]);
   const selected = jobs.find((job) => job.id === selectedId) ?? null;
 
@@ -368,6 +373,7 @@ export function JobTrackerApp() {
             sources={[...new Set(jobs.map((job) => job.source))].sort()}
             defaultMinScore={profile.min_score}
             hiddenByScore={hiddenByScore}
+            hiddenClosed={hiddenClosed}
             runs={runs}
             now={now}
             busy={busy}

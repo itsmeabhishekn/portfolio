@@ -12,6 +12,8 @@ type Props = {
   sources: string[];
   defaultMinScore: number;
   hiddenByScore: number;
+  /** Closed postings hidden right now (deadline passed, not applied). */
+  hiddenClosed: number;
   runs: CrawlRun[];
   now: number;
   busy: boolean;
@@ -196,6 +198,20 @@ export function Toolbar(props: Props) {
         ) : filters.minScore !== props.defaultMinScore ? (
           <button type="button" className="jt-link" onClick={() => set("minScore", props.defaultMinScore)}>
             Hide under {props.defaultMinScore}
+          </button>
+        ) : null}
+        {props.hiddenClosed > 0 ? (
+          <button
+            type="button"
+            className="jt-link"
+            title="Deadline passed and not applied to. Hidden, not deleted."
+            onClick={() => set("showClosed", true)}
+          >
+            Show {props.hiddenClosed} closed
+          </button>
+        ) : filters.showClosed ? (
+          <button type="button" className="jt-link" onClick={() => set("showClosed", false)}>
+            Hide closed
           </button>
         ) : null}
       </div>

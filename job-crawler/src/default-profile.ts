@@ -32,6 +32,6 @@ export const DEFAULT_PROFILE: Profile = {
     { name: "Plane", ats: "ashby", slug: "plane" },
   ],
   sources: ["infopark", "technopark", "cutshort", "instahyre", "greenhouse", "lever", "ashby", "careers"],
-  min_score: 40,
+  min_score: 55,
   lookback_days: 21,
 };

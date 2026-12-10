@@ -1,7 +1,10 @@
 import { addDays, dayKey, weekMonday } from "@htracker/lib/dates";
 import { OPEN_STATUSES, SOURCE_LABELS, STATUS_LABELS, type Job, type JobStatus } from "@job-tracker/lib/types";
 
-export type Focus = "new-today" | "applied-week" | "follow-ups" | "deadlines" | null;
+export type Focus = "applied-today" | "new-today" | "applied-week" | "follow-ups" | "deadlines" | null;
+
+/** Daily milestone: applications to send each day. */
+export const DAILY_APPLY_GOAL = 5;
 
 export type Filters = {
   search: string;
@@ -11,6 +14,8 @@ export type Filters = {
   minScore: number;
   postedWithin: number | null;
   focus: Focus;
+  /** Off by default: closed postings (see isClosed) are hidden automatically. */
+  showClosed: boolean;
 };
 
 export type SortKey = "match_score" | "posted_date" | "deadline" | "company" | "status" | "first_seen_at";
@@ -20,8 +25,30 @@ export function seenDay(job: Job): string {
   return dayKey(new Date(job.first_seen_at));
 }
 
+/** Not applied to yet: still in New or Shortlisted. */
+export function isUndecided(job: Job): boolean {
+  return job.status === "new" || job.status === "shortlisted";
+}
+
+/**
+ * A posting you have not applied to whose deadline has passed. Hidden from the
+ * board, not deleted: the crawler skips jobs it already stored, so a deleted
+ * row would come back as New on the next crawl.
+ */
+export function isClosed(job: Job, today: string): boolean {
+  return (
+    isUndecided(job) &&
+    Boolean(job.deadline) &&
+    job.deadline!.slice(0, 10) < today
+  );
+}
+
 export function matchesFocus(job: Job, focus: Focus, today: string): boolean {
   switch (focus) {
+    case "applied-today":
+      // applied_date is stamped once, on the first move to Applied, and kept
+      // when the job moves on (interview, rejected), so it still counts.
+      return job.applied_date === today;
     case "new-today":
       return seenDay(job) === today;
     case "applied-week":
@@ -39,6 +66,7 @@ export function matchesFocus(job: Job, focus: Focus, today: string): boolean {
 
 export function summarize(jobs: Job[], today: string) {
   return {
+    appliedToday: jobs.filter((job) => matchesFocus(job, "applied-today", today)).length,
     newToday: jobs.filter((job) => matchesFocus(job, "new-today", today)).length,
     appliedThisWeek: jobs.filter((job) => matchesFocus(job, "applied-week", today)).length,
     followUpsDue: jobs.filter((job) => matchesFocus(job, "follow-ups", today)).length,
@@ -52,8 +80,10 @@ export function filterJobs(jobs: Job[], filters: Filters, today: string, ignoreS
   const postedFrom = filters.postedWithin ? addDays(today, -filters.postedWithin) : null;
   return jobs.filter((job) => {
     if (!ignoreStatus && filters.status !== "all" && job.status !== filters.status) return false;
+    if (!filters.showClosed && isClosed(job, today)) return false;
     if (filters.source && job.source !== filters.source) return false;
-    if (job.match_score < filters.minScore) return false;
+    // Score cut-off only applies while deciding; never hide jobs already in your pipeline.
+    if (isUndecided(job) && job.match_score < filters.minScore) return false;
     if (location && !(job.location ?? "").toLowerCase().includes(location) && !(location === "remote" && job.work_mode === "remote")) {
       return false;
     }

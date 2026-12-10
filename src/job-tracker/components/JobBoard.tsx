@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { JobCard } from "@job-tracker/components/JobCard";
+import { byApplyPriority } from "@job-tracker/lib/priority";
 import { STATUSES, STATUS_LABELS, type Job, type JobStatus } from "@job-tracker/lib/types";
 
 const PAGE = 60;
@@ -21,11 +22,15 @@ export function JobBoard({ jobs, latestRunId, today, onMove, onOpen }: Props) {
 
   const byStatus = new Map<JobStatus, Job[]>(STATUSES.map((status) => [status, []]));
   for (const job of jobs) byStatus.get(job.status)?.push(job);
-  // Latest crawl first, then best match.
-  for (const list of byStatus.values()) {
+  const fresh = (job: Job) => Number(job.first_seen_run_id === latestRunId);
+  const byPriority = byApplyPriority(today);
+  for (const [status, list] of byStatus) {
     list.sort(
-      (a, b) =>
-        Number(b.first_seen_run_id === latestRunId) - Number(a.first_seen_run_id === latestRunId) || b.match_score - a.match_score,
+      status === "new" || status === "shortlisted"
+        ? // Still deciding to apply: match × freshness × deadline (lib/priority.ts).
+          byPriority
+        : // Already in motion: latest crawl first, then best match.
+          (a, b) => fresh(b) - fresh(a) || b.match_score - a.match_score,
     );
   }
 

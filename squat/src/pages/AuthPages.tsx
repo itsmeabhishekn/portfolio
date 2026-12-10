@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { Button, PageHeader } from "@/components/ui";
+import { Button, EmptyState, PageHeader } from "@/components/ui";
 import { APP_DESCRIPTION, APP_NAME } from "@/config/app";
 import { paths } from "@/config/paths";
 import { GoogleSignInButton } from "@/features/auth/GoogleSignInButton";
@@ -201,11 +201,17 @@ export function LoginPage() {
 
 export function NotFoundPage() {
   return (
-    <div className={styles.stack}>
-      <PageHeader title="Not found" description="That route is not in Squat yet." />
-      <Link className={styles.linkish} to={paths.dashboard}>
-        Go home
-      </Link>
+    <div>
+      <PageHeader title="Page not found" />
+      <EmptyState
+        title="Nothing lives at this address."
+        body="The link may be old, or the page moved."
+        action={
+          <Link className={styles.buttonLink} to={paths.dashboard}>
+            Go to Home
+          </Link>
+        }
+      />
     </div>
   );
 }

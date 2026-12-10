@@ -1,4 +1,6 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
+import { Link, type LinkProps } from "react-router-dom";
+import { ChevronRightIcon } from "@/components/navigation/NavIcons";
 import { cx } from "@/lib/cx";
 import styles from "./Card.module.css";
 
@@ -33,5 +35,19 @@ export function InteractiveCard({
     >
       {children}
     </button>
+  );
+}
+
+export interface CardLinkProps extends LinkProps {
+  children: ReactNode;
+}
+
+/** A whole card that navigates, with a chevron so it reads as tappable. */
+export function CardLink({ className, children, ...props }: CardLinkProps) {
+  return (
+    <Link className={cx(styles.card, styles.interactive, styles.link, className)} {...props}>
+      <div className={styles.linkBody}>{children}</div>
+      <ChevronRightIcon className={styles.chevron} />
+    </Link>
   );
 }

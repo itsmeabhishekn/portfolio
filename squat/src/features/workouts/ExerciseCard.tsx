@@ -1,4 +1,7 @@
+import { Link } from "react-router-dom";
+import { paths } from "@/config/paths";
 import { formatRepTarget } from "@/lib/format";
+import { formatMuscleGroup } from "@/lib/workoutMeta";
 import type { Exercise, WorkoutExercise } from "@/types/domain";
 import styles from "./template.module.css";
 
@@ -14,22 +17,31 @@ export function ExerciseCard({
   prescription,
 }: ExerciseCardProps) {
   return (
-    <article className={styles.item}>
-      <span className={styles.order} aria-hidden="true">
-        {order}
-      </span>
-      <div>
-        <h2 className="t-exercise">
-          <span className="sr-only">Exercise {order}. </span>
-          {exercise.name}
-        </h2>
-        <p className={styles.sets}>
-          {prescription.targetSets}{" "}
-          {prescription.targetSets === 1 ? "set" : "sets"}
-          {" · "}
-          {formatRepTarget(prescription.targetReps)}
-        </p>
-      </div>
-    </article>
+    <li>
+      <Link className={styles.item} to={paths.exercise(exercise.id)}>
+        <span className={styles.order} aria-hidden="true">
+          {order}
+        </span>
+        <span className={styles.itemBody}>
+          <span className="t-exercise">
+            <span className="sr-only">Exercise {order}. </span>
+            {exercise.name}
+          </span>
+          <span className={styles.sets}>
+            {formatMuscleGroup(exercise.muscleGroup)}
+          </span>
+        </span>
+        <span className={styles.prescription}>
+          <strong>
+            {prescription.targetSets} × {formatRepTarget(prescription.targetReps).replace(" reps", "")}
+          </strong>
+          <span>
+            {prescription.targetWeightKg != null
+              ? `${prescription.targetWeightKg} kg`
+              : "reps"}
+          </span>
+        </span>
+      </Link>
+    </li>
   );
 }

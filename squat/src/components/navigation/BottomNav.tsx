@@ -1,24 +1,10 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { getPrimaryNav, isPrimaryNavActive } from "@/config/navigation";
-import type { NavKey } from "@/types/navigation";
-import {
-  HomeIcon,
-  LibraryIcon,
-  ProfileIcon,
-  ProgressIcon,
-  WorkoutIcon,
-} from "@/components/navigation/NavIcons";
+import { navIcons } from "@/components/navigation/navIconMap";
 import { cx } from "@/lib/cx";
 import styles from "./BottomNav.module.css";
 
-const icons: Record<NavKey, typeof HomeIcon> = {
-  home: HomeIcon,
-  workout: WorkoutIcon,
-  library: LibraryIcon,
-  progress: ProgressIcon,
-  profile: ProfileIcon,
-};
-
+/** Phone and tablet tab bar. Hidden from 1024px, where SideNav takes over. */
 export function BottomNav({
   activeSessionId,
   upcomingWorkoutId,
@@ -33,20 +19,28 @@ export function BottomNav({
 
   return (
     <nav className={`glass ${styles.nav}`} aria-label="Primary">
-      {items.map((item) => {
-        const Icon = icons[item.key];
-        const active = isPrimaryNavActive(item.key, pathname, workoutTo);
-        return (
-          <NavLink
-            key={item.key}
-            to={item.to}
-            className={cx(styles.item, active && styles.active)}
-          >
-            <Icon />
-            <span className={styles.label}>{item.label}</span>
-          </NavLink>
-        );
-      })}
+      <div className={styles.items}>
+        {items.map((item) => {
+          const Icon = navIcons[item.key];
+          const active = isPrimaryNavActive(item.key, pathname, workoutTo);
+          return (
+            <NavLink
+              key={item.key}
+              to={item.to}
+              className={cx(styles.item, active && styles.active)}
+              aria-current={active ? "page" : undefined}
+            >
+              <span className={styles.icon}>
+                <Icon />
+                {item.key === "workout" && activeSessionId ? (
+                  <span className={styles.dot} aria-label="Workout in progress" />
+                ) : null}
+              </span>
+              <span className={styles.label}>{item.label}</span>
+            </NavLink>
+          );
+        })}
+      </div>
     </nav>
   );
 }

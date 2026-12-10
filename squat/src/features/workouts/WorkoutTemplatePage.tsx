@@ -5,7 +5,7 @@ import { LoadError } from "@/components/feedback/LoadError";
 import { EmptyState } from "@/components/ui";
 import { paths } from "@/config/paths";
 import { useAsyncValue } from "@/hooks/useAsyncValue";
-import { useGoBack } from "@/hooks/useGoBack";
+import { BackBar } from "@/components/navigation/BackBar";
 import { useToast } from "@/hooks/useToast";
 import { api } from "@/services/api";
 import { ApiError, loadFailureCopy } from "@/services/api/client";
@@ -55,7 +55,6 @@ async function loadTemplate(workoutId: string): Promise<TemplateData> {
 export function WorkoutTemplatePage() {
   const { workoutId } = useParams();
   const navigate = useNavigate();
-  const goBack = useGoBack(paths.dashboard);
   const { pushToast } = useToast();
   const [pending, setPending] = useState(false);
   const { data, error, loading, reload } = useAsyncValue(() => {
@@ -125,14 +124,7 @@ export function WorkoutTemplatePage() {
 
   return (
     <div className={styles.page}>
-      <button
-        type="button"
-        className={styles.back}
-        aria-label="Back"
-        onClick={goBack}
-      >
-        ← Back
-      </button>
+      <BackBar />
 
       <WorkoutHeader
         workout={data.workout}
@@ -150,18 +142,23 @@ export function WorkoutTemplatePage() {
           body="This template doesn't have any exercises yet."
         />
       ) : (
-        <section aria-label="Exercises">
-          <p className="t-meta">Exercises</p>
-          <div className={styles.list}>
-            {data.rows.map(({ item, exercise }) => (
+        <section className={styles.section} aria-labelledby="template-exercises">
+          <div className={styles.sectionHead}>
+            <h2 className="t-section" id="template-exercises">
+              Exercises
+            </h2>
+            <p className="t-meta">Sets × reps</p>
+          </div>
+          <ol className={styles.list}>
+            {data.rows.map(({ item, exercise }, index) => (
               <ExerciseCard
                 key={item.id}
-                order={item.order}
+                order={index + 1}
                 exercise={exercise}
                 prescription={item}
               />
             ))}
-          </div>
+          </ol>
         </section>
       )}
 

@@ -41,9 +41,8 @@ export function LibraryPage() {
   return (
     <div className={styles.stack}>
       <PageHeader
-        eyebrow="Library"
-        title="Training"
-        description="Programs you follow, the days in those programs, and the shared lift catalog."
+        title="Library"
+        description="Your programs, their workout days, and every lift in the catalog."
       />
       <Tabs
         label="Library"

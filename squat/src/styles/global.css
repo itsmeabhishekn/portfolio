@@ -15,6 +15,9 @@ body,
 
 html {
   background: var(--color-bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -38,6 +41,16 @@ textarea {
 
 button {
   cursor: pointer;
+}
+
+/* No double-tap zoom on controls: taps register immediately on iOS. */
+a,
+button,
+input,
+label,
+select,
+textarea {
+  touch-action: manipulation;
 }
 
 img,
@@ -70,6 +83,11 @@ p {
 ::selection {
   background: var(--color-accent-soft);
   color: var(--color-text);
+}
+
+.t-display {
+  font: var(--text-display);
+  letter-spacing: -0.035em;
 }
 
 .t-page-title {
@@ -107,6 +125,16 @@ p {
   color: var(--color-text-meta);
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.t-link {
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.t-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .sr-only {

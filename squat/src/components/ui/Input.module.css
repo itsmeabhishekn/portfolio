@@ -5,12 +5,17 @@
 }
 
 .label {
+  color: var(--color-text-secondary);
   font: var(--text-meta);
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .input {
   min-height: var(--touch);
   width: 100%;
+  /* 16px or more, or iOS zooms the page when the field is focused. */
+  font-size: 1rem;
   padding: 0 var(--space-4);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
@@ -33,10 +38,14 @@
   width: var(--touch);
   height: var(--touch);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   background: var(--color-surface-2);
-  font-size: 1.25rem;
+  font-size: 1.375rem;
   line-height: 1;
+}
+
+.step:active:not(:disabled) {
+  background: var(--color-accent-soft);
 }
 
 .suffix {

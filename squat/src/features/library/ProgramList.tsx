@@ -1,5 +1,4 @@
-import { Link } from "react-router-dom";
-import { Badge, Card, EmptyState } from "@/components/ui";
+import { Badge, CardLink, EmptyState } from "@/components/ui";
 import { paths } from "@/config/paths";
 import type { ProgramListItem } from "@/types/domain";
 import styles from "@/pages/pages.module.css";
@@ -19,24 +18,21 @@ export function ProgramList({
   }
 
   return (
-    <div className={styles.list}>
+    <div className={styles.grid}>
       {programs.map((program) => (
-        <Card key={program.id}>
-          <div className={styles.cardBody}>
-            <div className={styles.row}>
-              <h2 className="t-exercise">{program.name}</h2>
-              {program.isActive ? <Badge tone="accent">Active</Badge> : null}
-            </div>
-            <p className="t-secondary">{program.description}</p>
-            <p className="t-meta">
+        <CardLink key={program.id} to={paths.program(program.id)}>
+          <div className={styles.cardTitleRow}>
+            <h2 className="t-exercise">{program.name}</h2>
+            {program.isActive ? <Badge tone="accent">Active</Badge> : null}
+          </div>
+          <p className="t-secondary">{program.description}</p>
+          <div className={styles.cardMeta}>
+            <span>
               {program.workoutCount}{" "}
               {program.workoutCount === 1 ? "workout" : "workouts"}
-            </p>
-            <Link className={styles.linkish} to={paths.program(program.id)}>
-              Open program
-            </Link>
+            </span>
           </div>
-        </Card>
+        </CardLink>
       ))}
     </div>
   );

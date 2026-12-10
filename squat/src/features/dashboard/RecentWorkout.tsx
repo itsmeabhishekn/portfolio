@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { CardLink } from "@/components/ui";
 import { paths } from "@/config/paths";
 import { formatDuration, formatKg, formatRelativeDate } from "@/lib/format";
 import type { WorkoutHistoryItem } from "@/types/domain";
@@ -11,13 +11,13 @@ export function RecentWorkout({
 }) {
   return (
     <section className={styles.section} aria-labelledby="recent-heading">
-      <p className={styles.kicker} id="recent-heading">
-        Recent
-      </p>
+      <h2 className={styles.kicker} id="recent-heading">
+        Last workout
+      </h2>
       {recent ? (
-        <div className={styles.recent}>
+        <CardLink to={paths.workoutSession(recent.session.id)}>
           <div className={styles.recentTop}>
-            <h2 className="t-exercise">{recent.session.name}</h2>
+            <p className="t-exercise">{recent.session.name}</p>
             <p className="t-secondary">
               {formatRelativeDate(
                 recent.session.completedAt ?? recent.session.startedAt,
@@ -31,13 +31,7 @@ export function RecentWorkout({
               ? ` · ${formatDuration(recent.session.durationMinutes)}`
               : ""}
           </p>
-          <Link
-            className="t-secondary"
-            to={paths.workoutSession(recent.session.id)}
-          >
-            View session
-          </Link>
-        </div>
+        </CardLink>
       ) : (
         <p className={styles.empty}>
           Your completed workouts will appear here.

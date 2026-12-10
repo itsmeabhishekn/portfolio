@@ -1,7 +1,42 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
+  gap: var(--space-6);
+}
+
+/* Desktop: the pitch on the left, sign-in on the right. */
+@media (min-width: 1024px) {
+  .page {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "brand panel"
+      "points demo";
+    align-items: start;
+    gap: var(--space-8) var(--space-12);
+  }
+
+  .brand {
+    grid-area: brand;
+  }
+
+  .points {
+    grid-area: points;
+  }
+
+  .panel {
+    grid-area: panel;
+    align-self: end;
+  }
+
+  .demo {
+    grid-area: demo;
+  }
+
+  .title {
+    font: var(--text-display);
+    font-size: 3rem;
+  }
 }
 
 .brand {
@@ -18,7 +53,7 @@
   place-items: center;
   border-radius: var(--radius-lg);
   background: var(--color-accent-soft);
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   border: 1px solid var(--color-border);
   box-shadow: var(--shadow-sm);
 }
@@ -39,8 +74,8 @@
 }
 
 .title {
-  font: var(--text-page-title);
-  letter-spacing: -0.03em;
+  font: var(--text-display);
+  letter-spacing: -0.04em;
   max-width: 16ch;
 }
 
@@ -74,7 +109,7 @@
   place-items: center;
   border-radius: var(--radius-sm);
   background: var(--color-accent-soft);
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 
 .pointIcon svg {
@@ -211,6 +246,13 @@
   text-align: center;
 }
 
+.note a {
+  color: var(--color-accent-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .alert {
   margin: 0;
   color: var(--color-danger);
@@ -225,6 +267,11 @@
   padding: var(--space-4) var(--space-5);
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-xl);
+}
+
+.demo button {
+  flex: none;
+  white-space: nowrap;
 }
 
 .demoCopy {
@@ -242,7 +289,7 @@
   color: var(--color-text);
 }
 
-@media (max-width: 380px) {
+@media (max-width: 359px) {
   .demo {
     flex-direction: column;
     align-items: stretch;

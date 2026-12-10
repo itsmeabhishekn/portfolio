@@ -1,6 +1,6 @@
-import type { MuscleGroup, Workout } from "@/types/domain";
+import { PageHeader } from "@/components/ui";
 import { formatMuscleGroupList } from "@/lib/workoutMeta";
-import styles from "./template.module.css";
+import type { MuscleGroup, Workout } from "@/types/domain";
 
 interface WorkoutHeaderProps {
   workout: Workout;
@@ -18,16 +18,15 @@ export function WorkoutHeader({
   estimatedMinutes,
 }: WorkoutHeaderProps) {
   return (
-    <header className={styles.header}>
-      <p className="t-meta">Planned workout</p>
-      <h1 className={styles.title}>{workout.name}</h1>
-      <p className="t-secondary">{programName}</p>
-      <p className="t-secondary">{formatMuscleGroupList(muscleGroups)}</p>
-      <p className="t-secondary">
-        {exerciseCount} {exerciseCount === 1 ? "exercise" : "exercises"}
-        {" · "}~{estimatedMinutes} min
-      </p>
-      {workout.notes ? <p className="t-secondary">{workout.notes}</p> : null}
-    </header>
+    <PageHeader
+      eyebrow={programName}
+      title={workout.name}
+      description={workout.notes ?? undefined}
+      meta={[
+        formatMuscleGroupList(muscleGroups),
+        `${exerciseCount} ${exerciseCount === 1 ? "exercise" : "exercises"}`,
+        `~${estimatedMinutes} min`,
+      ].filter((item) => item.length > 0)}
+    />
   );
 }

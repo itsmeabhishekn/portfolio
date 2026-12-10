@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui";
+import { Badge, Button } from "@/components/ui";
 import { paths } from "@/config/paths";
 import { UpcomingSwitcher } from "@/features/dashboard/UpcomingSwitcher";
 import { formatMuscleGroupList } from "@/lib/workoutMeta";
@@ -18,11 +18,11 @@ export function TodayWorkout({
   if (!today) {
     return (
       <section className={styles.section} aria-labelledby="today-heading">
-        <p className={styles.kicker} id="today-heading">
+        <h2 className={styles.kicker} id="today-heading">
           Today
-        </p>
+        </h2>
         <div className={styles.hero}>
-          <h2 className={styles.heroName}>No workout planned</h2>
+          <p className={styles.heroName}>No workout planned</p>
           <p className="t-secondary">
             You don&apos;t have a program yet, so there is nothing to train today.
           </p>
@@ -46,21 +46,30 @@ export function TodayWorkout({
 
   return (
     <section className={styles.section} aria-labelledby="today-heading">
-      <p className={styles.kicker} id="today-heading">
-        {kicker}
-      </p>
+      <h2 className={styles.kicker} id="today-heading">
+        Today
+      </h2>
       <div className={styles.hero}>
         <div className={styles.heroMeta}>
-          <p className="t-meta">{today.program.name}</p>
-          <h2 className={styles.heroName}>{today.workout.name}</h2>
+          <div className={styles.heroTop}>
+            <p className="t-meta">{today.program.name}</p>
+            {today.source !== "rotation" ? (
+              <Badge tone="accent">{kicker}</Badge>
+            ) : null}
+          </div>
+          <p className={styles.heroName}>{today.workout.name}</p>
           <p className="t-secondary">
             {formatMuscleGroupList(today.muscleGroups)}
           </p>
-          <p className={styles.heroStats}>
-            {today.exerciseCount}{" "}
-            {today.exerciseCount === 1 ? "exercise" : "exercises"}
-            {" · "}~{today.estimatedMinutes} min
-          </p>
+          <div className={styles.heroStats}>
+            <span>
+              <strong>{today.exerciseCount}</strong>{" "}
+              {today.exerciseCount === 1 ? "exercise" : "exercises"}
+            </span>
+            <span>
+              <strong>~{today.estimatedMinutes}</strong> min
+            </span>
+          </div>
           {today.source === "override" && today.queuedName ? (
             <p className="t-secondary">
               {today.queuedName} stays queued until you complete or skip it.

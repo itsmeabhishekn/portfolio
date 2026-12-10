@@ -32,6 +32,9 @@
 
 .sheet {
   width: min(100%, 32rem);
+  max-height: calc(100dvh - env(safe-area-inset-top) - var(--space-8));
+  overflow: auto;
+  overscroll-behavior: contain;
   margin: 0;
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
@@ -54,6 +57,23 @@
   backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));
   border-color: var(--glass-border);
+}
+
+/* On a desktop a bottom sheet reads as a centred dialog. */
+@media (min-width: 1024px) {
+  .sheetLayer {
+    place-items: center;
+  }
+
+  .sheet {
+    width: min(calc(100% - 4rem), 32rem);
+    border-radius: var(--radius-xl);
+    padding-bottom: var(--space-6);
+  }
+
+  .handle {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

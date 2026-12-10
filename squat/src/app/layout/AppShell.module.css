@@ -1,23 +1,27 @@
 .shell {
   min-height: 100dvh;
   min-height: 100svh;
-  width: min(100%, 30rem);
-  margin: 0 auto;
   background: var(--color-bg);
 }
 
 .main {
-  padding: calc(var(--space-5) + env(safe-area-inset-top)) var(--space-4)
-    calc(6.25rem + env(safe-area-inset-bottom));
+  min-width: 0;
+  padding: calc(var(--space-4) + env(safe-area-inset-top))
+    calc(var(--gutter) + env(safe-area-inset-right))
+    calc(var(--tabbar-height) + var(--space-8))
+    calc(var(--gutter) + env(safe-area-inset-left));
 }
 
-.hubLink {
-  margin-bottom: var(--space-4);
+.content {
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
 }
 
-@media (min-width: 768px) {
-  .shell {
-    border-inline: 1px solid var(--color-border);
-    box-shadow: var(--shadow-lg);
+@media (min-width: 1024px) {
+  .main {
+    margin-left: var(--sidebar-width);
+    padding-top: var(--space-10);
+    padding-bottom: var(--space-12);
   }
 }

@@ -90,10 +90,233 @@
 }
 
 .linkish {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   font: var(--text-secondary);
 }
 
 .error {
   color: var(--color-danger);
+}
+
+/* Cards laid out one per row on phones, as many as fit on wider screens. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space-3);
+}
+
+@media (min-width: 1024px) {
+  .grid {
+    gap: var(--space-4);
+  }
+}
+
+.cardTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1);
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-3);
+  color: var(--color-text-meta);
+  font: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  max-width: 36rem;
+  margin: 0 0 var(--space-6);
+}
+
+.summary div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.summary dd {
+  margin: 0;
+  font: var(--text-exercise);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.metric {
+  flex: none;
+  font: var(--text-exercise);
+  font-size: 1.375rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.metric small {
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.up {
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.down {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.chartSpace {
+  margin-top: var(--space-4);
+}
+
+.clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.table {
+  padding: var(--space-1) var(--space-4);
+}
+
+.table ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tableRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  padding: var(--space-3) 0;
+}
+
+.tableRow + .tableRow {
+  border-top: 1px solid var(--color-border);
+}
+
+.tableName {
+  font-weight: 550;
+}
+
+.tableValue {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.tableNote {
+  grid-column: 1 / -1;
+  color: var(--color-text-meta);
+  font: var(--text-meta);
+}
+
+@media (min-width: 600px) {
+  .tableRow {
+    grid-template-columns: minmax(0, 1fr) auto 6rem;
+  }
+
+  .tableNote {
+    grid-column: auto;
+    text-align: right;
+  }
+}
+
+.columns {
+  display: grid;
+  gap: var(--space-6);
+}
+
+@media (min-width: 1024px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.bigMetric {
+  margin: var(--space-2) 0 var(--space-1);
+  font: var(--text-page-title);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 36rem;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font: var(--text-exercise);
+  font-weight: 700;
+}
+
+.accountCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.email {
+  overflow-wrap: anywhere;
+}
+
+.settingNote {
+  margin: var(--space-1) 0 var(--space-4);
+}
+
+.buttonLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch);
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  font: var(--text-section);
+}
+
+.buttonLink:hover {
+  border-color: var(--color-border-strong);
 }

@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { paths } from "@/config/paths";
 import type { ProgressPrView } from "@/features/dashboard/loadDashboard";
 import styles from "./dashboard.module.css";
 
@@ -10,35 +12,43 @@ export function ProgressSnapshot({
 }) {
   return (
     <section className={styles.section} aria-labelledby="progress-heading">
-      <p className={styles.kicker} id="progress-heading">
-        Progress
-      </p>
-      <div className={styles.metrics}>
-        <div>
-          <p className="t-meta">{pr ? pr.exerciseName : "Personal record"}</p>
+      <div className={styles.sectionHead}>
+        <h2 className={styles.kicker} id="progress-heading">
+          Progress
+        </h2>
+        <Link className="t-link t-secondary" to={paths.progress}>
+          See all
+        </Link>
+      </div>
+      <div className={styles.tiles}>
+        <div className={styles.tile}>
+          <p className="t-meta">Best lift</p>
           {pr ? (
             <>
-              <p className={styles.metricValue}>
+              <p className={styles.tileValue}>
                 {pr.weightKg} kg × {pr.reps}
               </p>
-              {pr.deltaKg != null && pr.deltaKg !== 0 ? (
-                <p className={styles.delta}>
-                  {pr.deltaKg > 0 ? "↑" : "↓"} {Math.abs(pr.deltaKg)} kg e1RM
-                </p>
-              ) : (
-                <p className="t-secondary">Latest recorded PR</p>
-              )}
+              <p className={`t-secondary ${styles.tileNote}`}>
+                {pr.exerciseName}
+                {pr.deltaKg != null && pr.deltaKg > 0 ? (
+                  <span className={styles.delta}> ↑ {pr.deltaKg} kg</span>
+                ) : null}
+              </p>
             </>
           ) : (
-            <p className={styles.empty}>PRs will show as you lift.</p>
+            <p className={`t-secondary ${styles.tileNote}`}>
+              Records show up as you lift.
+            </p>
           )}
         </div>
-        <div>
-          <p className="t-meta">Training streak</p>
-          <p className={styles.metricValue}>
+        <div className={styles.tile}>
+          <p className="t-meta">Streak</p>
+          <p className={styles.tileValue}>
             {streak} {streak === 1 ? "day" : "days"}
           </p>
-          <p className="t-secondary">Consecutive days with a workout</p>
+          <p className={`t-secondary ${styles.tileNote}`}>
+            {streak > 0 ? "Days in a row with a workout" : "Train today to start one"}
+          </p>
         </div>
       </div>
     </section>

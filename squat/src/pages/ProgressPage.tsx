@@ -1,23 +1,30 @@
-import { Link, useSearchParams } from "react-router-dom";
-import { Spinner } from "@/components/feedback/Spinner";
-import { Badge, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
+import { useSearchParams } from "react-router-dom";
+import { TrendBars } from "@/components/charts/TrendBars";
+import { LoadError } from "@/components/feedback/LoadError";
+import { Skeleton } from "@/components/feedback/Spinner";
+import { Card, CardLink, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { paths } from "@/config/paths";
-import { formatDate, formatDuration, formatKg } from "@/lib/format";
 import { useAsyncValue } from "@/hooks/useAsyncValue";
+import { formatDate, formatDuration, formatKg } from "@/lib/format";
 import { api } from "@/services/api";
-import type { WorkoutHistoryItem } from "@/types/domain";
+import { loadFailureCopy } from "@/services/api/client";
+import type {
+  ExerciseProgress,
+  PersonalRecord,
+  WorkoutHistoryItem,
+} from "@/types/domain";
 import styles from "./pages.module.css";
 
 type ProgressTab = "sessions" | "strength" | "volume";
 
 const TABS: readonly ProgressTab[] = ["sessions", "strength", "volume"];
 
+/** Bars shown per lift: enough to see a trend on a phone. */
+const CHART_POINTS = 12;
+
 function parseTab(value: string | null): ProgressTab {
   return TABS.find((tab) => tab === value) ?? "sessions";
 }
-
-/** Bars shown per lift: enough to see a trend on a phone. */
-const CHART_POINTS = 12;
 
 async function loadProgress() {
   const [history, progress] = await Promise.all([
@@ -27,44 +34,187 @@ async function loadProgress() {
   return { history, records: progress.records, series: progress.series };
 }
 
+function signedKg(value: number): string {
+  const rounded = Math.round(value * 10) / 10;
+  return `${rounded > 0 ? "+" : ""}${rounded} kg`;
+}
+
 function SessionList({ items }: { items: readonly WorkoutHistoryItem[] }) {
   if (items.length === 0) {
     return (
       <EmptyState
         title="No sessions yet"
-        body="Completed workouts will show date, duration, exercises, and volume here."
+        body="Completed workouts show up here with their date, duration, sets, and volume."
       />
     );
   }
 
   return (
-    <div className={styles.list}>
+    <div className={styles.grid}>
       {items.map((item) => (
-        <Card key={item.session.id}>
-          <div className={styles.cardBody}>
-            <div className={styles.row}>
-              <h2 className="t-exercise">{item.session.name}</h2>
-              <span className="t-meta">
-                {formatDate(item.session.completedAt ?? item.session.startedAt)}
+        <CardLink key={item.session.id} to={paths.workoutSession(item.session.id)}>
+          <div className={styles.cardTitleRow}>
+            <h2 className="t-exercise">{item.session.name}</h2>
+            <span className="t-secondary">
+              {formatDate(item.session.completedAt ?? item.session.startedAt)}
+            </span>
+          </div>
+          <p className={`t-secondary ${styles.clamp}`}>
+            {item.exerciseNames.join(" · ") || "No sets logged"}
+          </p>
+          <div className={styles.cardMeta}>
+            <span>
+              {item.setCount} {item.setCount === 1 ? "set" : "sets"}
+            </span>
+            <span>{formatKg(item.volumeKg)}</span>
+            {item.session.durationMinutes ? (
+              <span>{formatDuration(item.session.durationMinutes)}</span>
+            ) : null}
+          </div>
+        </CardLink>
+      ))}
+    </div>
+  );
+}
+
+function StrengthPanel({
+  series,
+  records,
+}: {
+  series: readonly ExerciseProgress[];
+  records: readonly PersonalRecord[];
+}) {
+  if (series.length === 0) {
+    return (
+      <EmptyState
+        title="No strength data"
+        body="Estimated one-rep max trends appear after you complete workouts."
+      />
+    );
+  }
+
+  return (
+    <div className={styles.stack}>
+      <div className={styles.grid}>
+        {series.map((entry) => {
+          const points = entry.points.slice(-CHART_POINTS);
+          const latest = points.at(-1);
+          const first = points[0];
+          const change =
+            latest && first && points.length > 1
+              ? latest.estimated1RmKg - first.estimated1RmKg
+              : null;
+          return (
+            <Card key={entry.exerciseId}>
+              <div className={styles.cardTitleRow}>
+                <h2 className="t-exercise">{entry.exerciseName}</h2>
+                <span className={styles.metric}>
+                  {latest?.estimated1RmKg ?? "—"}
+                  <small> kg</small>
+                </span>
+              </div>
+              <p className="t-secondary">
+                Estimated 1RM
+                {change !== null && change !== 0 ? (
+                  <span className={change > 0 ? styles.up : styles.down}>
+                    {" "}
+                    {signedKg(change)}
+                  </span>
+                ) : null}
+              </p>
+              <div className={styles.chartSpace}>
+                <TrendBars
+                  label={`${entry.exerciseName} estimated 1RM by session`}
+                  unit="kg"
+                  points={points.map((point) => ({
+                    key: point.sessionId,
+                    date: point.date,
+                    value: point.estimated1RmKg,
+                  }))}
+                />
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
+      {records.length > 0 ? (
+        <section className={styles.section} aria-labelledby="records-heading">
+          <h2 className="t-section" id="records-heading">
+            Personal records
+          </h2>
+          <Card className={styles.table}>
+            <ul>
+              {records.map((record) => (
+                <li key={record.exerciseId} className={styles.tableRow}>
+                  <span className={styles.tableName}>{record.exerciseName}</span>
+                  <span className={styles.tableValue}>
+                    {record.weightKg} kg × {record.reps}
+                  </span>
+                  <span className={styles.tableNote}>
+                    {formatDate(record.achievedAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function VolumePanel({ series }: { series: readonly ExerciseProgress[] }) {
+  if (series.length === 0) {
+    return (
+      <EmptyState
+        title="No volume data"
+        body="Volume per lift (weight × reps) appears after you complete workouts."
+      />
+    );
+  }
+
+  return (
+    <div className={styles.grid}>
+      {series.map((entry) => {
+        const points = entry.points.slice(-CHART_POINTS);
+        const latest = points.at(-1);
+        const previous = points.at(-2);
+        return (
+          <Card key={entry.exerciseId}>
+            <div className={styles.cardTitleRow}>
+              <h2 className="t-exercise">{entry.exerciseName}</h2>
+              <span className={styles.metric}>
+                {formatKg(latest?.volumeKg ?? 0)}
               </span>
             </div>
             <p className="t-secondary">
-              {item.session.durationMinutes
-                ? formatDuration(item.session.durationMinutes)
-                : "Duration n/a"}
-              {" · "}
-              {item.setCount} sets · {formatKg(item.volumeKg)}
+              Last session
+              {previous && latest ? (
+                <span
+                  className={
+                    latest.volumeKg >= previous.volumeKg ? styles.up : styles.down
+                  }
+                >
+                  {" "}
+                  {signedKg(latest.volumeKg - previous.volumeKg)}
+                </span>
+              ) : null}
             </p>
-            <p className="t-secondary">{item.exerciseNames.join(" · ")}</p>
-            <Link
-              className={styles.linkish}
-              to={paths.workoutSession(item.session.id)}
-            >
-              Open session
-            </Link>
-          </div>
-        </Card>
-      ))}
+            <div className={styles.chartSpace}>
+              <TrendBars
+                label={`${entry.exerciseName} volume by session`}
+                unit="kg"
+                points={points.map((point) => ({
+                  key: point.sessionId,
+                  date: point.date,
+                  value: point.volumeKg,
+                }))}
+              />
+            </div>
+          </Card>
+        );
+      })}
     </div>
   );
 }
@@ -72,47 +222,49 @@ function SessionList({ items }: { items: readonly WorkoutHistoryItem[] }) {
 export function ProgressPage() {
   const [params, setParams] = useSearchParams();
   const tab = parseTab(params.get("tab"));
-  const { data, error, loading } = useAsyncValue(loadProgress);
+  const { data, error, loading, reload } = useAsyncValue(loadProgress);
 
   if (loading) {
-    return <Spinner label="Loading progress" />;
+    return (
+      <div className={styles.stack} aria-busy="true">
+        <Skeleton width="40%" height="2rem" />
+        <Skeleton height="5rem" />
+        <Skeleton height="12rem" />
+      </div>
+    );
   }
 
   if (error || !data) {
-    return (
-      <p className={styles.error}>
-        {error?.message ?? "Could not load progress."}
-      </p>
-    );
+    const copy = loadFailureCopy(error);
+    return <LoadError title="Couldn't load progress." body={copy.body} onRetry={reload} />;
   }
 
-  const namedSeries = data.series.map((entry) => ({
-    ...entry,
-    name: entry.exerciseName,
-    points: entry.points.slice(-CHART_POINTS),
-  }));
-
-  const empty =
-    data.history.length === 0 &&
-    data.series.length === 0 &&
-    data.records.length === 0;
-
-  if (empty) {
-    return (
-      <EmptyState
-        title="No progress yet"
-        body="Completed sessions, personal records, and strength trends appear after you train."
-      />
-    );
-  }
+  const totalVolume = data.history.reduce((sum, item) => sum + item.volumeKg, 0);
 
   return (
-    <div className={styles.stack}>
+    <div>
       <PageHeader
-        eyebrow="Progress"
-        title="Log"
-        description="Sessions you have completed, plus strength and volume trends."
+        title="Progress"
+        description="What you have lifted, session by session."
       />
+
+      <dl className={styles.summary}>
+        <div>
+          <dt className="t-meta">Workouts</dt>
+          <dd>{data.history.length}</dd>
+        </div>
+        <div>
+          <dt className="t-meta">Volume</dt>
+          <dd>
+            {formatKg(totalVolume).replace(" kg", "")}
+            <span className={styles.unit}> kg</span>
+          </dd>
+        </div>
+        <div>
+          <dt className="t-meta">Records</dt>
+          <dd>{data.records.length}</dd>
+        </div>
+      </dl>
 
       <Tabs
         label="Progress views"
@@ -127,89 +279,12 @@ export function ProgressPage() {
           {
             id: "strength",
             label: "Strength",
-            panel: (
-              <div className={styles.list}>
-                {namedSeries.length === 0 ? (
-                  <EmptyState
-                    title="No strength data"
-                    body="Estimated 1RM trends appear after you complete workouts."
-                  />
-                ) : (
-                  namedSeries.map((entry) => (
-                    <Card key={entry.exerciseId}>
-                      <div className={styles.row}>
-                        <h2 className="t-exercise">{entry.name}</h2>
-                        <span className="t-metric" style={{ fontSize: "1.35rem" }}>
-                          {entry.points.at(-1)?.estimated1RmKg ?? "—"} kg
-                        </span>
-                      </div>
-                      <p className="t-secondary">Estimated 1RM</p>
-                      <div className={styles.chart} aria-hidden="true">
-                        {(() => {
-                          const max = Math.max(
-                            1,
-                            ...entry.points.map((item) => item.estimated1RmKg),
-                          );
-                          return entry.points.map((point) => (
-                            <span
-                              key={point.sessionId}
-                              className={styles.bar}
-                              style={{
-                                height: `${Math.max(12, (point.estimated1RmKg / max) * 100)}%`,
-                              }}
-                            />
-                          ));
-                        })()}
-                      </div>
-                    </Card>
-                  ))
-                )}
-                {data.records.length > 0 ? (
-                  <section className={styles.section}>
-                    <h2 className="t-section">Personal records</h2>
-                    {data.records.map((record) => (
-                      <Card key={record.exerciseId}>
-                        <div className={styles.row}>
-                          <h3 className="t-exercise">{record.exerciseName}</h3>
-                          <Badge tone="success">PR</Badge>
-                        </div>
-                        <p className="t-secondary">
-                          {record.weightKg} kg × {record.reps}
-                          {" · "}
-                          {formatDate(record.achievedAt)}
-                        </p>
-                      </Card>
-                    ))}
-                  </section>
-                ) : null}
-              </div>
-            ),
+            panel: <StrengthPanel series={data.series} records={data.records} />,
           },
           {
             id: "volume",
             label: "Volume",
-            panel: (
-              <div className={styles.list}>
-                {namedSeries.length === 0 ? (
-                  <EmptyState
-                    title="No volume data"
-                    body="Session volume by lift appears after you complete workouts."
-                  />
-                ) : (
-                  namedSeries.map((entry) => (
-                    <Card key={entry.exerciseId}>
-                      <h2 className="t-exercise">{entry.name}</h2>
-                      <p className="t-secondary">
-                        Latest volume {formatKg(entry.points.at(-1)?.volumeKg ?? 0)}
-                        {entry.points.length > 1
-                          ? ` · previous ${formatKg(entry.points.at(-2)?.volumeKg ?? 0)}`
-                          : ""}
-                      </p>
-                    </Card>
-                  ))
-                )}
-              </div>
-            ),
+            panel: <VolumePanel series={data.series} />,
           },
         ]}
       />

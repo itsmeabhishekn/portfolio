@@ -44,16 +44,28 @@ export function DashboardPage() {
   return (
     <div className={styles.page}>
       <header className={styles.intro}>
-        <p className={styles.greeting}>
+        <p className="t-meta">
+          {new Intl.DateTimeFormat(undefined, {
+            weekday: "long",
+            month: "long",
+            day: "numeric",
+          }).format(new Date())}
+        </p>
+        <h1 className="t-display">
           {greetingForHour(new Date().getHours())}
           {user ? `, ${firstName(user.displayName)}` : ""}
-        </p>
-        <p className={styles.prompt}>Ready for your next workout?</p>
+        </h1>
       </header>
 
-      <TodayWorkout today={data.today} onUpcomingChanged={reload} />
-      <RecentWorkout recent={data.recent} />
-      <ProgressSnapshot pr={data.pr} streak={data.streak} />
+      <div className={styles.grid}>
+        <div className={styles.primary}>
+          <TodayWorkout today={data.today} onUpcomingChanged={reload} />
+        </div>
+        <div className={styles.side}>
+          <ProgressSnapshot pr={data.pr} streak={data.streak} />
+          <RecentWorkout recent={data.recent} />
+        </div>
+      </div>
     </div>
   );
 }

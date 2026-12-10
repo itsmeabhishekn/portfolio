@@ -1,7 +1,7 @@
 import { Outlet, useLocation } from "react-router-dom";
 import { DemoBanner } from "@/components/feedback/DemoBanner";
-import { AppsHubLink } from "@/components/navigation/AppsHubLink";
 import { BottomNav } from "@/components/navigation/BottomNav";
+import { SideNav } from "@/components/navigation/SideNav";
 import { useAsyncValue } from "@/hooks/useAsyncValue";
 import { api } from "@/services/api";
 import styles from "./AppShell.module.css";
@@ -12,17 +12,24 @@ export function AppShell() {
     () => api.sessions.getWorkoutTabTarget(),
     `workout-nav:${location.pathname}`,
   );
+  const activeSessionId = data?.activeSessionId ?? null;
+  const upcomingWorkoutId = data?.upcomingWorkoutId ?? null;
 
   return (
     <div className={styles.shell}>
+      <SideNav
+        activeSessionId={activeSessionId}
+        upcomingWorkoutId={upcomingWorkoutId}
+      />
       <main className={styles.main}>
-        <AppsHubLink className={styles.hubLink} />
-        <DemoBanner />
-        <Outlet />
+        <div className={styles.content}>
+          <DemoBanner />
+          <Outlet />
+        </div>
       </main>
       <BottomNav
-        activeSessionId={data?.activeSessionId ?? null}
-        upcomingWorkoutId={data?.upcomingWorkoutId ?? null}
+        activeSessionId={activeSessionId}
+        upcomingWorkoutId={upcomingWorkoutId}
       />
     </div>
   );

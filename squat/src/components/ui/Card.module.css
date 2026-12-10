@@ -9,10 +9,35 @@
 .interactive {
   display: block;
   width: 100%;
+  color: inherit;
   text-align: left;
-  transition: border-color var(--duration-fast) var(--ease-out);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
 .interactive:hover {
   border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.interactive:active {
+  transform: scale(0.99);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.linkBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.chevron {
+  flex: none;
+  color: var(--color-text-meta);
 }

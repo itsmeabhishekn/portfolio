@@ -1,6 +1,8 @@
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { Spinner } from "@/components/feedback/Spinner";
-import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
+import { BackBar } from "@/components/navigation/BackBar";
+import { EmptyState, PageHeader } from "@/components/ui";
+import { WorkoutCard } from "@/features/library/WorkoutCard";
 import { paths } from "@/config/paths";
 import { useAsyncValue } from "@/hooks/useAsyncValue";
 import { api } from "@/services/api";
@@ -24,11 +26,15 @@ export function ProgramDetailPage() {
   }
 
   return (
-    <div className={styles.stack}>
+    <div>
+      <BackBar label="Library" fallback={`${paths.library}?tab=programs`} />
       <PageHeader
         eyebrow={data.program.isActive ? "Active program" : "Program"}
         title={data.program.name}
         description={data.program.description}
+        meta={[
+          `${data.workouts.length} ${data.workouts.length === 1 ? "workout" : "workouts"}`,
+        ]}
       />
       {data.workouts.length === 0 ? (
         <EmptyState
@@ -36,30 +42,11 @@ export function ProgramDetailPage() {
           body="This program does not have workout templates yet."
         />
       ) : (
-        data.workouts.map((workout) => (
-          <Card key={workout.id}>
-            <div className={styles.cardBody}>
-              <div className={styles.row}>
-                <h2 className="t-exercise">{workout.name}</h2>
-                {workout.inProgress ? <Badge tone="accent">Live</Badge> : null}
-              </div>
-              {workout.notes ? (
-                <p className="t-secondary">{workout.notes}</p>
-              ) : null}
-              <p className="t-meta">
-                {workout.exerciseCount}{" "}
-                {workout.exerciseCount === 1 ? "exercise" : "exercises"}
-                {" · "}~{workout.estimatedMinutes} min
-              </p>
-              <Link
-                className={styles.linkish}
-                to={paths.workoutTemplate(workout.id)}
-              >
-                View template
-              </Link>
-            </div>
-          </Card>
-        ))
+        <div className={styles.grid}>
+          {data.workouts.map((workout) => (
+            <WorkoutCard key={workout.id} workout={workout} />
+          ))}
+        </div>
       )}
     </div>
   );

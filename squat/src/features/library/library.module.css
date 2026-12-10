@@ -1,13 +1,65 @@
-.catalog {
+.stack {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-4);
+}
+
+.search {
+  position: relative;
+  display: block;
+  max-width: 30rem;
+}
+
+.searchIcon {
+  position: absolute;
+  top: 50%;
+  left: var(--space-4);
+  transform: translateY(-50%);
+  color: var(--color-text-meta);
+  pointer-events: none;
+}
+
+.search input {
+  width: 100%;
+  min-height: 2.875rem;
+  padding: 0 var(--space-4) 0 2.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
+  /* 16px or more, or iOS zooms the page when the field is focused. */
+  font-size: 1rem;
+}
+
+.search input::placeholder {
+  color: var(--color-text-meta);
+}
+
+/* Regions flow into columns on wide screens instead of one long scroll. */
+.catalog {
+  columns: 1;
+  column-gap: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .catalog {
+    columns: 2;
+  }
+}
+
+@media (min-width: 1280px) {
+  .catalog {
+    columns: 3;
+  }
 }
 
 .region {
+  break-inside: avoid;
+  margin-bottom: var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .regionHeader {
@@ -15,7 +67,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-4) var(--space-5) var(--space-3);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -24,7 +76,7 @@
 }
 
 .focus {
-  padding: var(--space-3) var(--space-5) var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2);
 }
 
 .focus + .focus {
@@ -32,8 +84,8 @@
 }
 
 .focusTitle {
-  margin-bottom: var(--space-1);
-  color: var(--color-text-secondary);
+  padding: var(--space-2) var(--space-3) 0;
+  color: var(--color-text-meta);
   font: var(--text-meta);
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -47,20 +99,22 @@
 
 .lift {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   min-height: var(--touch);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
-.lifts li:last-child .lift {
-  border-bottom: 0;
+.lift:hover {
+  background: var(--color-surface-2);
 }
 
 .liftName {
-  font: var(--text-exercise);
+  font: var(--text-body);
+  font-weight: 550;
 }
 
 .liftMeta {

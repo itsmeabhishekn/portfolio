@@ -17,10 +17,10 @@ import {
 } from "@/features/workouts/setDraft";
 import { useRestTimer } from "@/features/workouts/useRestTimer";
 import { useAsyncValue } from "@/hooks/useAsyncValue";
-import { useGoBack } from "@/hooks/useGoBack";
+import { BackBar } from "@/components/navigation/BackBar";
 import { useToast } from "@/hooks/useToast";
 import { cx } from "@/lib/cx";
-import { formatDuration } from "@/lib/format";
+import { formatDuration, formatKg } from "@/lib/format";
 import { formatMuscleGroup } from "@/lib/workoutMeta";
 import { api } from "@/services/api";
 import { ApiError, loadFailureCopy } from "@/services/api/client";
@@ -79,7 +79,6 @@ export function ActiveWorkoutPage() {
   const { sessionId } = useParams();
   const navigate = useNavigate();
   const { pushToast } = useToast();
-  const goBack = useGoBack(paths.dashboard);
   const timer = useRestTimer(sessionId ?? null);
   const { data, error, loading, reload } = useAsyncValue(() => {
     if (!sessionId) {
@@ -299,26 +298,44 @@ export function ActiveWorkoutPage() {
 
   if (finished || live.session.status === "abandoned") {
     // Matches History: every logged set counts, even on a lift skipped later.
-    const loggedSets = live.blocks
+    const logged = live.blocks
       .flatMap((item) => item.sets)
-      .filter((set) => set.completed).length;
+      .filter((set) => set.completed);
+    const volume = logged.reduce(
+      (sum, set) => sum + (set.weightKg ?? 0) * (set.reps ?? 0),
+      0,
+    );
     return (
       <div className={styles.page}>
-        <div className={styles.summary}>
+        <BackBar />
+        <section className={styles.summary}>
           <p className="t-meta">
             {finished ? "Workout complete" : "Workout discarded"}
           </p>
-          <h1 className={styles.title}>{live.session.name}</h1>
-          <p className="t-body">
-            {loggedSets} {loggedSets === 1 ? "set" : "sets"} completed
-          </p>
-          {finished && duration ? (
-            <p className="t-secondary">{formatDuration(duration)}</p>
-          ) : null}
+          <h1 className="t-page-title">{live.session.name}</h1>
+          <dl className={styles.stats}>
+            <div>
+              <dt className="t-meta">Sets</dt>
+              <dd>{logged.length}</dd>
+            </div>
+            <div>
+              <dt className="t-meta">Volume</dt>
+              <dd>
+                {formatKg(volume).replace(" kg", "")}
+                <span className={styles.statUnit}> kg</span>
+              </dd>
+            </div>
+            {finished && duration ? (
+              <div>
+                <dt className="t-meta">Time</dt>
+                <dd>{formatDuration(duration)}</dd>
+              </div>
+            ) : null}
+          </dl>
           <Button size="lg" onClick={() => navigate(paths.dashboard)}>
             Back to Home
           </Button>
-        </div>
+        </section>
         <LoggedLifts title="Lifts" blocks={workedBlocks} disabled />
       </div>
     );
@@ -334,16 +351,11 @@ export function ActiveWorkoutPage() {
     currentBlock !== undefined &&
     !currentBlock.sets.some((set) => set.completed);
 
+  const percent = totalSets > 0 ? Math.round((completedSets / totalSets) * 100) : 0;
+
   return (
     <div className={cx(styles.page, timer.visible && styles.pageTimer)}>
-      <button
-        type="button"
-        className={styles.back}
-        aria-label="Back"
-        onClick={goBack}
-      >
-        ← Back
-      </button>
+      <BackBar />
 
       <header className={styles.header}>
         <p className="t-meta">
@@ -351,57 +363,111 @@ export function ActiveWorkoutPage() {
             ? "All sets logged"
             : `Exercise ${exercisePosition} of ${activeBlocks.length}`}
         </p>
-        <h1 className={styles.title}>{live.session.name}</h1>
+        <h1 className="t-page-title">{live.session.name}</h1>
         {totalSets > 0 ? (
-          <p className="t-secondary">
-            {completedSets} of {totalSets} sets logged
-          </p>
+          <div className={styles.progress}>
+            <div
+              className={styles.progressTrack}
+              role="progressbar"
+              aria-label="Sets logged"
+              aria-valuemin={0}
+              aria-valuemax={totalSets}
+              aria-valuenow={completedSets}
+            >
+              <div
+                className={styles.progressFill}
+                style={{ width: `${percent}%` }}
+              />
+            </div>
+            <p className="t-secondary">
+              {completedSets} of {totalSets} sets
+            </p>
+          </div>
         ) : null}
       </header>
 
-      {inProgress && live.session.workoutId ? (
-        <UpcomingSwitcher
-          currentId={live.session.workoutId}
-          discardsSession
-          onChanged={(next) => {
-            navigate(paths.workoutTemplate(next.workout.id), { replace: true });
-          }}
-        />
-      ) : null}
+      <div className={styles.layout}>
+        <div className={styles.mainCol}>
+          {block && !allLogged ? (
+            <section className={styles.exercise} aria-label={block.exercise.name}>
+              <div className={styles.exerciseHead}>
+                <div>
+                  <h2 className="t-exercise">{block.exercise.name}</h2>
+                  <p className="t-secondary">
+                    {formatMuscleGroup(block.exercise.muscleGroup)}
+                    {block.exercise.name !== block.plannedName
+                      ? ` · swapped in for ${block.plannedName}`
+                      : ""}
+                  </p>
+                </div>
+              </div>
 
-      {block && !allLogged ? (
-        <section className={styles.exercise} aria-label={block.exercise.name}>
-          <div>
-            <h2 className="t-exercise">{block.exercise.name}</h2>
-            <p className="t-secondary">
-              {formatMuscleGroup(block.exercise.muscleGroup)}
-            </p>
-            {block.exercise.name !== block.plannedName ? (
-              <p className="t-meta">Swapped in for {block.plannedName}</p>
-            ) : null}
-          </div>
+              <div className={styles.sets}>
+                {block.sets.map((set, setIndex) => (
+                  <SetRow
+                    key={set.id}
+                    set={set}
+                    prescription={block.prescription}
+                    current={
+                      Boolean(inProgress && cursor && setIndex === cursor.setIndex)
+                    }
+                    draft={activeDraft}
+                    disabled={busy !== null || !inProgress}
+                    onChange={updateDraft}
+                    onEdit={(target) => {
+                      void reopenSet(target);
+                    }}
+                  />
+                ))}
+              </div>
 
-          <div className={styles.sets}>
-            {block.sets.map((set, setIndex) => (
-              <SetRow
-                key={set.id}
-                set={set}
-                prescription={block.prescription}
-                current={
-                  Boolean(inProgress && cursor && setIndex === cursor.setIndex)
-                }
-                draft={activeDraft}
-                disabled={busy !== null || !inProgress}
-                onChange={updateDraft}
-                onEdit={(target) => {
-                  void reopenSet(target);
-                }}
-              />
-            ))}
-          </div>
+              {inProgress && currentSet ? (
+                <div className={styles.actions}>
+                  {saveError ? (
+                    <p className={`t-secondary ${styles.alert}`} role="alert">
+                      {saveError}
+                    </p>
+                  ) : null}
+                  <Button
+                    size="lg"
+                    disabled={busy !== null || !canCompleteSet(activeDraft)}
+                    onClick={() => {
+                      void completeCurrentSet();
+                    }}
+                  >
+                    {busy === "set" ? "Saving…" : "Complete set"}
+                  </Button>
+                  <div className={styles.liftActions}>
+                    {canReplace ? (
+                      <Button
+                        variant="secondary"
+                        disabled={busy !== null}
+                        onClick={() => {
+                          void openReplace();
+                        }}
+                      >
+                        {busy === "lift" ? "Working…" : "Replace lift"}
+                      </Button>
+                    ) : null}
+                    <Button
+                      variant="secondary"
+                      disabled={busy !== null}
+                      onClick={() => skipLift(block)}
+                    >
+                      Skip lift
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
 
-          {inProgress && currentSet ? (
-            <div className={styles.actions}>
+          {inProgress && allLogged ? (
+            <section className={styles.finish}>
+              <h2 className="t-section">Nice work. Everything is logged.</h2>
+              <p className="t-secondary">
+                Check the sets below, then finish to save this workout to your history.
+              </p>
               {saveError ? (
                 <p className={`t-secondary ${styles.alert}`} role="alert">
                   {saveError}
@@ -409,76 +475,53 @@ export function ActiveWorkoutPage() {
               ) : null}
               <Button
                 size="lg"
-                disabled={busy !== null || !canCompleteSet(activeDraft)}
+                disabled={busy !== null}
                 onClick={() => {
-                  void completeCurrentSet();
+                  void completeWorkout();
                 }}
               >
-                {busy === "set" ? "Saving…" : "Complete set"}
+                {busy === "workout" ? "Finishing…" : "Complete workout"}
               </Button>
-              <div className={styles.liftActions}>
-                {canReplace ? (
-                  <Button
-                    variant="secondary"
-                    disabled={busy !== null}
-                    onClick={() => {
-                      void openReplace();
-                    }}
-                  >
-                    {busy === "lift" ? "Working…" : "Replace lift"}
-                  </Button>
-                ) : null}
-                <Button
-                  variant="ghost"
-                  disabled={busy !== null}
-                  onClick={() => skipLift(block)}
-                >
-                  Skip lift
-                </Button>
-              </div>
-            </div>
+            </section>
           ) : null}
-        </section>
-      ) : null}
 
-      {inProgress && allLogged ? (
-        <div className={styles.actions}>
-          {saveError ? (
-            <p className={`t-secondary ${styles.alert}`} role="alert">
-              {saveError}
+          {nextBlock && inProgress && !allLogged ? (
+            <p className={styles.next}>
+              <span className="t-meta">Up next</span>
+              <span className="t-body">{nextBlock.exercise.name}</span>
             </p>
           ) : null}
-          <Button
-            size="lg"
-            disabled={busy !== null}
-            onClick={() => {
-              void completeWorkout();
-            }}
-          >
-            {busy === "workout" ? "Finishing…" : "Complete workout"}
-          </Button>
         </div>
-      ) : null}
 
-      {inProgress ? (
-        <LoggedLifts
-          title={allLogged ? "Review before finishing" : "Logged lifts"}
-          blocks={earlierBlocks}
-          disabled={busy !== null}
-          onEditSet={(target) => {
-            void reopenSet(target);
-          }}
-          onUnskip={(target) => {
-            void patchLift(target.item.id, { skipped: false });
-          }}
-        />
-      ) : null}
+        <div className={styles.sideCol}>
+          {inProgress ? (
+            <LoggedLifts
+              title={allLogged ? "Review before finishing" : "Logged lifts"}
+              blocks={earlierBlocks}
+              disabled={busy !== null}
+              onEditSet={(target) => {
+                void reopenSet(target);
+              }}
+              onUnskip={(target) => {
+                void patchLift(target.item.id, { skipped: false });
+              }}
+            />
+          ) : null}
 
-      {nextBlock && inProgress && !allLogged ? (
-        <p className={`t-secondary ${styles.next}`}>
-          Next: {nextBlock.exercise.name}
-        </p>
-      ) : null}
+          {inProgress && live.session.workoutId ? (
+            <section className={styles.dayActions} aria-label="Change today's workout">
+              <p className="t-meta">Not this workout today?</p>
+              <UpcomingSwitcher
+                currentId={live.session.workoutId}
+                discardsSession
+                onChanged={(next) => {
+                  navigate(paths.workoutTemplate(next.workout.id), { replace: true });
+                }}
+              />
+            </section>
+          ) : null}
+        </div>
+      </div>
 
       {inProgress ? (
         <RestTimer

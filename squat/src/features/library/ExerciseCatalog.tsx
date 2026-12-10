@@ -1,8 +1,11 @@
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { SearchIcon } from "@/components/navigation/NavIcons";
 import { EmptyState } from "@/components/ui";
 import { paths } from "@/config/paths";
 import {
   formatEquipment,
+  formatMuscleGroup,
   groupExercisesByRegion,
 } from "@/lib/workoutMeta";
 import type { Exercise } from "@/types/domain";
@@ -13,6 +16,23 @@ export function ExerciseCatalog({
 }: {
   exercises: readonly Exercise[];
 }) {
+  const [query, setQuery] = useState("");
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) {
+      return exercises;
+    }
+    return exercises.filter((exercise) =>
+      [
+        exercise.name,
+        formatMuscleGroup(exercise.muscleGroup),
+        formatEquipment(exercise.equipment),
+        exercise.region ?? "",
+        exercise.focus ?? "",
+      ].some((part) => part.toLowerCase().includes(needle)),
+    );
+  }, [exercises, query]);
+
   if (exercises.length === 0) {
     return (
       <EmptyState
@@ -22,9 +42,25 @@ export function ExerciseCatalog({
     );
   }
 
-  const regions = groupExercisesByRegion(exercises);
+  const regions = groupExercisesByRegion(filtered);
 
   return (
+    <div className={styles.stack}>
+      <label className={styles.search}>
+        <SearchIcon className={styles.searchIcon} />
+        <span className="sr-only">Search lifts</span>
+        <input
+          type="search"
+          value={query}
+          placeholder={`Search ${exercises.length} lifts`}
+          autoComplete="off"
+          enterKeyHint="search"
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </label>
+      {regions.length === 0 ? (
+        <p className="t-secondary">No lifts match “{query.trim()}”.</p>
+      ) : null}
     <div className={styles.catalog}>
       {regions.map((region) => {
         const count = region.groups.reduce(
@@ -68,6 +104,7 @@ export function ExerciseCatalog({
           </section>
         );
       })}
+    </div>
     </div>
   );
 }

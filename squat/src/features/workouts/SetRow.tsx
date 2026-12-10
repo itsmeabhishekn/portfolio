@@ -31,16 +31,26 @@ export function SetRow({
   onEdit,
 }: SetRowProps) {
   if (!current) {
+    // Logged sets show what was lifted; later sets show the plan, muted.
+    const planned = !set.completed;
     return (
       <div
-        className={cx(styles.setSummary, set.completed && styles.setComplete)}
+        className={cx(
+          styles.setSummary,
+          set.completed && styles.setComplete,
+          planned && styles.setPlanned,
+        )}
       >
         <span className="t-meta">Set {set.setNumber}</span>
         <span className="t-body">
           {set.weightKg == null ? "—" : `${set.weightKg} kg`}
         </span>
         <span className="t-body">
-          {set.reps == null ? "—" : `${set.reps} reps`}
+          {set.reps != null
+            ? `${set.reps} reps`
+            : planned
+              ? formatRepTarget(prescription.targetReps)
+              : "—"}
         </span>
         {set.completed && onEdit ? (
           <button
@@ -53,12 +63,12 @@ export function SetRow({
             {set.rpe == null ? "Edit" : `RPE ${set.rpe} · Edit`}
           </button>
         ) : (
-          <span className="t-secondary">
+          <span className={`t-secondary ${styles.setStatus}`}>
             {set.completed
               ? set.rpe == null
                 ? "Done"
                 : `RPE ${set.rpe}`
-              : "Up next"}
+              : "Planned"}
           </span>
         )}
       </div>

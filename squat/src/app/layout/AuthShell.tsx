@@ -5,9 +5,13 @@ import styles from "./AuthShell.module.css";
 export function AuthShell() {
   return (
     <div className={styles.shell}>
-      <AppsHubLink className={styles.hubLink} />
       <div className={styles.inner}>
-        <Outlet />
+        <div className={styles.top}>
+          <AppsHubLink />
+        </div>
+        <div className={styles.body}>
+          <Outlet />
+        </div>
       </div>
     </div>
   );

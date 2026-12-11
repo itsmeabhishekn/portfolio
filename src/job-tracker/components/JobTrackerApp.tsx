@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { Session } from "@supabase/supabase-js";
 import { FunctionsFetchError, FunctionsHttpError } from "@supabase/supabase-js";
 import { DemoBanner } from "@/components/DemoBanner";
 import { DEMO_READ_ONLY_NOTICE, isDemoUrl, setDemoUrl, subscribeDemo } from "@/lib/demo";
-import { allowedEmail, isConfigured } from "@htracker/lib/config";
+import { signInWithGoogle, useAuthSession } from "@/lib/supabase/auth";
+import { getSupabase } from "@/lib/supabase/client";
+import { isConfigured } from "@/lib/supabase/config";
 import { dayKey } from "@htracker/lib/dates";
-import { getSupabase } from "@htracker/lib/supabase";
 import { JobBoard } from "@job-tracker/components/JobBoard";
 import { JobDrawer } from "@job-tracker/components/JobDrawer";
 import { JobTable } from "@job-tracker/components/JobTable";
@@ -15,9 +15,10 @@ import { ProfileSettings } from "@job-tracker/components/ProfileSettings";
 import { SummaryBar } from "@job-tracker/components/SummaryBar";
 import { Toolbar } from "@job-tracker/components/Toolbar";
 import { downloadCsv, filterJobs, summarize, type Filters } from "@job-tracker/lib/board";
-import { jobTrackerRedirectUrl } from "@job-tracker/lib/config";
 import { demoJobDetails, demoJobs, demoProfile, demoRuns } from "@job-tracker/lib/demo-data";
 import { JOB_LIST_COLUMNS, type CrawlRun, type Job, type JobStatus, type Profile } from "@job-tracker/lib/types";
+
+const APP_PATH = "/job-tracker/";
 
 type Status = "boot" | "setup" | "guest" | "blocked" | "ready" | "error";
 type View = "board" | "table";
@@ -28,7 +29,7 @@ const RUN_COLUMNS =
 export function JobTrackerApp() {
   const supabase = useMemo(() => getSupabase(), []);
   const [status, setStatus] = useState<Status>(isConfigured && supabase ? "boot" : "setup");
-  const [session, setSession] = useState<Session | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const [liveJobs, setJobs] = useState<Job[]>([]);
   const [liveProfile, setProfile] = useState<Profile | null>(null);
   const [liveRuns, setRuns] = useState<CrawlRun[]>([]);
@@ -51,7 +52,6 @@ export function JobTrackerApp() {
   });
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const minScoreSet = useRef(false);
-  const userId = session?.user.id ?? null;
 
   // Read-only demo (?demo=1): bundled sample board instead of Supabase.
   const demo = useSyncExternalStore(subscribeDemo, isDemoUrl, () => false);
@@ -135,27 +135,26 @@ export function JobTrackerApp() {
     reloadTimer.current = setTimeout(() => void load(userId), 800);
   }, [load, userId]);
 
-  // Auth, same flow and allowlist as /htracker.
-  useEffect(() => {
-    if (!supabase || demo) return;
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
-      if (!next) {
+  // The session is shared with the other apps on this site (see lib/supabase/auth).
+  const session = useAuthSession({
+    supabase,
+    enabled: !demo,
+    onChange(event) {
+      if (event.kind === "guest") {
+        setUserId(null);
         setJobs([]);
         setStatus("guest");
         return;
       }
-      const email = next.user.email?.toLowerCase() ?? "";
-      if (allowedEmail && email !== allowedEmail) {
+      if (event.kind === "blocked") {
+        setUserId(null);
         setStatus("blocked");
         return;
       }
-      void load(next.user.id);
-    });
-    return () => subscription.unsubscribe();
-  }, [demo, load, supabase]);
+      setUserId(event.session.user.id);
+      void load(event.session.user.id);
+    },
+  });
 
   // Live updates: new jobs from the crawler and crawl run progress.
   useEffect(() => {
@@ -191,12 +190,9 @@ export function JobTrackerApp() {
   async function signIn() {
     if (!supabase) return;
     setBusy(true);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: jobTrackerRedirectUrl(), queryParams: { prompt: "select_account" } },
-    });
+    const error = await signInWithGoogle(supabase, APP_PATH);
     if (error) {
-      setMessage(error.message);
+      setMessage(error);
       setStatus("error");
       setBusy(false);
     }

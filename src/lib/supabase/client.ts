@@ -1,7 +1,7 @@
 "use client";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { supabaseAnonKey, supabaseUrl } from "@htracker/lib/config";
+import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/config";
 
 let client: SupabaseClient | null = null;
 

@@ -2,37 +2,37 @@
 
 import {
   useCallback,
-  useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
   type FormEvent,
 } from "react";
-import type { Session } from "@supabase/supabase-js";
 import { AppsBar } from "@/components/AppsBar";
 import { DemoBanner } from "@/components/DemoBanner";
 import { FOCUS_QUOTE } from "@/data/apps";
 import { DEMO_READ_ONLY_NOTICE, isDemoUrl, setDemoUrl, subscribeDemo } from "@/lib/demo";
+import { signInWithGoogle, useAuthSession } from "@/lib/supabase/auth";
+import { getSupabase } from "@/lib/supabase/client";
+import { isConfigured } from "@/lib/supabase/config";
 import { DueTasksPanel } from "@htracker/components/DueTasksPanel";
 import { ForgeDashboard } from "@htracker/components/ForgeDashboard";
 import { TaskBoard } from "@htracker/components/TaskBoard";
 import { ViewSwitch } from "@htracker/components/ViewSwitch";
-import { allowedEmail, htrackerRedirectUrl, isConfigured } from "@htracker/lib/config";
 import { addDays, dayKey, monthStart } from "@htracker/lib/dates";
 import { demoHabitBoard } from "@htracker/lib/demo-data";
 import { XP_PER_CHECK } from "@htracker/lib/stats";
-import { getSupabase } from "@htracker/lib/supabase";
 import type { Checkin, Habit } from "@htracker/lib/types";
 import { dueSummary } from "@htracker/lib/tasks";
 import { useTasks } from "@htracker/lib/useTasks";
 import { readView, saveView, subscribeView } from "@htracker/lib/view-pref";
+
+const APP_PATH = "/htracker/";
 
 type Status = "boot" | "setup" | "guest" | "blocked" | "ready" | "error";
 
 export function HtrackerApp() {
   const supabase = useMemo(() => getSupabase(), []);
   const [status, setStatus] = useState<Status>(isConfigured ? "boot" : "setup");
-  const [session, setSession] = useState<Session | null>(null);
   const [habits, setHabits] = useState<Habit[]>([]);
   const [checkins, setCheckins] = useState<Checkin[]>([]);
   const [xp, setXp] = useState(0);
@@ -65,11 +65,13 @@ export function HtrackerApp() {
     return demo;
   }
 
+  const [ownerId, setOwnerId] = useState<string | null>(null);
+
   // Last view (Habits or Tasks) is remembered per browser.
   const dashView = useSyncExternalStore(subscribeView, readView, () => "habits" as const);
   const taskBoard = useTasks({
     supabase,
-    userId: session?.user.id ?? null,
+    userId: ownerId,
     demo,
     today,
     guard: blockedByDemo,
@@ -129,49 +131,37 @@ export function HtrackerApp() {
     [supabase, today],
   );
 
-  useEffect(() => {
-    if (demo) return;
-
-    // No client means no keys, and the initial status is already "setup".
-    if (!supabase) return;
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
-      const email = next?.user.email?.toLowerCase() ?? "";
-      if (!next) {
+  // The session is shared with the other apps on this site (see lib/supabase/auth).
+  const session = useAuthSession({
+    supabase,
+    enabled: !demo,
+    onChange(event) {
+      if (event.kind === "guest") {
+        setOwnerId(null);
         setHabits([]);
         setCheckins([]);
         setXp(0);
         setStatus("guest");
         return;
       }
-      if (allowedEmail && email !== allowedEmail) {
+      if (event.kind === "blocked") {
+        setOwnerId(null);
         setStatus("blocked");
         return;
       }
-      void load(next.user.id);
-      void loadTasks(next.user.id);
-    });
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, [demo, load, loadTasks, supabase]);
+      const uid = event.session.user.id;
+      setOwnerId(uid);
+      void load(uid);
+      void loadTasks(uid);
+    },
+  });
 
   async function signIn() {
     if (!supabase) return;
     setBusy(true);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: htrackerRedirectUrl(),
-        queryParams: { prompt: "select_account" },
-      },
-    });
+    const error = await signInWithGoogle(supabase, APP_PATH);
     if (error) {
-      setMessage(error.message);
+      setMessage(error);
       setStatus("error");
       setBusy(false);
     }

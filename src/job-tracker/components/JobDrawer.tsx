@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Building2, ExternalLink, Link2, Mail, X } from "lucide-react";
-import { getSupabase } from "@htracker/lib/supabase";
+import { getSupabase } from "@/lib/supabase/client";
 import { ContactFinder } from "@job-tracker/components/ContactFinder";
 import { ScoreChip } from "@job-tracker/components/JobCard";
 import { shortDate, sourceLabel } from "@job-tracker/lib/board";

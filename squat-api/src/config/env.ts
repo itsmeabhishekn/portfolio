@@ -3,7 +3,9 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsOptional,
   IsString,
+  IsUrl,
   Min,
   MinLength,
   validateSync,
@@ -23,10 +25,20 @@ export class EnvironmentVariables {
   @IsString()
   CORS_ORIGINS: string;
 
-  @IsString()
-  @MinLength(1)
-  GOOGLE_CLIENT_ID: string;
+  /** The portfolio's Supabase project, whose access tokens sign users in. */
+  @IsUrl({ require_tld: false, require_protocol: true })
+  SUPABASE_URL: string;
 
+  /**
+   * Only for a project still on the legacy shared JWT secret. Unset, tokens
+   * are checked against the project's published signing keys.
+   */
+  @IsOptional()
+  @IsString()
+  @MinLength(32)
+  SUPABASE_JWT_SECRET?: string;
+
+  /** Signs the read-only demo tokens. */
   @IsString()
   @MinLength(32)
   SESSION_JWT_SECRET: string;
@@ -46,7 +58,8 @@ export function validateEnv(
       PORT: config.PORT,
       DATABASE_URL: config.DATABASE_URL,
       CORS_ORIGINS: config.CORS_ORIGINS,
-      GOOGLE_CLIENT_ID: config.GOOGLE_CLIENT_ID,
+      SUPABASE_URL: config.SUPABASE_URL,
+      SUPABASE_JWT_SECRET: emptyToUndefined(config.SUPABASE_JWT_SECRET),
       SESSION_JWT_SECRET: config.SESSION_JWT_SECRET,
       DEMO_ENABLED: parseFlag(config.DEMO_ENABLED),
     },
@@ -78,6 +91,10 @@ export function parseCorsOrigins(value: string): string[] {
 
 function normalizeOrigin(origin: string): string {
   return origin.trim().replace(/^['"]+|['"]+$/g, '').replace(/\/$/, '');
+}
+
+function emptyToUndefined(value: unknown): unknown {
+  return typeof value === 'string' && value.trim() === '' ? undefined : value;
 }
 
 /** "true"/"1" (any case) is on; anything else, including unset, is off. */

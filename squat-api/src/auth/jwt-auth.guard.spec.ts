@@ -10,8 +10,19 @@ import { mockFn } from '../testing/mock-fn.js';
 import type { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { SessionTokenService } from './session-token.service.js';
+import type {
+  SupabaseIdentity,
+  SupabaseTokenVerifier,
+} from './supabase-identity.service.js';
 
 const user = { id: 'user-1', email: 'a@example.test', displayName: 'A' };
+const identity: SupabaseIdentity = {
+  sub: '7d0f6a2e-3c4b-4f1e-9a8d-2b5c6e7f8a90',
+  email: user.email,
+  displayName: user.displayName,
+  viaGoogle: true,
+};
+const SUPABASE_TOKEN = 'supabase-access-token';
 
 function contextFor(request: Record<string, unknown>): ExecutionContext {
   return {
@@ -22,58 +33,86 @@ function contextFor(request: Record<string, unknown>): ExecutionContext {
 }
 
 describe('JwtAuthGuard', () => {
-  // Real JWTs: the scope claim round-trips through signing and verification.
-  const tokens = new SessionTokenService(
-    new JwtService({ secret: 'test-secret-that-is-long-enough-123456' }),
-  );
-  const auth = { loadUser: mockFn() };
+  // Real demo JWTs: the scope claim round-trips through signing and verification.
+  const secret = 'test-secret-that-is-long-enough-123456';
+  const tokens = new SessionTokenService(new JwtService({ secret }));
+  const auth = { loadUser: mockFn(), resolveUser: mockFn() };
+  const supabase = {
+    recognizes: (token: string) => token === SUPABASE_TOKEN,
+    verify: mockFn(),
+  };
   const reflector = { getAllAndOverride: mockFn() };
   let guard: JwtAuthGuard;
 
   beforeEach(() => {
     jest.resetAllMocks();
     auth.loadUser.mockResolvedValue(user as never);
+    auth.resolveUser.mockResolvedValue(user as never);
+    supabase.verify.mockResolvedValue(identity as never);
     reflector.getAllAndOverride.mockReturnValue(false as never);
     guard = new JwtAuthGuard(
       auth as unknown as AuthService,
       tokens,
+      supabase as unknown as SupabaseTokenVerifier,
       reflector as unknown as Reflector,
     );
   });
 
-  async function request(method: string, scope: 'full' | 'demo') {
-    const token = await tokens.issue('user-1', scope);
+  function run(method: string, token: string) {
     const req: Record<string, unknown> = {
       method,
       headers: { authorization: `Bearer ${token}` },
     };
-    return { req, run: () => guard.canActivate(contextFor(req)) };
+    return { req, result: guard.canActivate(contextFor(req)) };
   }
 
-  it('lets a full session write', async () => {
-    const { req, run } = await request('POST', 'full');
+  it('lets a Supabase session write as the resolved user', async () => {
+    const { req, result } = run('POST', SUPABASE_TOKEN);
 
-    await expect(run()).resolves.toBe(true);
+    await expect(result).resolves.toBe(true);
+    expect(supabase.verify).toHaveBeenCalledWith(SUPABASE_TOKEN);
+    expect(auth.resolveUser).toHaveBeenCalledWith(identity);
     expect(req.user).toEqual(user);
     expect(req.sessionScope).toBe('full');
   });
 
-  it('lets a demo session read', async () => {
-    const { req, run } = await request('GET', 'demo');
+  it('rejects a Supabase token that fails verification', async () => {
+    supabase.verify.mockRejectedValue(
+      new UnauthorizedException('Your session has expired.') as never,
+    );
 
-    await expect(run()).resolves.toBe(true);
+    await expect(run('GET', SUPABASE_TOKEN).result).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(auth.resolveUser).not.toHaveBeenCalled();
+  });
+
+  it('lets a demo session read', async () => {
+    const { req, result } = run('GET', await tokens.issueDemo('demo-1'));
+
+    await expect(result).resolves.toBe(true);
+    expect(auth.loadUser).toHaveBeenCalledWith('demo-1');
     expect(req.sessionScope).toBe('demo');
   });
 
   it.each(['POST', 'PATCH', 'PUT', 'DELETE'])(
     'refuses %s from a demo session before touching the database',
     async (method) => {
-      const { run } = await request(method, 'demo');
+      const { result } = run(method, await tokens.issueDemo('demo-1'));
 
-      await expect(run()).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(result).rejects.toBeInstanceOf(ForbiddenException);
       expect(auth.loadUser).not.toHaveBeenCalled();
     },
   );
+
+  it('rejects a full session token from the Google sign-in era', async () => {
+    const legacy = await new JwtService({ secret }).signAsync({ sub: 'user-1' });
+
+    await expect(run('GET', legacy).result).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(auth.loadUser).not.toHaveBeenCalled();
+  });
 
   it('still requires a token', async () => {
     const req = { method: 'GET', headers: {} };

@@ -1,4 +1,9 @@
-import { getSessionToken, setSessionToken } from "@/services/api/session";
+import {
+  getAccessToken,
+  getDemoToken,
+  reportRejected,
+  setDemoToken,
+} from "@/services/api/session";
 
 export class ApiError extends Error {
   readonly code: string;
@@ -126,7 +131,7 @@ export async function apiRequest<T>(
   const method = options.method ?? "GET";
   let response: Response;
 
-  const token = getSessionToken();
+  const token = await getAccessToken();
 
   try {
     response = await fetch(url, {
@@ -162,10 +167,14 @@ export async function apiRequest<T>(
       .toLowerCase()
       .replace(/\s+/g, "_");
 
-    // Dropping the token here is what moves the app back to the login screen,
-    // wherever the rejected request came from.
+    // This is what moves the app back to the login screen, wherever the
+    // rejected request came from.
     if (response.status === 401 && token !== null) {
-      setSessionToken(null);
+      if (token === getDemoToken()) {
+        setDemoToken(null);
+      } else {
+        reportRejected();
+      }
     }
 
     const message =

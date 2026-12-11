@@ -2,29 +2,36 @@ import { UnauthorizedException, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 import request from 'supertest';
-import {
-  GoogleIdentityVerifier,
-  type GoogleIdentity,
-} from '../src/auth/google-identity.service.js';
 import { SessionTokenService } from '../src/auth/session-token.service.js';
+import {
+  SupabaseTokenVerifier,
+  type SupabaseIdentity,
+} from '../src/auth/supabase-identity.service.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { seedIds } from './fixtures/ids.js';
-import { seedDatabase } from './fixtures/seed.js';
+import { OWNER_AUTH_SUBJECT, seedDatabase } from './fixtures/seed.js';
 
 const OTHER_USER_ID = '11111111-1111-4111-8111-111111111199';
+const OTHER_AUTH_SUBJECT = '22222222-aaaa-4aaa-8aaa-222222222299';
 const OTHER_WORKOUT_ID = '33333333-3333-4333-8333-333333333399';
 
-// Only the network call to Google is faked. Everything after it — token issuing,
-// the guard, user creation, ownership — runs for real.
-const googleAccounts = new Map<string, GoogleIdentity>();
+// Only Supabase's signature check is faked: a token is "sb:<key>" looked up
+// here. Everything after it — the guard, user creation, ownership — runs for real.
+const supabaseAccounts = new Map<string, SupabaseIdentity>();
 
-const fakeGoogle: GoogleIdentityVerifier = {
-  verify: async (credential: string): Promise<GoogleIdentity> => {
-    const identity = googleAccounts.get(credential);
+function supabaseToken(key: string, identity: Omit<SupabaseIdentity, 'viaGoogle'>) {
+  supabaseAccounts.set(key, { viaGoogle: true, ...identity });
+  return `sb:${key}`;
+}
+
+const fakeSupabase: SupabaseTokenVerifier = {
+  recognizes: (token: string) => token.startsWith('sb:'),
+  verify: async (token: string): Promise<SupabaseIdentity> => {
+    const identity = supabaseAccounts.get(token.slice(3));
     if (!identity) {
-      throw new UnauthorizedException('Google sign-in could not be verified.');
+      throw new UnauthorizedException('Your session has expired.');
     }
     return identity;
   },
@@ -41,8 +48,8 @@ describe('Squat API e2e', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(GoogleIdentityVerifier)
-      .useValue(fakeGoogle)
+      .overrideProvider(SupabaseTokenVerifier)
+      .useValue(fakeSupabase)
       .compile();
 
     prisma = moduleRef.get(PrismaService);
@@ -53,8 +60,16 @@ describe('Squat API e2e', () => {
     await seedDatabase(prisma);
     await ensureOtherUser();
 
-    ownerToken = await tokens.issue(seedIds.user);
-    otherToken = await tokens.issue(OTHER_USER_ID);
+    ownerToken = supabaseToken('owner', {
+      sub: OWNER_AUTH_SUBJECT,
+      email: 'alex@squat.test',
+      displayName: 'Alex Rivera',
+    });
+    otherToken = supabaseToken('other', {
+      sub: OTHER_AUTH_SUBJECT,
+      email: 'other@squat.test',
+      displayName: 'Other Lifter',
+    });
   });
 
   afterAll(async () => {
@@ -95,130 +110,119 @@ describe('Squat API e2e', () => {
     expect(me.status).toBe(401);
   });
 
-  it('rejects a malformed or tampered session token', async () => {
+  it('rejects a malformed or unverified token', async () => {
     const wrongScheme = await request(app.getHttpServer())
       .get('/api/v1/auth/me')
       .set('Authorization', ownerToken);
     expect(wrongScheme.status).toBe(401);
 
-    const tampered = await request(app.getHttpServer())
-      .get('/api/v1/auth/me')
-      .set('Authorization', `Bearer ${ownerToken.slice(0, -3)}abc`);
-    expect(tampered.status).toBe(401);
+    const unverified = await get('/api/v1/auth/me', 'sb:nobody');
+    expect(unverified.status).toBe(401);
 
-    const forged = await request(app.getHttpServer())
-      .get('/api/v1/auth/me')
-      .set('Authorization', 'Bearer not-a-jwt');
+    const forged = await get('/api/v1/auth/me', 'not-a-jwt');
     expect(forged.status).toBe(401);
   });
 
-  it('rejects a session token for a user that no longer exists', async () => {
-    const orphan = await tokens.issue('11111111-1111-4111-8111-1111111111ff');
+  it('rejects a demo token for a user that no longer exists', async () => {
+    const orphan = await tokens.issueDemo('11111111-1111-4111-8111-1111111111ff');
     const response = await get('/api/v1/auth/me', orphan);
     expect(response.status).toBe(401);
   });
 
-  it('rejects an invalid Google credential', async () => {
+  it('no longer offers Google sign-in', async () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/google')
-      .send({ credential: 'tampered-google-token' });
-    expect(response.status).toBe(401);
-
-    const empty = await request(app.getHttpServer())
-      .post('/api/v1/auth/google')
-      .send({ credential: '' });
-    expect(empty.status).toBe(400);
+      .send({ credential: 'anything' });
+    expect([401, 404]).toContain(response.status);
   });
 
-  it('creates a user on first Google sign-in with no training data', async () => {
-    googleAccounts.set('credential-newcomer', {
-      sub: 'google-sub-newcomer',
+  it('creates a user on the first Supabase request with no training data', async () => {
+    const token = supabaseToken('newcomer', {
+      sub: '22222222-aaaa-4aaa-8aaa-222222222201',
       email: 'newcomer@example.test',
       displayName: 'New Comer',
     });
 
-    const signIn = await request(app.getHttpServer())
-      .post('/api/v1/auth/google')
-      .send({ credential: 'credential-newcomer' });
-
-    expect(signIn.status).toBe(200);
-    expect(typeof signIn.body.data.token).toBe('string');
-    expect(signIn.body.data.user.email).toBe('newcomer@example.test');
-
-    const token = signIn.body.data.token as string;
-
     const me = await get('/api/v1/auth/me', token);
     expect(me.status).toBe(200);
+    expect(me.body.data.email).toBe('newcomer@example.test');
     expect(me.body.data.displayName).toBe('New Comer');
+    expect(me.body.data.readOnly).toBe(false);
 
     const upcoming = await get('/api/v1/workouts/upcoming', token);
     expect(upcoming.status).toBe(404);
 
     const programs = await prisma.program.count({
-      where: { userId: signIn.body.data.user.id as string },
+      where: { userId: me.body.data.id as string },
     });
     expect(programs).toBe(0);
   });
 
-  it('reuses the same user on repeat sign-in and refreshes the profile', async () => {
-    googleAccounts.set('credential-repeat', {
-      sub: 'google-sub-repeat',
+  it('reuses the same user on later requests and refreshes the profile', async () => {
+    const sub = '22222222-aaaa-4aaa-8aaa-222222222202';
+    const token = supabaseToken('repeat', {
+      sub,
       email: 'repeat@example.test',
       displayName: 'First Name',
     });
 
-    const first = await request(app.getHttpServer())
-      .post('/api/v1/auth/google')
-      .send({ credential: 'credential-repeat' });
+    const first = await get('/api/v1/auth/me', token);
     expect(first.status).toBe(200);
 
-    googleAccounts.set('credential-repeat', {
-      sub: 'google-sub-repeat',
+    supabaseToken('repeat', {
+      sub,
       email: 'renamed@example.test',
       displayName: 'Renamed Lifter',
     });
 
-    const second = await request(app.getHttpServer())
-      .post('/api/v1/auth/google')
-      .send({ credential: 'credential-repeat' });
+    const second = await get('/api/v1/auth/me', token);
     expect(second.status).toBe(200);
-    expect(second.body.data.user.id).toBe(first.body.data.user.id);
-    expect(second.body.data.user.email).toBe('renamed@example.test');
-    expect(second.body.data.user.displayName).toBe('Renamed Lifter');
+    expect(second.body.data.id).toBe(first.body.data.id);
+    expect(second.body.data.email).toBe('renamed@example.test');
+    expect(second.body.data.displayName).toBe('Renamed Lifter');
 
-    const count = await prisma.user.count({
-      where: { googleSub: 'google-sub-repeat' },
-    });
+    const count = await prisma.user.count({ where: { authSubject: sub } });
     expect(count).toBe(1);
-
-    const programs = await prisma.program.count({
-      where: { userId: first.body.data.user.id as string },
-    });
-    expect(programs).toBe(0);
   });
 
-  it('keeps each Google identity on its own data', async () => {
-    googleAccounts.set('credential-a', {
-      sub: 'google-sub-a',
+  it('hands a Google-era account to its owner on first Supabase request', async () => {
+    const legacy = await prisma.user.create({
+      data: {
+        authSubject: '108234567890123456789',
+        email: 'returning@example.test',
+        displayName: 'Old Name',
+      },
+    });
+    const sub = '22222222-aaaa-4aaa-8aaa-222222222203';
+    const token = supabaseToken('returning', {
+      sub,
+      email: 'returning@example.test',
+      displayName: 'Returning Lifter',
+    });
+
+    const me = await get('/api/v1/auth/me', token);
+    expect(me.status).toBe(200);
+    expect(me.body.data.id).toBe(legacy.id);
+
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: legacy.id } });
+    expect(row.authSubject).toBe(sub);
+  });
+
+  it('keeps each Supabase identity on its own data', async () => {
+    const tokenA = supabaseToken('a', {
+      sub: '22222222-aaaa-4aaa-8aaa-2222222222a1',
       email: 'lifter-a@example.test',
       displayName: 'Lifter A',
     });
-    googleAccounts.set('credential-b', {
-      sub: 'google-sub-b',
+    const tokenB = supabaseToken('b', {
+      sub: '22222222-aaaa-4aaa-8aaa-2222222222b1',
       email: 'lifter-b@example.test',
       displayName: 'Lifter B',
     });
 
-    const a = await request(app.getHttpServer())
-      .post('/api/v1/auth/google')
-      .send({ credential: 'credential-a' });
-    const b = await request(app.getHttpServer())
-      .post('/api/v1/auth/google')
-      .send({ credential: 'credential-b' });
-
-    const tokenA = a.body.data.token as string;
-    const tokenB = b.body.data.token as string;
-    expect(a.body.data.user.id).not.toBe(b.body.data.user.id);
+    const a = await get('/api/v1/auth/me', tokenA);
+    const b = await get('/api/v1/auth/me', tokenB);
+    expect(a.body.data.id).not.toBe(b.body.data.id);
 
     const upcomingA = await get('/api/v1/workouts/upcoming', tokenA);
     const upcomingB = await get('/api/v1/workouts/upcoming', tokenB);
@@ -710,7 +714,7 @@ describe('Squat API e2e', () => {
       update: {},
       create: {
         id: OTHER_USER_ID,
-        googleSub: 'google-sub-fixture-other',
+        authSubject: OTHER_AUTH_SUBJECT,
         email: 'other@squat.test',
         displayName: 'Other Lifter',
         programs: {

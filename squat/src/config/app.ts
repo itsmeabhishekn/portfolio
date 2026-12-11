@@ -4,7 +4,9 @@ export const APP_DESCRIPTION =
 
 export const STORAGE_KEYS = {
   themePreference: "squat.theme-preference",
-  sessionToken: "squat.session-token",
+  demoToken: "squat.demo-token",
+  /** Squat's own token from before the shared Supabase login. Removed on load. */
+  legacySessionToken: "squat.session-token",
 } as const;
 
 export const TOUCH_TARGET_PX = 44;

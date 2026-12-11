@@ -6,7 +6,10 @@ export type AuthStatus = "loading" | "authenticated" | "anonymous";
 export interface AuthContextValue {
   status: AuthStatus;
   user: User | null;
-  signIn: (credential: string) => Promise<void>;
+  /** Why the last sign-in did not get through to Squat, if it did not. */
+  problem: string | null;
+  /** Leaves the page for Google; resolves only if that fails to start. */
+  signIn: () => Promise<void>;
   signInDemo: () => Promise<void>;
   signOut: () => void;
 }

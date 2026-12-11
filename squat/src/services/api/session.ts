@@ -1,32 +1,68 @@
 import { STORAGE_KEYS } from "@/config/app";
+import { supabase } from "@/services/supabase";
 
-type Listener = (token: string | null) => void;
+type Listener = () => void;
 
-const listeners = new Set<Listener>();
+const demoListeners = new Set<Listener>();
+const rejectedListeners = new Set<Listener>();
 
-let token: string | null = localStorage.getItem(STORAGE_KEYS.sessionToken);
+// Sessions from the Google sign-in era are refused by the API; drop them.
+localStorage.removeItem(STORAGE_KEYS.legacySessionToken);
 
-export function getSessionToken(): string | null {
-  return token;
+let demoToken: string | null = localStorage.getItem(STORAGE_KEYS.demoToken);
+
+/**
+ * The bearer token for the next request: the read-only demo token when the
+ * demo is open, else the shared Supabase session's access token (refreshed by
+ * supabase-js when it is close to expiry).
+ */
+export async function getAccessToken(): Promise<string | null> {
+  if (demoToken !== null) {
+    return demoToken;
+  }
+  if (supabase === null) {
+    return null;
+  }
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
 }
 
-export function setSessionToken(next: string | null): void {
-  token = next;
+export function getDemoToken(): string | null {
+  return demoToken;
+}
+
+export function setDemoToken(next: string | null): void {
+  demoToken = next;
   if (next === null) {
-    localStorage.removeItem(STORAGE_KEYS.sessionToken);
+    localStorage.removeItem(STORAGE_KEYS.demoToken);
   } else {
-    localStorage.setItem(STORAGE_KEYS.sessionToken, next);
+    localStorage.setItem(STORAGE_KEYS.demoToken, next);
   }
-  for (const listener of listeners) {
-    listener(next);
+  for (const listener of demoListeners) {
+    listener();
   }
 }
 
-// Lets the auth provider react when a rejected request clears the session from
-// deep inside the API client.
-export function onSessionChange(listener: Listener): () => void {
-  listeners.add(listener);
+export function onDemoTokenChange(listener: Listener): () => void {
+  demoListeners.add(listener);
   return () => {
-    listeners.delete(listener);
+    demoListeners.delete(listener);
+  };
+}
+
+/**
+ * The API refused a Supabase token. The shared session is left alone (it also
+ * signs in the portfolio's other apps); Squat just goes back to its login.
+ */
+export function reportRejected(): void {
+  for (const listener of rejectedListeners) {
+    listener();
+  }
+}
+
+export function onRejected(listener: Listener): () => void {
+  rejectedListeners.add(listener);
+  return () => {
+    rejectedListeners.delete(listener);
   };
 }

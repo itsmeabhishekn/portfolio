@@ -50,7 +50,7 @@ export function configureApp(app: INestApplication): void {
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Squat API')
     .setDescription(
-      'Fitness tracking API. Sign in at POST /api/v1/auth/google, then send the returned token as a bearer token.',
+      'Fitness tracking API. Send a Supabase access token (or a demo token from POST /api/v1/auth/demo) as a bearer token.',
     )
     .setVersion('1.0')
     .addBearerAuth()

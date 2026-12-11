@@ -10,7 +10,7 @@ const catalogPath = fileURLToPath(
 
 const IMPORT_USER = {
   id: '11111111-1111-4111-8111-1111111111aa',
-  googleSub: 'google-sub-program-import',
+  authSubject: 'supabase-program-import',
   email: 'importer@squat.test',
   displayName: 'Importer',
 } as const;

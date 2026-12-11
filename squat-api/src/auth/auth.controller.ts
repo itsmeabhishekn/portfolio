@@ -1,10 +1,9 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
-  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import {
   CurrentSessionScope,
@@ -15,24 +14,11 @@ import { Public } from '../current-user/public.decorator.js';
 import { AuthService } from './auth.service.js';
 import type { SessionScope } from './session-token.service.js';
 import { AuthSessionDto, AuthUserDto } from './dto/auth-response.dto.js';
-import { GoogleSignInDto } from './dto/google-sign-in.dto.js';
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
-
-  @Public()
-  @Post('google')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({
-    summary: 'Exchange a Google ID token for a Squat session token',
-  })
-  @ApiOkResponse({ type: AuthSessionDto })
-  @ApiUnauthorizedResponse({ description: 'Google credential is not valid' })
-  signInWithGoogle(@Body() dto: GoogleSignInDto): Promise<AuthSessionDto> {
-    return this.auth.signInWithGoogle(dto.credential);
-  }
 
   @Public()
   @Post('demo')

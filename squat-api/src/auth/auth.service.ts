@@ -7,12 +7,9 @@ import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import type { AuthenticatedUser } from '../current-user/authenticated-user.js';
 import { PrismaService } from '../database/prisma.service.js';
-import {
-  GoogleIdentityVerifier,
-  type GoogleIdentity,
-} from './google-identity.service.js';
+import { DEMO_AUTH_SUBJECT } from './demo-account.js';
 import { SessionTokenService } from './session-token.service.js';
-import { DEMO_GOOGLE_SUB } from './demo-account.js';
+import type { SupabaseIdentity } from './supabase-identity.service.js';
 
 const userFields = {
   id: true,
@@ -20,7 +17,10 @@ const userFields = {
   displayName: true,
 } satisfies Prisma.UserSelect;
 
-export { DEMO_GOOGLE_SUB };
+export { DEMO_AUTH_SUBJECT };
+
+/** Google subjects are numeric strings; Supabase user ids are UUIDs. */
+const GOOGLE_SUBJECT = /^\d+$/;
 
 export type SessionUser = AuthenticatedUser & { readOnly: boolean };
 
@@ -33,19 +33,9 @@ export interface SignInResult {
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly google: GoogleIdentityVerifier,
     private readonly tokens: SessionTokenService,
     private readonly config: ConfigService,
   ) {}
-
-  async signInWithGoogle(credential: string): Promise<SignInResult> {
-    const identity = await this.google.verify(credential);
-    const user = await this.resolveUser(identity);
-    return {
-      token: await this.tokens.issue(user.id),
-      user: { ...user, readOnly: false },
-    };
-  }
 
   /**
    * Issues a short, read-only session for the seeded demo account. Off unless
@@ -58,7 +48,7 @@ export class AuthService {
     }
 
     const user = await this.prisma.user.findUnique({
-      where: { googleSub: DEMO_GOOGLE_SUB },
+      where: { authSubject: DEMO_AUTH_SUBJECT },
       select: userFields,
     });
     if (!user) {
@@ -66,7 +56,7 @@ export class AuthService {
     }
 
     return {
-      token: await this.tokens.issue(user.id, 'demo'),
+      token: await this.tokens.issueDemo(user.id),
       user: { ...user, readOnly: true },
     };
   }
@@ -84,11 +74,13 @@ export class AuthService {
     return user;
   }
 
-  private async resolveUser(
-    identity: GoogleIdentity,
-  ): Promise<AuthenticatedUser> {
+  /**
+   * The Squat user for a verified Supabase identity, created on first use.
+   * Runs on every request, so a changed name or email shows up straight away.
+   */
+  async resolveUser(identity: SupabaseIdentity): Promise<AuthenticatedUser> {
     const existing = await this.prisma.user.findUnique({
-      where: { googleSub: identity.sub },
+      where: { authSubject: identity.sub },
       select: userFields,
     });
 
@@ -100,14 +92,18 @@ export class AuthService {
       return await this.createUser(identity);
     } catch (error: unknown) {
       if (isUniqueViolation(error)) {
-        // Either two first sign-ins raced, or this Google account's email already
-        // belongs to a different identity. Re-reading by sub distinguishes them.
+        // Either two first requests raced, or the email already belongs to
+        // another row. Re-reading by subject distinguishes them.
         const raced = await this.prisma.user.findUnique({
-          where: { googleSub: identity.sub },
+          where: { authSubject: identity.sub },
           select: userFields,
         });
         if (raced) {
           return raced;
+        }
+        const claimed = await this.claimGoogleEraUser(identity);
+        if (claimed) {
+          return claimed;
         }
         throw new UnauthorizedException(
           'That email address is already linked to another account.',
@@ -117,12 +113,49 @@ export class AuthService {
     }
   }
 
+  /**
+   * Hands a row from the Google sign-in era to its owner's Supabase identity.
+   * Only when Supabase says the login came from Google, so Google has verified
+   * the email; any other provider could claim an address it does not own.
+   */
+  private async claimGoogleEraUser(
+    identity: SupabaseIdentity,
+  ): Promise<AuthenticatedUser | null> {
+    if (!identity.viaGoogle) {
+      return null;
+    }
+    const legacy = await this.prisma.user.findUnique({
+      where: { email: identity.email },
+      select: { ...userFields, authSubject: true },
+    });
+    if (!legacy || !GOOGLE_SUBJECT.test(legacy.authSubject)) {
+      return null;
+    }
+
+    // Conditional on the old subject, so two racing claims cannot both win.
+    const { count } = await this.prisma.user.updateMany({
+      where: { id: legacy.id, authSubject: legacy.authSubject },
+      data: { authSubject: identity.sub, displayName: identity.displayName },
+    });
+    if (count === 0) {
+      return this.prisma.user.findUnique({
+        where: { authSubject: identity.sub },
+        select: userFields,
+      });
+    }
+    return {
+      id: legacy.id,
+      email: legacy.email,
+      displayName: identity.displayName,
+    };
+  }
+
   private async createUser(
-    identity: GoogleIdentity,
+    identity: SupabaseIdentity,
   ): Promise<AuthenticatedUser> {
     return this.prisma.user.create({
       data: {
-        googleSub: identity.sub,
+        authSubject: identity.sub,
         email: identity.email,
         displayName: identity.displayName,
       },
@@ -132,7 +165,7 @@ export class AuthService {
 
   private async refreshProfile(
     user: AuthenticatedUser,
-    identity: GoogleIdentity,
+    identity: SupabaseIdentity,
   ): Promise<AuthenticatedUser> {
     if (
       user.email === identity.email &&

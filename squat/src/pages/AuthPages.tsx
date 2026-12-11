@@ -3,7 +3,6 @@ import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { Button, EmptyState, PageHeader } from "@/components/ui";
 import { APP_DESCRIPTION, APP_NAME } from "@/config/app";
 import { paths } from "@/config/paths";
-import { GoogleSignInButton } from "@/features/auth/GoogleSignInButton";
 import { useAuth } from "@/hooks/useAuth";
 import { ApiError } from "@/services/api/client";
 import auth from "@/features/auth/auth.module.css";
@@ -74,7 +73,7 @@ function signInErrorCopy(caught: unknown, fallback: string): string {
 }
 
 export function LoginPage() {
-  const { status, signIn, signInDemo } = useAuth();
+  const { status, problem, signIn, signInDemo } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [searchParams] = useSearchParams();
@@ -104,24 +103,17 @@ export function LoginPage() {
     }
   }, [startDemo, status]);
 
-  const onCredential = useCallback(
-    (credential: string) => {
-      setError(null);
-      setBusy(true);
-      signIn(credential)
-        .catch((caught: unknown) => {
-          setError(signInErrorCopy(caught, "We couldn't sign you in. Try again."));
-        })
-        .finally(() => {
-          setBusy(false);
-        });
-    },
-    [signIn],
-  );
-
-  const onError = useCallback((message: string) => {
-    setError(message);
-  }, []);
+  const startGoogle = useCallback(() => {
+    setError(null);
+    setBusy(true);
+    // On success the page leaves for Google, so busy is only ever undone on failure.
+    signIn().catch((caught: unknown) => {
+      setError(
+        caught instanceof Error ? caught.message : "We couldn't start Google sign-in. Try again.",
+      );
+      setBusy(false);
+    });
+  }, [signIn]);
 
   if (status === "authenticated") {
     return <Navigate to={paths.dashboard} replace />;
@@ -156,7 +148,7 @@ export function LoginPage() {
         <div className={auth.panelHead}>
           <h2 className={auth.panelTitle}>Continue with Google</h2>
           <p className="t-secondary">
-            No password. Use the same account every time you train.
+            One sign-in for every app on this site. No password.
           </p>
         </div>
         {checking || busy ? (
@@ -169,12 +161,14 @@ export function LoginPage() {
           </div>
         ) : (
           <div className={auth.well}>
-            <GoogleSignInButton onCredential={onCredential} onError={onError} />
+            <Button size="lg" fullWidth onClick={startGoogle}>
+              Continue with Google
+            </Button>
           </div>
         )}
-        {error ? (
+        {error ?? problem ? (
           <p className={auth.alert} role="alert">
-            {error}
+            {error ?? problem}
           </p>
         ) : (
           <p className={`t-secondary ${auth.note}`}>

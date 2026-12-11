@@ -4,12 +4,12 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
-import {
-  GoogleIdentityService,
-  GoogleIdentityVerifier,
-} from './google-identity.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { SessionTokenService } from './session-token.service.js';
+import {
+  SupabaseTokenService,
+  SupabaseTokenVerifier,
+} from './supabase-identity.service.js';
 
 @Global()
 @Module({
@@ -27,8 +27,8 @@ import { SessionTokenService } from './session-token.service.js';
     AuthService,
     SessionTokenService,
     {
-      provide: GoogleIdentityVerifier,
-      useClass: GoogleIdentityService,
+      provide: SupabaseTokenVerifier,
+      useClass: SupabaseTokenService,
     },
     {
       provide: APP_GUARD,

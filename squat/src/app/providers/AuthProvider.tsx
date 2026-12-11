@@ -1,76 +1,122 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import {
-  AuthContext,
-  type AuthStatus,
-} from "@/app/providers/auth-context";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AuthContext, type AuthStatus } from "@/app/providers/auth-context";
 import { api } from "@/services/api";
-import { getSessionToken, onSessionChange } from "@/services/api/session";
+import { ApiError } from "@/services/api/client";
+import {
+  getDemoToken,
+  onDemoTokenChange,
+  onRejected,
+  setDemoToken,
+} from "@/services/api/session";
+import { signInWithGoogle, supabase } from "@/services/supabase";
 import type { User } from "@/types/domain";
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<AuthStatus>(() =>
-    getSessionToken() === null ? "anonymous" : "loading",
-  );
-  const [user, setUser] = useState<User | null>(null);
+const REJECTED =
+  "You're signed in, but Squat couldn't confirm it. Try again in a minute.";
 
-  // A stored token proves nothing on its own; the API decides whether it is still
-  // good, and the guard needs that answer before it can route anywhere.
-  useEffect(() => {
-    if (getSessionToken() === null) {
+/**
+ * Signed in means one of two things: the Supabase session shared with the
+ * portfolio's other apps, or Squat's read-only demo token, which wins while
+ * the demo is open. Either way the API has the last word, through /auth/me.
+ */
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<AuthStatus>("loading");
+  const [user, setUser] = useState<User | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  // Only the latest check may land: sign-in events can arrive back to back.
+  const latest = useRef(0);
+
+  const check = useCallback(async () => {
+    const run = ++latest.current;
+    const land = (next: User | null, note: string | null = null) => {
+      if (run !== latest.current) {
+        return;
+      }
+      setUser(next);
+      setProblem(note);
+      setStatus(next === null ? "anonymous" : "authenticated");
+    };
+
+    const hasSession =
+      getDemoToken() !== null ||
+      (supabase !== null &&
+        (await supabase.auth.getSession()).data.session !== null);
+    if (!hasSession) {
+      land(null);
       return;
     }
 
-    let active = true;
-    api.auth
-      .getCurrentUser()
-      .then((loaded) => {
-        if (active) {
-          setUser(loaded);
-          setStatus("authenticated");
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setUser(null);
-          setStatus("anonymous");
-        }
-      });
-
-    return () => {
-      active = false;
-    };
+    try {
+      land(await api.auth.getCurrentUser());
+    } catch (caught: unknown) {
+      const offline = caught instanceof ApiError && caught.code === "network";
+      land(
+        null,
+        offline
+          ? "We can't reach the Squat server right now. Try again in a minute."
+          : getDemoToken() === null
+            ? REJECTED
+            : null,
+      );
+    }
   }, []);
+
+  useEffect(() => {
+    if (supabase === null) {
+      void check();
+      return;
+    }
+    // Fires once with the stored session (after any OAuth redirect in the URL is
+    // read), then on every sign-in or sign-out, from this tab or another app's.
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "TOKEN_REFRESHED") {
+        return;
+      }
+      // Deferred: calling back into supabase-js inside this callback can deadlock.
+      setTimeout(() => void check(), 0);
+    });
+    return () => subscription.unsubscribe();
+  }, [check]);
+
+  useEffect(() => onDemoTokenChange(() => void check()), [check]);
 
   useEffect(
     () =>
-      onSessionChange((token) => {
-        if (token === null) {
-          setUser(null);
-          setStatus("anonymous");
-        }
+      onRejected(() => {
+        latest.current += 1;
+        setUser(null);
+        setProblem(REJECTED);
+        setStatus("anonymous");
       }),
     [],
   );
 
-  const signIn = useCallback(async (credential: string) => {
-    const signedIn = await api.auth.signInWithGoogle(credential);
-    setUser(signedIn);
-    setStatus("authenticated");
+  const signIn = useCallback(async () => {
+    setProblem(null);
+    await signInWithGoogle();
   }, []);
 
   const signInDemo = useCallback(async () => {
-    const signedIn = await api.auth.signInAsDemo();
-    setUser(signedIn);
-    setStatus("authenticated");
-  }, []);
+    setProblem(null);
+    await api.auth.signInAsDemo();
+    // setDemoToken already asked for a check; wait for it so callers see the result.
+    await check();
+  }, [check]);
 
   const signOut = useCallback(() => {
-    api.auth.signOut();
+    if (getDemoToken() !== null) {
+      setDemoToken(null);
+      return;
+    }
+    // Signs out of every app on the site: the session is shared.
+    void supabase?.auth.signOut();
   }, []);
 
   const value = useMemo(
-    () => ({ status, user, signIn, signInDemo, signOut }),
-    [signIn, signInDemo, signOut, status, user],
+    () => ({ status, user, problem, signIn, signInDemo, signOut }),
+    [problem, signIn, signInDemo, signOut, status, user],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

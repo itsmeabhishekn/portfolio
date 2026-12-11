@@ -42,6 +42,9 @@ const ids = {
   sessionLegs: '66666666-6666-4666-8666-666666666663',
 } as const;
 
+/** Supabase user id of the seeded owner, Alex. */
+export const OWNER_AUTH_SUBJECT = '22222222-aaaa-4aaa-8aaa-222222222200';
+
 export async function seedDatabase(prisma: PrismaClient): Promise<void> {
   await prisma.set.deleteMany();
   await prisma.sessionExercise.deleteMany();
@@ -55,7 +58,7 @@ export async function seedDatabase(prisma: PrismaClient): Promise<void> {
   await prisma.user.create({
     data: {
       id: ids.user,
-      googleSub: 'google-sub-fixture-alex',
+      authSubject: OWNER_AUTH_SUBJECT,
       email: 'alex@squat.test',
       displayName: 'Alex Rivera',
     },

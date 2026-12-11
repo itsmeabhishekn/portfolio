@@ -2,10 +2,14 @@ import { fileURLToPath, URL } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 
-const REQUIRED = ["VITE_API_BASE_URL", "VITE_GOOGLE_CLIENT_ID"] as const;
+const REQUIRED = [
+  "VITE_API_BASE_URL",
+  "VITE_SUPABASE_URL",
+  "VITE_SUPABASE_ANON_KEY",
+] as const;
 
 export default defineConfig(({ command, mode }) => {
-  // Both values are baked into the bundle, so a missing one cannot be fixed after
+  // These values are baked into the bundle, so a missing one cannot be fixed after
   // the fact. Failing the build beats shipping an app that cannot sign anybody in.
   if (command === "build") {
     const env = loadEnv(mode, process.cwd(), "VITE_");

@@ -33,8 +33,9 @@ Copy `.env.example` to `.env`. Required variables:
 | `PORT` | HTTP port (default `3001`) |
 | `CORS_ORIGINS` | Comma-separated allowed origins |
 | `NODE_ENV` | `development` / `test` / `production` |
-| `GOOGLE_CLIENT_ID` | OAuth client ID, checked as the Google ID token audience |
-| `SESSION_JWT_SECRET` | Signs Squat's own session tokens (32+ characters) |
+| `SUPABASE_URL` | The portfolio's Supabase project; its access tokens sign users in |
+| `SUPABASE_JWT_SECRET` | Optional. Only for a project on the legacy shared JWT secret |
+| `SESSION_JWT_SECRET` | Signs the read-only demo tokens (32+ characters) |
 | `POSTGRES_USER` | Docker Postgres user (local default `squat`) |
 | `POSTGRES_PASSWORD` | Docker Postgres password |
 | `POSTGRES_DB` | Docker Postgres database name |
@@ -56,7 +57,7 @@ Postgres is published on `localhost:5433` to avoid clashing with a local server 
 npx prisma migrate dev
 ```
 
-The first migration creates the relational schema. The second adds a partial unique index (Prisma cannot express `UNIQUE (...) WHERE status = 'IN_PROGRESS'`) plus check constraints for rep ranges, set numbers, and RPE. The fourth replaces `password_hash` with a unique `google_sub`.
+The first migration creates the relational schema. The second adds a partial unique index (Prisma cannot express `UNIQUE (...) WHERE status = 'IN_PROGRESS'`) plus check constraints for rep ranges, set numbers, and RPE. The fourth replaces `password_hash` with a unique `google_sub`, later renamed `auth_subject` when sign-in moved to Supabase.
 
 There is no automatic seed. Users are created by Google sign-in with no workouts attached. `GET /workouts/upcoming` returns 404 until that user has a program. Test fixtures live in `test/fixtures/` and are excluded from the production build.
 
@@ -106,7 +107,6 @@ Product routes are prefixed with `/api/v1`. Health and Swagger are not.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/health` | Process + database check |
-| `POST` | `/api/v1/auth/google` | Exchange a Google ID token for a session token |
 | `GET` | `/api/v1/auth/me` | The authenticated user |
 | `GET` | `/api/v1/exercises` | Shared exercise catalog |
 | `GET` | `/api/v1/exercises/:exerciseId` | One catalog exercise |
@@ -183,8 +183,9 @@ HTTPS is not optional in production: a browser on an `https://` page will refuse
 call an `http://` API, and the session token would otherwise cross the network in
 clear text.
 
-`.env` on the host needs `GOOGLE_CLIENT_ID` and `SESSION_JWT_SECRET` alongside
-`DATABASE_URL`. Neither belongs in the image or in Git.
+`.env` on the host needs `SUPABASE_URL` and `SESSION_JWT_SECRET` alongside
+`DATABASE_URL` (plus `SUPABASE_JWT_SECRET` on a legacy-secret project). None
+belongs in the image or in Git.
 
 ## Database design
 
@@ -208,31 +209,29 @@ Prisma cannot express that constraint, so it is added in SQL. Starting a workout
 
 ## Authentication
 
-Google Sign-In only. There are no passwords, no development user, and no seeded account.
+Squat signs in through the portfolio's Supabase project, the login shared with the habit tracker and job tracker. There are no passwords and no Squat-specific sign-in endpoint.
 
 ```text
-frontend → Google → ID token → POST /api/v1/auth/google
-                                   ↓ verified server-side
-                            find or create User by google_sub
-                                   ↓
-                        Squat session token (JWT, 30 days)
+frontend → Supabase (Google) → access token, kept fresh by supabase-js
                                    ↓
                    Authorization: Bearer <token> on every request
+                                   ↓ verified server-side
+                    find or create User by auth_subject (Supabase user id)
 ```
 
-Google ID tokens are verified with `google-auth-library`, which checks the signature against Google's published keys plus the audience, issuer, and expiry. `GOOGLE_CLIENT_ID` is the expected audience and must match the value the frontend builds with. The Google client **secret** is not used and must not be configured: Squat verifies ID tokens rather than performing an OAuth code exchange.
+`SupabaseTokenService` verifies each token with `jose`: signature against the project's published signing keys (`/auth/v1/.well-known/jwks.json`, cached), or the legacy shared secret when `SUPABASE_JWT_SECRET` is set; issuer `${SUPABASE_URL}/auth/v1`; audience and role `authenticated`; expiry. Anonymous users and tokens without an email are refused.
 
-Identity is keyed on the Google `sub`, never on email. Email and display name are refreshed from the verified profile on each sign-in. If the incoming email already belongs to a different `google_sub`, the stored profile is left alone, because linking accounts by email would be an account-takeover path.
+Identity is keyed on the Supabase user id, never on email. Email and display name are refreshed from the token on each request. If the incoming email already belongs to another row, the stored profile is left alone, with one exception: a row from the Google sign-in era (its `auth_subject` is a numeric Google subject) is handed to a Supabase user with the same email, and only when Supabase's `app_metadata` says the login came from Google, so Google has verified the address.
 
-`JwtAuthGuard` runs globally and reads the user from the database on every request, so deleting an account revokes it immediately rather than at token expiry. `@Public()` opts a route out; only `POST /auth/google` and health use it. Protected routes return 401 when the header is missing, malformed, expired, or points at a user that no longer exists.
+`JwtAuthGuard` runs globally. It sends a token whose issuer is the Supabase project to `SupabaseTokenService`; anything else must be a demo token. Every request reads the user from the database, so deleting an account revokes it immediately. `@Public()` opts a route out; only `POST /auth/demo` and health use it. Protected routes return 401 when the header is missing, malformed, expired, or not verified, and for Squat's own 30-day tokens from before the switch.
 
 Ownership is unchanged: services take `currentUserId` from `request.user` and scope every query by it. Never send a user ID in a request body — `forbidNonWhitelisted` rejects it.
 
-Rotating `SESSION_JWT_SECRET` invalidates every existing session.
+Rotating `SESSION_JWT_SECRET` ends open demo sessions only.
 
 ## First sign-in
 
-A new Google identity creates a `User` row only. Programs, workouts, and sessions are not created automatically. Import a catalog onto that user with `npm run program:import`.
+A new Supabase identity creates a `User` row on its first request. Programs, workouts, and sessions are not created automatically. Import a catalog onto that user with `npm run program:import`.
 
 ## Intentionally not in this phase
 

@@ -12,7 +12,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import { Equipment, Prisma, PrismaClient, WorkoutSessionStatus } from '@prisma/client';
-import { DEMO_GOOGLE_SUB } from '../src/auth/demo-account.js';
+import { DEMO_AUTH_SUBJECT } from '../src/auth/demo-account.js';
 import { importProgramForUser } from '../src/programs/import-program.js';
 import { loadProgramCatalog } from '../src/programs/program-catalog.js';
 
@@ -62,8 +62,8 @@ async function main(): Promise<void> {
     const summary = await prisma.$transaction(
       async (tx) => {
         const user = await tx.user.upsert({
-          where: { googleSub: DEMO_GOOGLE_SUB },
-          create: { googleSub: DEMO_GOOGLE_SUB, email: DEMO_EMAIL, displayName: DEMO_NAME },
+          where: { authSubject: DEMO_AUTH_SUBJECT },
+          create: { authSubject: DEMO_AUTH_SUBJECT, email: DEMO_EMAIL, displayName: DEMO_NAME },
           update: { email: DEMO_EMAIL, displayName: DEMO_NAME },
           select: { id: true },
         });

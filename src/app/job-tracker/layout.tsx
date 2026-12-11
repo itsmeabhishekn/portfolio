@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@job-tracker/styles.css";
 import { AppsBar } from "@/components/AppsBar";
-import { FOCUS_QUOTE } from "@/data/apps";
+import { JOB_HUNT_CHALLENGE } from "@/data/apps";
 
 export const viewport: Viewport = {
   themeColor: "#f2f0eb",
@@ -22,7 +22,7 @@ export default function JobTrackerLayout({
 }>) {
   return (
     <div className="jt-root">
-      <AppsBar current="job-tracker" quote={FOCUS_QUOTE} />
+      <AppsBar current="job-tracker" challenge={JOB_HUNT_CHALLENGE} />
       {children}
     </div>
   );

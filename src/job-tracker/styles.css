@@ -2,7 +2,7 @@
 .jt-root {
   --jt-bg: #f2f0eb;
   --apps-bar-max: 100rem; /* matches .jt-page */
-  --apps-accent: #1f4e45; /* FocusQuote */
+  --apps-accent: #1f4e45; /* ChallengeBar, DemoBanner */
   --apps-card: #ffffff;
   --jt-ink: #1f2226;
   --jt-muted: #6a6d72;

@@ -1,3 +1,5 @@
+import type { Challenge } from "@/lib/challenge";
+
 /**
  * Side apps that live alongside the portfolio. The /apps/ hub, the footer link
  * and the "back to apps" bar all read from here, so adding, renaming or
@@ -20,16 +22,15 @@ export type SideApp = {
 export const APPS_HUB_PATH = "/apps/";
 
 /**
- * Shown under the top bar in the habit tracker and job tracker.
- * `highlight` must be a piece of `text`; it gets the accent marker.
+ * The job-hunt challenge shown at the top of the habit tracker and job tracker:
+ * 30 days from the day the subscription was bought (6 Dec 2026 to 4 Jan 2027).
  */
-export const FOCUS_QUOTE = {
-  label: "Daily reminder",
-  text: "The Magic You Are Looking For Is in the Work You Are Avoiding",
-  highlight: "the Work You Are Avoiding",
+export const JOB_HUNT_CHALLENGE: Challenge = {
+  label: "30-day challenge",
+  goal: "Land a job before the subscription runs out",
+  start: "2026-12-06",
+  days: 30,
 };
-
-export type FocusQuote = typeof FOCUS_QUOTE;
 
 export const sideApps: SideApp[] = [
   {

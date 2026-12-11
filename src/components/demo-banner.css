@@ -1,4 +1,4 @@
-/* Uses the same per-app variables as FocusQuote (--apps-accent, --apps-card). */
+/* Uses the same per-app variables as ChallengeBar (--apps-accent, --apps-card). */
 .demo-banner {
   --db-accent: var(--apps-accent, #0a6b60);
 

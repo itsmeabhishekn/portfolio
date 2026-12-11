@@ -1,13 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft, House } from "lucide-react";
-import { FocusQuote } from "@/components/FocusQuote";
-import {
-  APPS_HUB_PATH,
-  sideApps,
-  type FocusQuote as FocusQuoteData,
-  type SideApp,
-} from "@/data/apps";
+import { ChallengeBar } from "@/components/ChallengeBar";
+import { APPS_HUB_PATH, sideApps, type SideApp } from "@/data/apps";
+import type { Challenge } from "@/lib/challenge";
 import "./apps-bar.css";
 
 /**
@@ -17,11 +13,12 @@ import "./apps-bar.css";
  */
 export function AppsBar({
   current,
-  quote,
+  challenge,
   tools,
 }: {
   current: SideApp["id"];
-  quote?: FocusQuoteData;
+  /** Countdown card shown under the bar. */
+  challenge?: Challenge;
   /** App controls shown in the bar before the Portfolio link (own row on phones). */
   tools?: ReactNode;
 }) {
@@ -45,7 +42,7 @@ export function AppsBar({
           <span>Portfolio</span>
         </Link>
       </nav>
-      {quote ? <FocusQuote quote={quote} /> : null}
+      {challenge ? <ChallengeBar challenge={challenge} /> : null}
     </div>
   );
 }

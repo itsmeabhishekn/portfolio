@@ -2,7 +2,7 @@
   --htr-bg: #f3eee4;
   /* .htr-page content width: its max-width minus 1rem side padding. */
   --apps-bar-max: 62rem;
-  --apps-accent: #b8922e; /* FocusQuote */
+  --apps-accent: #b8922e; /* ChallengeBar, DemoBanner */
   --apps-card: #fffcf7;
   --htr-ink: #2a241c;
   --htr-muted: #7a7268;
@@ -1475,49 +1475,15 @@ span.htr-tbody {
 
 /* ---------------------------------------------------------------------------
    Compact top: the view switch and sign out live in the apps bar (see
-   HtrackerApp) and the quote card is slimmer, so the board starts above the
-   fold. Scoped to Habit Logs.
+   HtrackerApp), so the board starts above the fold. Scoped to Habit Logs.
    --------------------------------------------------------------------------- */
 .htr-page {
   padding-top: max(1rem, env(safe-area-inset-top));
 }
 
-
-.htracker-root .focus-quote {
-  margin-top: 0.75rem;
-  padding: 0.7rem 1.1rem 0.75rem 1.25rem;
-  border-radius: 1rem;
-}
-
-.htracker-root .focus-quote-mark {
-  font-size: 5.5rem;
-  top: -1rem;
-}
-
-.htracker-root .focus-quote-text {
-  margin-top: 0.4rem;
-  font-size: clamp(1rem, 2vw, 1.15rem);
-}
-
 @media (min-width: 720px) {
   .htr-page {
     padding-top: max(1.1rem, env(safe-area-inset-top));
-  }
-
-  /* Label and quote side by side: one line instead of three. */
-  .htracker-root .focus-quote {
-    display: flex;
-    align-items: center;
-    gap: 0.9rem;
-  }
-
-  .htracker-root .focus-quote-label {
-    flex: none;
-  }
-
-  .htracker-root .focus-quote-text {
-    margin-top: 0;
-    max-width: none;
   }
 }
 

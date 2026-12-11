@@ -9,7 +9,7 @@ import {
 } from "react";
 import { AppsBar } from "@/components/AppsBar";
 import { DemoBanner } from "@/components/DemoBanner";
-import { FOCUS_QUOTE } from "@/data/apps";
+import { JOB_HUNT_CHALLENGE } from "@/data/apps";
 import { DEMO_READ_ONLY_NOTICE, isDemoUrl, setDemoUrl, subscribeDemo } from "@/lib/demo";
 import { signInWithGoogle, useAuthSession } from "@/lib/supabase/auth";
 import { getSupabase } from "@/lib/supabase/client";
@@ -311,7 +311,7 @@ export function HtrackerApp() {
     <>
       <AppsBar
         current="htracker"
-        quote={FOCUS_QUOTE}
+        challenge={JOB_HUNT_CHALLENGE}
         tools={
           boardShown ? (
             <>

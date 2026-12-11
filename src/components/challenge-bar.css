@@ -1,0 +1,141 @@
+/* Challenge countdown under the apps bar (see ChallengeBar.tsx). Each app root provides:
+   --apps-accent  progress and label colour
+   --apps-card    card background
+   --apps-bar-max width, to line up with the app's page */
+
+.challenge-bar {
+  --cb-accent: var(--apps-accent, #0a6b60);
+  --cb-card: var(--apps-card, #ffffff);
+
+  box-sizing: border-box;
+  max-width: var(--apps-bar-max, 64rem);
+  margin: 0.75rem auto 0;
+  padding: 0.8rem 1.1rem 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--cb-accent) 18%, transparent);
+  border-radius: 1rem;
+  background:
+    radial-gradient(
+      120% 160% at 100% 0%,
+      color-mix(in oklab, var(--cb-accent) 10%, transparent),
+      transparent 55%
+    ),
+    var(--cb-card);
+  box-shadow: 0 1px 2px color-mix(in oklab, currentColor 5%, transparent);
+}
+
+.challenge-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.challenge-label {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--cb-accent) 12%, transparent);
+  color: var(--cb-accent);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.challenge-label svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.challenge-goal {
+  min-width: 0;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.challenge-left {
+  flex: none;
+  margin: 0 0 0 auto;
+  color: var(--cb-accent);
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One segment per day: done, today, still ahead. */
+.challenge-track {
+  display: grid;
+  grid-template-columns: repeat(var(--cb-days, 30), minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 0.7rem;
+}
+
+.challenge-seg {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, currentColor 10%, transparent);
+}
+
+.challenge-seg.is-done {
+  background: var(--cb-accent);
+}
+
+.challenge-seg.is-today {
+  background: color-mix(in oklab, var(--cb-accent) 45%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--cb-accent) 35%, transparent);
+  animation: challenge-today 1.8s ease-in-out infinite;
+}
+
+.challenge-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.55rem;
+  font-size: 0.75rem;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.challenge-foot strong {
+  font-weight: 700;
+}
+
+.challenge-foot span:last-child {
+  margin-left: auto;
+}
+
+@keyframes challenge-today {
+  50% {
+    background: var(--cb-accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .challenge-seg.is-today {
+    animation: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .challenge-head {
+    flex-wrap: wrap;
+    row-gap: 0.45rem;
+  }
+
+  /* Goal drops to its own line under the label and count. */
+  .challenge-goal {
+    order: 1;
+    width: 100%;
+    font-size: 0.8125rem;
+  }
+
+  .challenge-track {
+    gap: 2px;
+  }
+}

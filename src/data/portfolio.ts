@@ -145,7 +145,7 @@ export const about = {
 };
 
 export const contact = {
-  email: "codebyabhishekn@gmail.com",
+  email: "abhishekn4454@gmail.com",
   phone: "+91 75598 96375",
   blurb:
     "Open to backend and platform roles. If you are building systems that need careful architecture, let's talk.",

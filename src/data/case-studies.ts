@@ -45,13 +45,13 @@ export const caseStudies: CaseStudy[] = [
     kind: "Personal product",
     tagline: "NestJS + PostgreSQL API behind a mobile-first training log.",
     summary:
-      "A modular NestJS API for programs, live workout sessions and progress, with Google sign-in exchanged for the API's own session tokens, invariants enforced in PostgreSQL, and a read-only demo enforced by the server.",
+      "A modular NestJS API for programs, live workout sessions and progress, signed in through the same Supabase login as my other apps, with invariants enforced in PostgreSQL and a read-only demo enforced by the server.",
     role: "Sole engineer: schema, API, auth, frontend, deployment",
-    stack: ["NestJS", "TypeScript", "PostgreSQL", "Prisma", "JWT", "Google Identity", "Docker", "AWS EC2", "S3", "CloudFront", "Jest", "Swagger"],
+    stack: ["NestJS", "TypeScript", "PostgreSQL", "Prisma", "Supabase Auth", "JWT (jose)", "Docker", "AWS EC2", "S3", "CloudFront", "Jest", "Swagger"],
     facts: [
       { value: "19", label: "REST endpoints across 6 modules" },
-      { value: "69", label: "unit tests, plus e2e suite" },
-      { value: "8", label: "Prisma migrations" },
+      { value: "89", label: "unit tests, plus e2e suite" },
+      { value: "9", label: "Prisma migrations" },
       { value: "403", label: "on any write from a demo token" },
     ],
     links: { demo: "/squat/login?demo=1", live: "/squat/" },
@@ -68,7 +68,7 @@ export const caseStudies: CaseStudy[] = [
       {
         label: "API (NestJS on EC2, Docker)",
         nodes: [
-          { name: "Global JWT guard", detail: "Loads the user per request; refuses demo writes" },
+          { name: "Global JWT guard", detail: "Verifies the Supabase token, loads the user per request; refuses demo writes" },
           { name: "Controllers", detail: "HTTP only: validation via DTOs" },
           { name: "Services", detail: "Business rules and ownership checks" },
           { name: "Response envelope + exception filter", detail: "One { data } / error shape" },
@@ -84,9 +84,9 @@ export const caseStudies: CaseStudy[] = [
     ],
     decisions: [
       {
-        title: "Exchange Google's ID token for my own session token",
-        body: "The browser gets a Google ID token, the API verifies its audience and issues a 30-day JWT of its own. The guard still reads the user on every request, so deleting an account cuts access immediately.",
-        tradeoff: "One extra database read per request, in exchange for instant revocation without a token blacklist.",
+        title: "One login across my apps: verify Supabase's token, own the user",
+        body: "Squat, the habit tracker and the job tracker share one Supabase project, and they all run on one domain, so signing in once signs you in everywhere. The API verifies each Supabase access token against the project's published signing keys (issuer, audience, expiry) and finds or creates its own user row by the Supabase user id. A user's data stays in Squat's PostgreSQL, and the guard reads the user on every request, so deleting an account cuts access immediately.",
+        tradeoff: "The API depends on Supabase's keys (cached) and does one database read per request, in exchange for no auth code of its own and instant revocation.",
       },
       {
         title: "Put invariants in the database, not just the service",
@@ -122,7 +122,7 @@ export const caseStudies: CaseStudy[] = [
       "How I'd split this into services, and why I haven't",
     ],
     fromWork:
-      "JWT authentication is the same problem I solved at ISPG; the NestJS module structure follows the charging-station backend I built at NeST Digital.",
+      "Token-based authentication is the same problem I solved at ISPG; the NestJS module structure follows the charging-station backend I built at NeST Digital.",
   },
   {
     slug: "job-crawler",

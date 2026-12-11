@@ -6,7 +6,8 @@ import { extractEmails, htmlToText, decodeEntities, squash } from "../parse/html
 import { detectWorkMode } from "../parse/location.ts";
 import type { CrawlContext, RawJob, SourceAdapter } from "../types.ts";
 
-const LIST_URL = "https://infopark.in/companies/job-listing";
+// Moved from /companies/job-listing (404 since Dec 2026); same JSON response.
+const LIST_URL = "https://infopark.in/companies-job";
 const MAX_PAGES = 3;
 const MAX_DETAILS = 30;
 

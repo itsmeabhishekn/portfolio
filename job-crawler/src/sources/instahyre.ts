@@ -8,7 +8,8 @@ import type { CrawlContext, Profile, RawJob, SourceAdapter } from "../types.ts";
 // Instahyre's public search API (the one its own search page calls).
 // robots.txt allows everything. Its location filter is ignored, so we page
 // through results per skill and keep only your locations.
-const API = "https://www.instahyre.com/api/v1/job_search";
+// Moved from /api/v1/job_search (404 since Dec 2026); same response shape.
+const API = "https://www.instahyre.com/api/v1/candidate_opportunities/job_search";
 const PAGE_SIZE = 35;
 const MAX_PAGES = 6;
 const MAX_DETAILS = 50;

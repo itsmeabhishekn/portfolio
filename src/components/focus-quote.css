@@ -31,7 +31,11 @@
   box-shadow:
     0 1px 2px color-mix(in oklab, currentColor 5%, transparent),
     0 12px 32px -12px color-mix(in oklab, var(--fq-accent) 35%, transparent);
-  animation: focus-quote-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* Fades in, stays ~2 s, then fades and collapses so the page moves up smoothly. */
+  max-height: 16rem;
+  animation:
+    focus-quote-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both,
+    focus-quote-out 0.5s 2.6s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 /* Accent strip down the left edge. */
@@ -120,6 +124,18 @@
   }
 }
 
+@keyframes focus-quote-out {
+  to {
+    max-height: 0;
+    margin-top: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-width: 0;
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
 @keyframes focus-quote-mark {
   from {
     background-size: 0% 100%;
@@ -130,9 +146,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .focus-quote,
   .focus-quote-text mark {
     animation: none;
+  }
+
+  /* No motion: show it, then remove it at once after the same delay. */
+  .focus-quote {
+    animation: focus-quote-out 0s 2.6s forwards;
   }
 }
 

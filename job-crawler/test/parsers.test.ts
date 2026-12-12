@@ -100,8 +100,10 @@ describe("instahyre", () => {
     const job = instahyreItemToRaw(items[0]);
     assert.equal(job.company, "Barq");
     assert.equal(job.companyHints?.size, "50 employees");
-    assert.equal(itemLocationFits(items[0], DEFAULT_PROFILE), false);
-    assert.equal(itemLocationFits({ ...items[0], locations: "Kochi,Work From Home" }, DEFAULT_PROFILE), true);
+    const kerala = { ...DEFAULT_PROFILE, locations: ["Kochi", "Trivandrum"] };
+    assert.equal(itemLocationFits(items[0], kerala), false);
+    assert.equal(itemLocationFits(items[0], DEFAULT_PROFILE), true); // Bengaluru is on the list
+    assert.equal(itemLocationFits({ ...items[0], locations: "Kochi,Work From Home" }, kerala), true);
   });
 });
 

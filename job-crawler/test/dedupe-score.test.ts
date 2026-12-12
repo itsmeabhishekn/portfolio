@@ -7,7 +7,7 @@ import { scoreExperience, scoreJob, scoreLocation } from "../src/core/score.ts";
 import { DEFAULT_PROFILE } from "../src/default-profile.ts";
 import type { Profile, RawJob } from "../src/types.ts";
 
-const profile: Profile = { ...DEFAULT_PROFILE, excluded_companies: ["Bad Corp"] };
+const profile: Profile = { ...DEFAULT_PROFILE, locations: ["Kochi", "Trivandrum"], excluded_companies: ["Bad Corp"] };
 
 const job = (overrides: Partial<RawJob>): RawJob => ({
   source: "test",

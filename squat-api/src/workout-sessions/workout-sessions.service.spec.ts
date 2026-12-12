@@ -109,7 +109,7 @@ describe('WorkoutSessionsService', () => {
       where: {
         userId: 'user-1',
         status: 'IN_PROGRESS',
-        workoutId: { not: 'workout-1' },
+        OR: [{ workoutId: null }, { workoutId: { not: 'workout-1' } }],
       },
       data: { status: 'ABANDONED' },
     });

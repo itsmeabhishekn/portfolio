@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { decimalToNumber } from '../common/domain-map.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { FREESTYLE_NAME } from '../workout-sessions/freestyle.js';
 import type {
   HistoryItemDto,
   ProgressResponseDto,
@@ -50,7 +51,7 @@ export class ProgressService {
     return rows.map((row) => ({
       id: row.id,
       workoutId: row.workoutId,
-      name: row.workout.name,
+      name: row.workout?.name ?? FREESTYLE_NAME,
       startedAt: row.startedAt,
       completedAt: row.completedAt,
       exercises: row.exercises.map((item) => ({

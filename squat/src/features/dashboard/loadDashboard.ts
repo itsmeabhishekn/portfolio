@@ -19,6 +19,14 @@ export interface TodayWorkoutView {
   queuedName: string | null;
 }
 
+/** An open freestyle workout. It runs alongside the program, not in it. */
+export interface FreestyleView {
+  sessionId: string;
+  name: string;
+  liftCount: number;
+  loggedSets: number;
+}
+
 export interface ProgressPrView {
   exerciseName: string;
   weightKg: number;
@@ -28,6 +36,7 @@ export interface ProgressPrView {
 
 export interface DashboardData {
   today: TodayWorkoutView | null;
+  freestyle: FreestyleView | null;
   recent: WorkoutHistoryItem | null;
   pr: ProgressPrView | null;
   streak: number;
@@ -39,8 +48,9 @@ function orNull<T>(promise: Promise<T>): Promise<T | null> {
 }
 
 export async function loadDashboard(): Promise<DashboardData> {
-  const [todayDetail, history, progress] = await Promise.all([
+  const [todayDetail, open, history, progress] = await Promise.all([
     api.workouts.getUpcomingWorkoutDetail(),
+    api.sessions.getOpenSession(),
     orNull(api.progress.listHistory()),
     orNull(api.progress.getProgress()),
   ]);
@@ -60,6 +70,17 @@ export async function loadDashboard(): Promise<DashboardData> {
           queuedName: todayDetail.queuedName,
         }
       : null,
+    freestyle:
+      open !== null && open.session.workoutId === null
+        ? {
+            sessionId: open.session.id,
+            name: open.session.name,
+            liftCount: open.blocks.length,
+            loggedSets: open.blocks
+              .flatMap((block) => block.sets)
+              .filter((set) => set.completed).length,
+          }
+        : null,
     recent: history?.[0] ?? null,
     pr: latest
       ? {

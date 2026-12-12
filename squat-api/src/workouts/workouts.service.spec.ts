@@ -94,7 +94,11 @@ describe('WorkoutsService', () => {
     const result = await service.skipUpcoming('user-1');
     expect(result.id).toBe('pull');
     expect(prisma.workoutSession.updateMany).toHaveBeenCalledWith({
-      where: { userId: 'user-1', status: 'IN_PROGRESS' },
+      where: {
+        userId: 'user-1',
+        status: 'IN_PROGRESS',
+        workoutId: { not: null },
+      },
       data: { status: 'ABANDONED' },
     });
     expect(prisma.program.update).toHaveBeenCalledWith(

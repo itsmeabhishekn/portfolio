@@ -29,6 +29,21 @@ const EQUIPMENT_LABELS: Record<Equipment, string> = {
   other: "Other",
 };
 
+/** Whether a lift matches a search by name, muscle, equipment or region. */
+export function matchesExercise(exercise: Exercise, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) {
+    return true;
+  }
+  return [
+    exercise.name,
+    formatMuscleGroup(exercise.muscleGroup),
+    formatEquipment(exercise.equipment),
+    exercise.region ?? "",
+    exercise.focus ?? "",
+  ].some((part) => part.toLowerCase().includes(needle));
+}
+
 export function formatEquipment(equipment: Equipment): string {
   return EQUIPMENT_LABELS[equipment];
 }

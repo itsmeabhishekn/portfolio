@@ -370,6 +370,8 @@
 }
 
 .choice {
+  /* Scroll the list rather than squash its rows. */
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -385,6 +387,11 @@
 
 .choice:hover {
   border-color: var(--color-border-strong);
+}
+
+.choicePicked {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
 }
 
 .choiceName {

@@ -180,12 +180,17 @@ export class WorkoutsService {
     source: UpcomingSource;
     queuedName: string | null;
   } | null> {
+    // An open freestyle session is not a program day, so it is ignored here.
     const active = await this.prisma.workoutSession.findFirst({
-      where: { userId: currentUserId, status: 'IN_PROGRESS' },
+      where: {
+        userId: currentUserId,
+        status: 'IN_PROGRESS',
+        workoutId: { not: null },
+      },
       orderBy: { startedAt: 'desc' },
-      include: { workout: true },
+      select: { workoutId: true },
     });
-    if (active) {
+    if (active?.workoutId) {
       return {
         workoutId: active.workoutId,
         source: 'in_progress',
@@ -252,12 +257,17 @@ export class WorkoutsService {
     });
   }
 
+  /** Changing the program day leaves an open freestyle session running. */
   private async abandonOpenSessions(
     currentUserId: string,
     db: Db,
   ): Promise<void> {
     await db.workoutSession.updateMany({
-      where: { userId: currentUserId, status: 'IN_PROGRESS' },
+      where: {
+        userId: currentUserId,
+        status: 'IN_PROGRESS',
+        workoutId: { not: null },
+      },
       data: { status: 'ABANDONED' },
     });
   }

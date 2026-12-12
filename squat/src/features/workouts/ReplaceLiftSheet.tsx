@@ -1,6 +1,10 @@
 import { useMemo, useState } from "react";
 import { BottomSheet, Input } from "@/components/ui";
-import { formatEquipment, formatMuscleGroup } from "@/lib/workoutMeta";
+import {
+  formatEquipment,
+  formatMuscleGroup,
+  matchesExercise,
+} from "@/lib/workoutMeta";
 import type { Exercise } from "@/types/domain";
 import styles from "./active.module.css";
 
@@ -22,21 +26,9 @@ export function ReplaceLiftSheet({
   const [query, setQuery] = useState("");
 
   const choices = useMemo(() => {
-    const needle = query.trim().toLowerCase();
     return exercises
       .filter((exercise) => exercise.id !== current.id)
-      .filter((exercise) => {
-        if (!needle) {
-          return true;
-        }
-        return (
-          exercise.name.toLowerCase().includes(needle) ||
-          formatMuscleGroup(exercise.muscleGroup)
-            .toLowerCase()
-            .includes(needle) ||
-          formatEquipment(exercise.equipment).toLowerCase().includes(needle)
-        );
-      })
+      .filter((exercise) => matchesExercise(exercise, query))
       .slice()
       .sort((left, right) => {
         const leftSame = left.muscleGroup === current.muscleGroup ? 0 : 1;

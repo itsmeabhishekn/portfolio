@@ -117,6 +117,7 @@ export interface WorkoutExercise {
 export interface WorkoutSession {
   id: string;
   userId: string;
+  /** Null for a freestyle session, which follows no program day. */
   workoutId: string | null;
   name: string;
   status: SessionStatus;

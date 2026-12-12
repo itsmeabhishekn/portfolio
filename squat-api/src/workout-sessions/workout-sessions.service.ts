@@ -13,6 +13,7 @@ import { WorkoutsService } from '../workouts/workouts.service.js';
 import type { UpdateSetDto } from './dto/update-set.dto.js';
 import type { UpdateSessionExerciseDto } from './dto/update-session-exercise.dto.js';
 import type { WorkoutSessionResponseDto } from './dto/session-response.dto.js';
+import { lastLoggedWeights, weightForSet } from './freestyle.js';
 import { toSessionDto } from './session.mapper.js';
 
 const sessionInclude = {
@@ -71,6 +72,35 @@ export class WorkoutSessionsService {
     }
 
     return toSessionDto(session);
+  }
+
+  async getOpen(currentUserId: string): Promise<WorkoutSessionResponseDto> {
+    const session = await this.prisma.workoutSession.findFirst({
+      where: { userId: currentUserId, status: 'IN_PROGRESS' },
+      include: sessionInclude,
+    });
+
+    if (!session) {
+      throw new NotFoundException('No in-progress session');
+    }
+
+    return toSessionDto(session);
+  }
+
+  /** Ends an open session without saving it to history. */
+  async discard(
+    sessionId: string,
+    currentUserId: string,
+  ): Promise<WorkoutSessionResponseDto> {
+    const { count } = await this.prisma.workoutSession.updateMany({
+      where: { id: sessionId, userId: currentUserId, status: 'IN_PROGRESS' },
+      data: { status: 'ABANDONED' },
+    });
+    const session = await this.getById(sessionId, currentUserId);
+    if (count === 0 && session.status === 'completed') {
+      throw new ConflictException('This workout is already finished');
+    }
+    return session;
   }
 
   async startOrResume(
@@ -200,7 +230,11 @@ export class WorkoutSessionsService {
       throw new ConflictException('Workout session is not in progress');
     }
 
-    if (dto.exerciseId !== undefined && dto.exerciseId !== row.exerciseId) {
+    const isFreestyle = row.session.workoutId === null;
+    const swapped =
+      dto.exerciseId !== undefined && dto.exerciseId !== row.exerciseId;
+
+    if (swapped) {
       // Logged sets belong to the lift that was performed; relabelling them
       // would credit that work to a different exercise.
       const logged = await this.prisma.set.count({
@@ -218,6 +252,14 @@ export class WorkoutSessionsService {
       if (!exercise) {
         throw new NotFoundException('Exercise not found');
       }
+      if (isFreestyle) {
+        const duplicate = await this.prisma.sessionExercise.count({
+          where: { sessionId, exerciseId: dto.exerciseId },
+        });
+        if (duplicate > 0) {
+          throw new ConflictException('That lift is already in this workout');
+        }
+      }
     }
 
     await this.prisma.sessionExercise.update({
@@ -233,6 +275,26 @@ export class WorkoutSessionsService {
         ...(dto.skipped === false ? { skippedAt: null } : {}),
       },
     });
+
+    if (swapped && isFreestyle && dto.exerciseId !== undefined) {
+      // Freestyle weights come from the lift's own history, so they change
+      // with the lift. A program day keeps its planned weight.
+      const weights = await lastLoggedWeights(
+        this.prisma,
+        currentUserId,
+        dto.exerciseId,
+      );
+      const sets = await this.prisma.set.findMany({
+        where: { sessionExerciseId: row.id, completedAt: null },
+        orderBy: { setNumber: 'asc' },
+      });
+      for (const [index, set] of sets.entries()) {
+        await this.prisma.set.update({
+          where: { id: set.id },
+          data: { weightKg: weightForSet(weights, index) },
+        });
+      }
+    }
 
     return this.getById(sessionId, currentUserId);
   }
@@ -259,6 +321,11 @@ export class WorkoutSessionsService {
 
       if (session.status !== 'IN_PROGRESS') {
         throw new ConflictException('Workout session is not in progress');
+      }
+
+      if (session.workoutId === null) {
+        await this.completeFreestyle(tx, session);
+        return;
       }
 
       const active = session.exercises.filter((item) => item.skippedAt == null);
@@ -289,6 +356,37 @@ export class WorkoutSessionsService {
     return this.getById(sessionId, currentUserId);
   }
 
+  /**
+   * A freestyle session ends whenever the lifter says so: whatever was not
+   * logged is dropped, and the program rotation is left alone.
+   */
+  private async completeFreestyle(
+    tx: Prisma.TransactionClient,
+    session: {
+      id: string;
+      exercises: readonly { sets: readonly { completedAt: Date | null }[] }[];
+    },
+  ): Promise<void> {
+    const logged = session.exercises.some((item) =>
+      item.sets.some((set) => set.completedAt !== null),
+    );
+    if (!logged) {
+      throw new BadRequestException(
+        'Log at least one set before finishing this workout',
+      );
+    }
+    await tx.workoutSession.update({
+      where: { id: session.id },
+      data: { status: 'COMPLETED', completedAt: new Date() },
+    });
+    await tx.set.deleteMany({
+      where: { completedAt: null, sessionExercise: { sessionId: session.id } },
+    });
+    await tx.sessionExercise.deleteMany({
+      where: { sessionId: session.id, sets: { none: {} } },
+    });
+  }
+
   private async createSessionTransaction(
     workoutId: string,
     currentUserId: string,
@@ -305,7 +403,8 @@ export class WorkoutSessionsService {
         where: {
           userId: currentUserId,
           status: 'IN_PROGRESS',
-          workoutId: { not: workoutId },
+          // SQL's <> never matches NULL, so freestyle needs its own case.
+          OR: [{ workoutId: null }, { workoutId: { not: workoutId } }],
         },
         data: { status: 'ABANDONED' },
       });

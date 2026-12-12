@@ -52,8 +52,12 @@ export class WorkoutSessionResponseDto {
   @ApiProperty()
   id: string;
 
-  @ApiProperty()
-  workoutId: string;
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Null for a freestyle session',
+  })
+  workoutId: string | null;
 
   @ApiProperty()
   name: string;

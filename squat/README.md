@@ -37,6 +37,12 @@ cd squat-api
 npm run program:import -- --email you@example.com
 ```
 
+## Freestyle workouts
+
+Home → **Freestyle workout** starts a session outside the program: pick lifts from the catalog, add or remove lifts and sets as you go, and finish whenever you like. It counts towards history and records, and the program's next day stays where it was.
+
+Deploy `squat-api` before the frontend: the app asks for the open session on every page, which older API versions cannot answer.
+
 ## Sign-in
 
 Squat uses the portfolio's Supabase project, the same login as the habit tracker and job tracker. All three apps live on one origin, so supabase-js stores one session for them: sign in to any app and you are signed in to all; signing out of one signs out of all. squat-api checks the Supabase access token on each request and creates the Squat user on first use.

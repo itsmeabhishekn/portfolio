@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/feedback/Spinner";
 import { Button } from "@/components/ui";
 import { paths } from "@/config/paths";
 import { UpcomingSwitcher } from "@/features/dashboard/UpcomingSwitcher";
+import { AddLiftsSheet } from "@/features/workouts/AddLiftsSheet";
 import { LoggedLifts } from "@/features/workouts/LoggedLifts";
 import { ReplaceLiftSheet } from "@/features/workouts/ReplaceLiftSheet";
 import { primeRestAlert } from "@/features/workouts/restAlert";
@@ -97,6 +98,7 @@ export function ActiveWorkoutPage() {
   const [busy, setBusy] = useState<"set" | "workout" | "lift" | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [replaceOpen, setReplaceOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [catalog, setCatalog] = useState<readonly Exercise[] | null>(null);
 
   const live =
@@ -215,6 +217,52 @@ export function ActiveWorkoutPage() {
     }
   };
 
+  /** Adds or removes lifts and sets. Rest keeps running: the plan changed, not the set. */
+  const editFreestyle = async (request: () => Promise<SessionDetail>) => {
+    if (busy) {
+      return;
+    }
+    setBusy("lift");
+    setSaveError(null);
+    try {
+      setPatched(await request());
+      setAddOpen(false);
+    } catch (caught: unknown) {
+      const message =
+        caught instanceof ApiError
+          ? caught.message
+          : "We couldn't update this workout. Try again.";
+      setSaveError(message);
+      pushToast(message, "error");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const discardWorkout = async () => {
+    if (
+      !sessionId ||
+      busy ||
+      !window.confirm("Discard this workout? Logged sets will not be saved.")
+    ) {
+      return;
+    }
+    setBusy("workout");
+    try {
+      await api.sessions.discardSession(sessionId);
+      timer.skip();
+      navigate(paths.dashboard, { replace: true });
+    } catch (caught: unknown) {
+      pushToast(
+        caught instanceof ApiError
+          ? caught.message
+          : "We couldn't discard this workout. Try again.",
+        "error",
+      );
+      setBusy(null);
+    }
+  };
+
   const reopenSet = async (set: PerformedSet) => {
     if (!sessionId || busy || !inProgress) {
       return;
@@ -251,7 +299,7 @@ export function ActiveWorkoutPage() {
     void patchLift(block.item.id, { skipped: true });
   };
 
-  const openReplace = async () => {
+  const openCatalog = async (show: () => void) => {
     if (busy) {
       return;
     }
@@ -259,7 +307,7 @@ export function ActiveWorkoutPage() {
     try {
       const list = catalog ?? (await api.exercises.listExercises());
       setCatalog(list);
-      setReplaceOpen(true);
+      show();
     } catch {
       pushToast("Couldn't load the catalog.", "error");
     } finally {
@@ -351,6 +399,36 @@ export function ActiveWorkoutPage() {
     currentBlock !== undefined &&
     !currentBlock.sets.some((set) => set.completed);
 
+  const freestyle = live.session.workoutId === null;
+  const anyLogged = live.blocks.some((item) =>
+    item.sets.some((set) => set.completed),
+  );
+  const unusedExercises = (catalog ?? []).filter(
+    (exercise) => !live.blocks.some((item) => item.exercise.id === exercise.id),
+  );
+  const addLiftsButton = (
+    <Button
+      variant={live.blocks.length === 0 ? "primary" : "secondary"}
+      size="lg"
+      disabled={busy !== null}
+      onClick={() => {
+        void openCatalog(() => setAddOpen(true));
+      }}
+    >
+      Add lifts
+    </Button>
+  );
+  const finishEarly = () => {
+    const left = totalSets - completedSets;
+    if (
+      window.confirm(
+        `Finish now? ${left} unlogged ${left === 1 ? "set" : "sets"} will be dropped.`,
+      )
+    ) {
+      void completeWorkout();
+    }
+  };
+
   const percent = totalSets > 0 ? Math.round((completedSets / totalSets) * 100) : 0;
 
   return (
@@ -359,9 +437,11 @@ export function ActiveWorkoutPage() {
 
       <header className={`band ${styles.header}`}>
         <p className="t-meta">
-          {allLogged
-            ? "All sets logged"
-            : `Exercise ${exercisePosition} of ${activeBlocks.length}`}
+          {live.blocks.length === 0
+            ? "No lifts yet"
+            : allLogged
+              ? "All sets logged"
+              : `Exercise ${exercisePosition} of ${activeBlocks.length}`}
         </p>
         <h1 className="t-page-title">{live.session.name}</h1>
         {totalSets > 0 ? (
@@ -388,6 +468,17 @@ export function ActiveWorkoutPage() {
 
       <div className={styles.layout}>
         <div className={styles.mainCol}>
+          {inProgress && live.blocks.length === 0 ? (
+            <section className={styles.finish}>
+              <h2 className="t-section">Pick your lifts</h2>
+              <p className="t-secondary">
+                Choose what you want to train today. You can add more at any
+                point, and your program stays where it is.
+              </p>
+              {addLiftsButton}
+            </section>
+          ) : null}
+
           {block && !allLogged ? (
             <section className={styles.exercise} aria-label={block.exercise.name}>
               <div className={styles.exerciseHead}>
@@ -443,26 +534,71 @@ export function ActiveWorkoutPage() {
                         variant="secondary"
                         disabled={busy !== null}
                         onClick={() => {
-                          void openReplace();
+                          void openCatalog(() => setReplaceOpen(true));
                         }}
                       >
                         {busy === "lift" ? "Working…" : "Replace lift"}
                       </Button>
                     ) : null}
-                    <Button
-                      variant="secondary"
-                      disabled={busy !== null}
-                      onClick={() => skipLift(block)}
-                    >
-                      Skip lift
-                    </Button>
+                    {!freestyle ? (
+                      <Button
+                        variant="secondary"
+                        disabled={busy !== null}
+                        onClick={() => skipLift(block)}
+                      >
+                        Skip lift
+                      </Button>
+                    ) : canReplace ? (
+                      <Button
+                        variant="secondary"
+                        disabled={busy !== null}
+                        onClick={() => {
+                          void editFreestyle(() =>
+                            api.sessions.removeExercise(sessionId, block.item.id),
+                          );
+                        }}
+                      >
+                        Remove lift
+                      </Button>
+                    ) : null}
                   </div>
+                  {freestyle ? (
+                    <div className={styles.liftActions}>
+                      <Button
+                        variant="secondary"
+                        disabled={busy !== null}
+                        onClick={() => {
+                          void editFreestyle(() =>
+                            api.sessions.addSet(sessionId, block.item.id),
+                          );
+                        }}
+                      >
+                        Add set
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        disabled={busy !== null || block.sets.length === 1}
+                        onClick={() => {
+                          const last = block.sets.findLast(
+                            (set) => !set.completed,
+                          );
+                          if (last) {
+                            void editFreestyle(() =>
+                              api.sessions.removeSet(sessionId, last.id),
+                            );
+                          }
+                        }}
+                      >
+                        Remove set
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </section>
           ) : null}
 
-          {inProgress && allLogged ? (
+          {inProgress && allLogged && (!freestyle || anyLogged) ? (
             <section className={styles.finish}>
               <h2 className="t-section">Nice work. Everything is logged.</h2>
               <p className="t-secondary">
@@ -491,6 +627,22 @@ export function ActiveWorkoutPage() {
               <span className="t-body">{nextBlock.exercise.name}</span>
             </p>
           ) : null}
+
+          {freestyle && inProgress && live.blocks.length > 0 ? (
+            <div className={styles.liftActions}>
+              {addLiftsButton}
+              {anyLogged && !allLogged ? (
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  disabled={busy !== null}
+                  onClick={finishEarly}
+                >
+                  {busy === "workout" ? "Finishing…" : "Finish workout"}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <div className={styles.sideCol}>
@@ -505,6 +657,15 @@ export function ActiveWorkoutPage() {
               onUnskip={(target) => {
                 void patchLift(target.item.id, { skipped: false });
               }}
+              onAddSet={
+                freestyle
+                  ? (target) => {
+                      void editFreestyle(() =>
+                        api.sessions.addSet(sessionId, target.item.id),
+                      );
+                    }
+                  : undefined
+              }
             />
           ) : null}
 
@@ -520,6 +681,18 @@ export function ActiveWorkoutPage() {
               />
             </section>
           ) : null}
+
+          {inProgress && freestyle ? (
+            <Button
+              variant="secondary"
+              disabled={busy !== null}
+              onClick={() => {
+                void discardWorkout();
+              }}
+            >
+              Discard workout
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -534,11 +707,24 @@ export function ActiveWorkoutPage() {
         />
       ) : null}
 
+      {addOpen ? (
+        <AddLiftsSheet
+          exercises={unusedExercises}
+          busy={busy !== null}
+          onClose={() => setAddOpen(false)}
+          onAdd={(exerciseIds) => {
+            void editFreestyle(() =>
+              api.sessions.addExercises(sessionId, exerciseIds),
+            );
+          }}
+        />
+      ) : null}
+
       {block && catalog && canReplace ? (
         <ReplaceLiftSheet
           open={replaceOpen}
           current={block.exercise}
-          exercises={catalog}
+          exercises={freestyle ? unusedExercises : catalog}
           busy={busy !== null}
           onClose={() => setReplaceOpen(false)}
           onPick={(exerciseId) => {

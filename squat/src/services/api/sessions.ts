@@ -11,19 +11,6 @@ export function getSessionDetail(sessionId: string): Promise<SessionDetail> {
   });
 }
 
-export async function getInProgressForWorkout(
-  workoutId: string,
-): Promise<WorkoutSession | null> {
-  const detail = await apiRequest(
-    `/workouts/${workoutId}/sessions/in-progress`,
-    {
-      parse: parseSessionDetail,
-      notFoundValue: null,
-    },
-  );
-  return detail?.session ?? null;
-}
-
 export async function startWorkout(workoutId: string): Promise<WorkoutSession> {
   const detail = await apiRequest(`/workouts/${workoutId}/sessions`, {
     method: "POST",
@@ -78,30 +65,85 @@ export function completeSession(sessionId: string): Promise<SessionDetail> {
   });
 }
 
+/** The open session, whether a program day or freestyle. */
+export function getOpenSession(): Promise<SessionDetail | null> {
+  return apiRequest("/workout-sessions/in-progress", {
+    parse: parseSessionDetail,
+    notFoundValue: null,
+  });
+}
+
+/** Resumes the open freestyle session, or starts an empty one. */
+export async function startFreestyle(): Promise<WorkoutSession> {
+  const detail = await apiRequest("/workout-sessions/freestyle", {
+    method: "POST",
+    parse: parseSessionDetail,
+  });
+  return detail.session;
+}
+
+export function addExercises(
+  sessionId: string,
+  exerciseIds: readonly string[],
+): Promise<SessionDetail> {
+  return apiRequest(`/workout-sessions/${sessionId}/exercises`, {
+    method: "POST",
+    body: { exerciseIds },
+    parse: parseSessionDetail,
+  });
+}
+
+export function removeExercise(
+  sessionId: string,
+  sessionExerciseId: string,
+): Promise<SessionDetail> {
+  return apiRequest(
+    `/workout-sessions/${sessionId}/exercises/${sessionExerciseId}`,
+    { method: "DELETE", parse: parseSessionDetail },
+  );
+}
+
+export function addSet(
+  sessionId: string,
+  sessionExerciseId: string,
+): Promise<SessionDetail> {
+  return apiRequest(
+    `/workout-sessions/${sessionId}/exercises/${sessionExerciseId}/sets`,
+    { method: "POST", parse: parseSessionDetail },
+  );
+}
+
+export function removeSet(
+  sessionId: string,
+  setId: string,
+): Promise<SessionDetail> {
+  return apiRequest(`/workout-sessions/${sessionId}/sets/${setId}`, {
+    method: "DELETE",
+    parse: parseSessionDetail,
+  });
+}
+
+export function discardSession(sessionId: string): Promise<SessionDetail> {
+  return apiRequest(`/workout-sessions/${sessionId}/discard`, {
+    method: "POST",
+    parse: parseSessionDetail,
+  });
+}
+
 /**
- * Where the Workout tab goes. The API keeps at most one session open per user,
- * and while one is open it is always the upcoming workout.
+ * Where the Workout tab goes: the open session if there is one (the API keeps
+ * at most one per user), otherwise the upcoming program day.
  */
 export async function getWorkoutTabTarget(): Promise<{
   activeSessionId: string | null;
   upcomingWorkoutId: string | null;
-  upcomingName: string | null;
 }> {
-  const upcoming = await getUpcomingWorkoutDetail();
-  if (!upcoming) {
-    return { activeSessionId: null, upcomingWorkoutId: null, upcomingName: null };
-  }
-  if (!upcoming.inProgress) {
-    return {
-      activeSessionId: null,
-      upcomingWorkoutId: upcoming.workout.id,
-      upcomingName: upcoming.workout.name,
-    };
-  }
-  const session = await getInProgressForWorkout(upcoming.workout.id);
+  const [open, upcoming] = await Promise.all([
+    getOpenSession(),
+    getUpcomingWorkoutDetail(),
+  ]);
   return {
-    activeSessionId: session?.id ?? null,
-    upcomingWorkoutId: upcoming.workout.id,
-    upcomingName: upcoming.workout.name,
+    activeSessionId: open?.session.id ?? null,
+    upcomingWorkoutId: upcoming?.workout.id ?? null,
   };
 }

@@ -119,6 +119,13 @@ Product routes are prefixed with `/api/v1`. Health and Swagger are not.
 | `GET` | `/api/v1/workouts/:workoutId` | Workout template (prescription only) |
 | `GET` | `/api/v1/workouts/:workoutId/sessions/in-progress` | Active session, or 404 |
 | `POST` | `/api/v1/workouts/:workoutId/sessions` | Start or resume a session. Starting one abandons any other open session. |
+| `GET` | `/api/v1/workout-sessions/in-progress` | The open session, program day or freestyle, or 404 |
+| `POST` | `/api/v1/workout-sessions/freestyle` | Start an empty freestyle session or resume the open one. Abandons an open program day. |
+| `POST` | `/api/v1/workout-sessions/:sessionId/exercises` | Freestyle only: add catalog lifts (`exerciseIds`) |
+| `DELETE` | `/api/v1/workout-sessions/:sessionId/exercises/:sessionExerciseId` | Freestyle only: remove a lift with no logged sets |
+| `POST` | `/api/v1/workout-sessions/:sessionId/exercises/:sessionExerciseId/sets` | Freestyle only: add a set |
+| `DELETE` | `/api/v1/workout-sessions/:sessionId/sets/:setId` | Freestyle only: remove an unlogged set |
+| `POST` | `/api/v1/workout-sessions/:sessionId/discard` | End an open session without saving it |
 | `GET` | `/api/v1/workout-sessions/:sessionId` | Performed session graph |
 | `PATCH` | `/api/v1/workout-sessions/:sessionId/sets/:setId` | Log, edit, or reopen (`completed: false`) a set |
 | `PATCH` | `/api/v1/workout-sessions/:sessionId/exercises/:sessionExerciseId` | Skip, un-skip, or swap a lift (swap only before a set of it is logged) |
@@ -196,6 +203,8 @@ Templates (planned):
 Performed work:
 
 `User → WorkoutSession → SessionExercise → Set`
+
+A **freestyle** session is built lift by lift, outside the program. Its `workout_id` is null, and so is each lift's `workout_exercise_id`. Lifts start with 3 sets of 8–12 and 90 seconds' rest (`src/workout-sessions/freestyle.ts`), with weights from the last time the lift was logged. Finishing needs one logged set, drops everything unlogged, and leaves the program rotation where it was.
 
 `Set` stores performed weight/reps/RPE only. Planned reps live on `WorkoutExercise`.
 

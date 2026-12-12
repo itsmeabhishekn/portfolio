@@ -16,12 +16,15 @@ export function LoggedLifts({
   disabled,
   onEditSet,
   onUnskip,
+  onAddSet,
 }: {
   title: string;
   blocks: readonly SessionBlock[];
   disabled: boolean;
   onEditSet?: (set: PerformedSet) => void;
   onUnskip?: (block: SessionBlock) => void;
+  /** Freestyle only: a program day keeps its planned sets. */
+  onAddSet?: (block: SessionBlock) => void;
 }) {
   if (blocks.length === 0) {
     return null;
@@ -64,6 +67,15 @@ export function LoggedLifts({
                 onClick={() => onUnskip(block)}
               >
                 Undo skip
+              </Button>
+            ) : null}
+            {!block.skipped && onAddSet ? (
+              <Button
+                variant="secondary"
+                disabled={disabled}
+                onClick={() => onAddSet(block)}
+              >
+                Add set
               </Button>
             ) : null}
           </div>

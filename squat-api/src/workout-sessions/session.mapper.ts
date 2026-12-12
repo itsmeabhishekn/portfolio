@@ -10,6 +10,7 @@ import {
   decimalToNumber,
   toApiSessionStatus,
 } from '../common/domain-map.js';
+import { freestylePrescription, FREESTYLE_NAME } from './freestyle.js';
 import { toExerciseDto, toWorkoutExerciseDto } from '../workouts/workout.mapper.js';
 import type {
   SessionExerciseResponseDto,
@@ -18,10 +19,10 @@ import type {
 } from './dto/session-response.dto.js';
 
 type SessionGraph = WorkoutSession & {
-  workout: Workout;
+  workout: Workout | null;
   exercises: (SessionExercise & {
     exercise: Exercise;
-    workoutExercise: WorkoutExercise & { exercise: Exercise };
+    workoutExercise: (WorkoutExercise & { exercise: Exercise }) | null;
     sets: Set[];
   })[];
 };
@@ -45,7 +46,9 @@ function toSessionExerciseDto(
     id: item.id,
     order: item.order,
     exercise: toExerciseDto(item.exercise),
-    prescription: toWorkoutExerciseDto(item.workoutExercise),
+    prescription: item.workoutExercise
+      ? toWorkoutExerciseDto(item.workoutExercise)
+      : freestylePrescription(item),
     sets: item.sets
       .slice()
       .sort((a, b) => a.setNumber - b.setNumber)
@@ -58,7 +61,7 @@ export function toSessionDto(session: SessionGraph): WorkoutSessionResponseDto {
   return {
     id: session.id,
     workoutId: session.workoutId,
-    name: session.workout.name,
+    name: session.workout?.name ?? FREESTYLE_NAME,
     status: toApiSessionStatus(session.status),
     startedAt: session.startedAt.toISOString(),
     completedAt: session.completedAt?.toISOString() ?? null,

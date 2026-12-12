@@ -121,7 +121,7 @@ function logFailure(path: string, error: ApiError): void {
 export async function apiRequest<T>(
   path: string,
   options: {
-    method?: "GET" | "POST" | "PATCH";
+    method?: "GET" | "POST" | "PATCH" | "DELETE";
     body?: unknown;
     parse: (value: unknown) => T;
     notFoundValue?: T;

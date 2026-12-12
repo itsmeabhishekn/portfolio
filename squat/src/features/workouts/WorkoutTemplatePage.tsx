@@ -73,12 +73,12 @@ export function WorkoutTemplatePage() {
     try {
       if (!data.inProgress) {
         // Only one workout can be open; starting this one discards the other.
-        const open = await api.sessions.getWorkoutTabTarget();
+        const open = await api.sessions.getOpenSession();
         if (
-          open.activeSessionId !== null &&
-          open.upcomingWorkoutId !== data.workout.id &&
+          open !== null &&
+          open.session.workoutId !== data.workout.id &&
           !window.confirm(
-            `${open.upcomingName ?? "Another workout"} is still in progress. Start ${data.workout.name} instead? Sets logged there will be discarded.`,
+            `${open.session.name} is still in progress. Start ${data.workout.name} instead? Sets logged there will be discarded.`,
           )
         ) {
           setPending(false);

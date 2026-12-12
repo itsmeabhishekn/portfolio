@@ -59,7 +59,11 @@ export function DashboardPage() {
 
       <div className={styles.grid}>
         <div className={styles.primary}>
-          <TodayWorkout today={data.today} onUpcomingChanged={reload} />
+          <TodayWorkout
+            today={data.today}
+            freestyle={data.freestyle}
+            onUpcomingChanged={reload}
+          />
         </div>
         <div className={styles.side}>
           <ProgressSnapshot pr={data.pr} streak={data.streak} />

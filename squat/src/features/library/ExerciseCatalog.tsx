@@ -5,8 +5,8 @@ import { EmptyState } from "@/components/ui";
 import { paths } from "@/config/paths";
 import {
   formatEquipment,
-  formatMuscleGroup,
   groupExercisesByRegion,
+  matchesExercise,
 } from "@/lib/workoutMeta";
 import type { Exercise } from "@/types/domain";
 import styles from "./library.module.css";
@@ -18,19 +18,7 @@ export function ExerciseCatalog({
 }) {
   const [query, setQuery] = useState("");
   const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) {
-      return exercises;
-    }
-    return exercises.filter((exercise) =>
-      [
-        exercise.name,
-        formatMuscleGroup(exercise.muscleGroup),
-        formatEquipment(exercise.equipment),
-        exercise.region ?? "",
-        exercise.focus ?? "",
-      ].some((part) => part.toLowerCase().includes(needle)),
-    );
+    return exercises.filter((exercise) => matchesExercise(exercise, query));
   }, [exercises, query]);
 
   if (exercises.length === 0) {

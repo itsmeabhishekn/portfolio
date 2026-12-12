@@ -424,12 +424,12 @@ function parseSet(value: unknown, sessionExerciseId: string): PerformedSet {
 function parseSessionBlock(
   value: unknown,
   sessionId: string,
-  workoutId: string,
+  workoutId: string | null,
 ): SessionBlock {
   if (!isRecord(value)) {
     throw unexpected("sessionExercise");
   }
-  const parsed = parseWorkoutExercise(value.prescription, workoutId);
+  const parsed = parseWorkoutExercise(value.prescription, workoutId ?? "");
   const exercise =
     value.exercise === undefined ? parsed.exercise : parseExercise(value.exercise);
   const item: SessionExercise = {
@@ -459,7 +459,7 @@ export function parseSessionDetail(value: unknown): SessionDetail {
     throw unexpected("session");
   }
   const sessionId = asString(value.id, "session.id");
-  const workoutId = asString(value.workoutId, "session.workoutId");
+  const workoutId = asNullableString(value.workoutId, "session.workoutId");
   const session: WorkoutSession = {
     id: sessionId,
     userId: "",
@@ -512,7 +512,7 @@ export function parseHistoryItem(value: unknown): WorkoutHistoryItem {
     session: {
       id: asString(value.id, "history.id"),
       userId: "",
-      workoutId: asString(value.workoutId, "history.workoutId"),
+      workoutId: asNullableString(value.workoutId, "history.workoutId"),
       name: asString(value.name, "history.name"),
       status: "completed",
       startedAt: asString(value.startedAt, "history.startedAt"),

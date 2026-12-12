@@ -94,6 +94,12 @@ describe('Squat API e2e', () => {
       .set('Authorization', `Bearer ${token}`);
   }
 
+  function del(path: string, token: string = ownerToken) {
+    return request(app.getHttpServer())
+      .delete(path)
+      .set('Authorization', `Bearer ${token}`);
+  }
+
   it('GET /health returns ok when the database is up', async () => {
     const response = await request(app.getHttpServer()).get('/health');
     expect(response.status).toBe(200);
@@ -694,6 +700,208 @@ describe('Squat API e2e', () => {
 
     const foreign = await get('/api/v1/progress/history', otherToken);
     expect(foreign.body.data).toEqual([]);
+  });
+
+  describe('freestyle sessions', () => {
+    const BASE = '/api/v1/workout-sessions';
+
+    async function exerciseId(name: string): Promise<string> {
+      const row = await prisma.exercise.findFirstOrThrow({ where: { name } });
+      return row.id;
+    }
+
+    it('logs a cherry-picked workout without moving the rotation', async () => {
+      await clearOwnerSessions({ includeFinished: true });
+      const before = await get('/api/v1/workouts/upcoming');
+      const bench = await exerciseId('Barbell Bench Press');
+
+      // First session: gives bench a logged weight to prefill from later.
+      const first = await post(`${BASE}/freestyle`);
+      expect(first.status).toBe(200);
+      expect(first.body.data).toMatchObject({
+        workoutId: null,
+        name: 'Freestyle workout',
+        status: 'in_progress',
+        exercises: [],
+      });
+      const firstId = first.body.data.id;
+
+      const resumed = await post(`${BASE}/freestyle`);
+      expect(resumed.body.data.id).toBe(firstId);
+      const open = await get(`${BASE}/in-progress`);
+      expect(open.body.data.id).toBe(firstId);
+
+      const nothingLogged = await post(`${BASE}/${firstId}/complete`);
+      expect(nothingLogged.status).toBe(400);
+
+      const others = await prisma.exercise.findMany({
+        where: { id: { not: bench } },
+        take: 2,
+      });
+      const added = await post(`${BASE}/${firstId}/exercises`).send({
+        exerciseIds: [bench, ...others.map((row) => row.id)],
+      });
+      expect(added.status).toBe(200);
+      const lifts = added.body.data.exercises;
+      expect(lifts).toHaveLength(3);
+      expect(lifts[0]).toMatchObject({
+        exercise: { id: bench },
+        prescription: { targetSets: 3, repMin: 8, repMax: 12, restSeconds: 90 },
+      });
+
+      const duplicate = await post(`${BASE}/${firstId}/exercises`).send({
+        exerciseIds: [bench],
+      });
+      expect(duplicate.status).toBe(409);
+
+      const logged = await patch(
+        `${BASE}/${firstId}/sets/${lifts[0].sets[0].id}`,
+      ).send({ weightKg: 72.5, reps: 8, completed: true });
+      expect(logged.status).toBe(200);
+
+      const removeLogged = await del(
+        `${BASE}/${firstId}/sets/${lifts[0].sets[0].id}`,
+      );
+      expect(removeLogged.status).toBe(409);
+      const removeLoggedLift = await del(
+        `${BASE}/${firstId}/exercises/${lifts[0].id}`,
+      );
+      expect(removeLoggedLift.status).toBe(409);
+
+      const removedLift = await del(
+        `${BASE}/${firstId}/exercises/${lifts[2].id}`,
+      );
+      expect(removedLift.body.data.exercises).toHaveLength(2);
+
+      const extra = await post(
+        `${BASE}/${firstId}/exercises/${lifts[0].id}/sets`,
+      );
+      expect(extra.body.data.exercises[0].sets).toHaveLength(4);
+
+      // Removing a middle set keeps the numbering gapless.
+      const trimmed = await del(
+        `${BASE}/${firstId}/sets/${lifts[0].sets[1].id}`,
+      );
+      expect(
+        trimmed.body.data.exercises[0].sets.map(
+          (set: { setNumber: number }) => set.setNumber,
+        ),
+      ).toEqual([1, 2, 3]);
+
+      const done = await post(`${BASE}/${firstId}/complete`);
+      expect(done.status).toBe(200);
+      expect(done.body.data.status).toBe('completed');
+      expect(done.body.data.exercises).toHaveLength(1);
+      expect(done.body.data.exercises[0].sets).toHaveLength(1);
+
+      const history = await get('/api/v1/progress/history');
+      expect(history.body.data[0]).toMatchObject({
+        id: firstId,
+        workoutId: null,
+        name: 'Freestyle workout',
+        setCount: 1,
+        volumeKg: 580,
+      });
+      const progress = await get('/api/v1/progress');
+      expect(progress.body.data.records[0]).toMatchObject({
+        exerciseId: bench,
+        weightKg: 72.5,
+      });
+
+      const after = await get('/api/v1/workouts/upcoming');
+      expect(after.body.data.id).toBe(before.body.data.id);
+
+      // Second session: weights come from the last one, also on a swap.
+      const second = await post(`${BASE}/freestyle`);
+      const secondId = second.body.data.id;
+      const other = await post(`${BASE}/${secondId}/exercises`).send({
+        exerciseIds: [others[0].id],
+      });
+      const otherLift = other.body.data.exercises[0];
+      expect(otherLift.sets[0].weightKg).toBeNull();
+      const swapped = await patch(
+        `${BASE}/${secondId}/exercises/${otherLift.id}`,
+      ).send({ exerciseId: bench });
+      expect(
+        swapped.body.data.exercises[0].sets.map(
+          (set: { weightKg: number }) => set.weightKg,
+        ),
+      ).toEqual([72.5, 72.5, 72.5]);
+
+      const discarded = await post(`${BASE}/${secondId}/discard`);
+      expect(discarded.body.data.status).toBe('abandoned');
+      expect((await get(`${BASE}/in-progress`)).status).toBe(404);
+    });
+
+    it('shares the one-open-session rule with program days', async () => {
+      await clearOwnerSessions();
+      const planned = await post(
+        `/api/v1/workouts/${seedIds.workoutPush}/sessions`,
+      );
+      const freestyle = await post(`${BASE}/freestyle`);
+      const abandoned = await get(`${BASE}/${planned.body.data.id}`);
+      expect(abandoned.body.data.status).toBe('abandoned');
+
+      // Changing the program day does not touch the freestyle session...
+      await post('/api/v1/workouts/upcoming/choose').send({
+        workoutId: seedIds.workoutLegs,
+      });
+      const open = await get(`${BASE}/in-progress`);
+      expect(open.body.data.id).toBe(freestyle.body.data.id);
+      const upcoming = await get('/api/v1/workouts/upcoming');
+      expect(upcoming.body.data.inProgress).toBe(false);
+
+      // ...but starting one replaces it.
+      const restarted = await post(
+        `/api/v1/workouts/${seedIds.workoutPush}/sessions`,
+      );
+      expect(restarted.status).toBe(200);
+      const replaced = await get(`${BASE}/${freestyle.body.data.id}`);
+      expect(replaced.body.data.status).toBe('abandoned');
+
+      // A program day keeps its planned shape.
+      const edit = await post(
+        `${BASE}/${restarted.body.data.id}/exercises`,
+      ).send({ exerciseIds: [await exerciseId('Barbell Bench Press')] });
+      expect(edit.status).toBe(409);
+      await clearOwnerSessions();
+    });
+
+    it('survives concurrent starts and edits', async () => {
+      await clearOwnerSessions();
+      const starts = await Promise.all(
+        Array.from({ length: 4 }, () => post(`${BASE}/freestyle`)),
+      );
+      expect(starts.map((row) => row.status)).toEqual([200, 200, 200, 200]);
+      expect(new Set(starts.map((row) => row.body.data.id)).size).toBe(1);
+
+      const id = starts[0].body.data.id;
+      const picks = await prisma.exercise.findMany({ take: 4 });
+      const adds = await Promise.all(
+        picks.map((row) =>
+          post(`${BASE}/${id}/exercises`).send({ exerciseIds: [row.id] }),
+        ),
+      );
+      expect(adds.map((row) => row.status)).toEqual([200, 200, 200, 200]);
+      const session = await get(`${BASE}/${id}`);
+      expect(session.body.data.exercises).toHaveLength(4);
+      await clearOwnerSessions();
+    });
+
+    it('is closed to other users', async () => {
+      await clearOwnerSessions();
+      const mine = await post(`${BASE}/freestyle`);
+      const id = mine.body.data.id;
+      const add = await post(`${BASE}/${id}/exercises`, otherToken).send({
+        exerciseIds: [await exerciseId('Barbell Bench Press')],
+      });
+      expect(add.status).toBe(404);
+      const discard = await post(`${BASE}/${id}/discard`, otherToken);
+      expect(discard.status).toBe(404);
+      const open = await get(`${BASE}/in-progress`);
+      expect(open.body.data.id).toBe(id);
+      await clearOwnerSessions();
+    });
   });
 
   async function clearOwnerSessions(

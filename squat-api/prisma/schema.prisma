@@ -143,17 +143,18 @@ model WorkoutExercise {
 }
 
 model WorkoutSession {
-  id          String                @id @default(uuid()) @db.Uuid
-  userId      String                @map("user_id") @db.Uuid
-  workoutId   String                @map("workout_id") @db.Uuid
+  id          String               @id @default(uuid()) @db.Uuid
+  userId      String               @map("user_id") @db.Uuid
+  /// Null for a freestyle session, which follows no program day.
+  workoutId   String?              @map("workout_id") @db.Uuid
   status      WorkoutSessionStatus
-  startedAt   DateTime              @map("started_at") @db.Timestamptz(3)
-  completedAt DateTime?             @map("completed_at") @db.Timestamptz(3)
-  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  startedAt   DateTime             @map("started_at") @db.Timestamptz(3)
+  completedAt DateTime?            @map("completed_at") @db.Timestamptz(3)
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  workout   Workout           @relation(fields: [workoutId], references: [id], onDelete: Restrict)
+  workout   Workout?          @relation(fields: [workoutId], references: [id], onDelete: Restrict)
   exercises SessionExercise[]
 
   @@index([userId])
@@ -166,16 +167,17 @@ model WorkoutSession {
 model SessionExercise {
   id                String    @id @default(uuid()) @db.Uuid
   sessionId         String    @map("session_id") @db.Uuid
-  workoutExerciseId String    @map("workout_exercise_id") @db.Uuid
+  /// Null for a lift picked in a freestyle session.
+  workoutExerciseId String?   @map("workout_exercise_id") @db.Uuid
   exerciseId        String    @map("exercise_id") @db.Uuid
   order             Int
   skippedAt         DateTime? @map("skipped_at") @db.Timestamptz(3)
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  session         WorkoutSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  workoutExercise WorkoutExercise @relation(fields: [workoutExerciseId], references: [id], onDelete: Restrict)
-  exercise        Exercise        @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  session         WorkoutSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  workoutExercise WorkoutExercise? @relation(fields: [workoutExerciseId], references: [id], onDelete: Restrict)
+  exercise        Exercise         @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
   sets            Set[]
 
   @@unique([sessionId, order])

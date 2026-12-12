@@ -17,7 +17,8 @@ export interface LoggedExercise {
 
 export interface LoggedSession {
   id: string;
-  workoutId: string;
+  /** Null for a freestyle session. */
+  workoutId: string | null;
   name: string;
   startedAt: Date;
   completedAt: Date | null;
@@ -26,7 +27,7 @@ export interface LoggedSession {
 
 export interface HistoryItem {
   id: string;
-  workoutId: string;
+  workoutId: string | null;
   name: string;
   startedAt: string;
   completedAt: string | null;

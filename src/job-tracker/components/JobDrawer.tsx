@@ -1,18 +1,21 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Building2, ExternalLink, Link2, Mail, X } from "lucide-react";
+import { Building2, ExternalLink, Link2, Mail, ThumbsDown, X } from "lucide-react";
 import { getSupabase } from "@/lib/supabase/client";
 import { ContactFinder } from "@job-tracker/components/ContactFinder";
 import { PostContacts } from "@job-tracker/components/PostContacts";
 import { ScoreChip } from "@job-tracker/components/JobCard";
-import { shortDate, sourceLabel } from "@job-tracker/lib/board";
+import { shortDate, sourceLabel, unfitReasonLabel } from "@job-tracker/lib/board";
 import { STATUSES, STATUS_LABELS, type Job, type JobDetails, type JobStatus, type StatusChange, type WorkMatch } from "@job-tracker/lib/types";
 
 type Props = {
   job: Job;
   today: string;
   onClose: () => void;
+  onMove: (status: JobStatus) => void;
+  /** Opens the "why is this not a fit" form. */
+  onUnfit: () => void;
   onUpdate: (patch: Partial<Pick<Job, "status" | "notes" | "follow_up_date" | "applied_date">>) => Promise<boolean>;
   /** Demo mode: supplies these instead of Supabase. */
   loadDetails?: (job: Job) => JobDetails;
@@ -26,7 +29,7 @@ const hostOf = (url: string) => {
   }
 };
 
-export function JobDrawer({ job, today, onClose, onUpdate, loadDetails }: Props) {
+export function JobDrawer({ job, today, onClose, onMove, onUnfit, onUpdate, loadDetails }: Props) {
   const supabase = useMemo(() => getSupabase(), []);
   const local = useMemo(() => loadDetails?.(job) ?? null, [loadDetails, job]);
   const [fetchedDescription, setDescription] = useState<string | null>(null);
@@ -109,12 +112,38 @@ export function JobDrawer({ job, today, onClose, onUpdate, loadDetails }: Props)
               Original post <ExternalLink size={14} aria-hidden />
             </a>
           ) : null}
+          {job.status !== "not_interested" ? (
+            <button type="button" className="jt-btn jt-btn-ghost" onClick={onUnfit}>
+              <ThumbsDown size={14} aria-hidden /> Not a fit
+            </button>
+          ) : null}
         </div>
+
+        {job.status === "not_interested" ? (
+          <section className="jt-drawer-section">
+            <h3>Not a fit</h3>
+            <p className="jt-chips">
+              {job.unfit_reasons.map((reason) => (
+                <span key={reason}>{unfitReasonLabel(reason)}</span>
+              ))}
+              {job.unfit_auto ? <span>Caught by a rule</span> : null}
+            </p>
+            {job.unfit_comment ? <p className="jt-unfit-comment">{job.unfit_comment}</p> : null}
+            <div className="jt-unfit-actions">
+              <button type="button" className="jt-btn jt-btn-ghost" onClick={onUnfit}>
+                {job.unfit_reasons.length > 0 ? "Edit reason" : "Add a reason"}
+              </button>
+              <button type="button" className="jt-btn jt-btn-ghost" onClick={() => onMove("new")}>
+                Move back to New
+              </button>
+            </div>
+          </section>
+        ) : null}
 
         <section className="jt-drawer-grid">
           <label>
             Status
-            <select value={job.status} onChange={(event) => void onUpdate({ status: event.target.value as JobStatus })}>
+            <select value={job.status} onChange={(event) => onMove(event.target.value as JobStatus)}>
               {STATUSES.map((status) => (
                 <option key={status} value={status}>
                   {STATUS_LABELS[status]}

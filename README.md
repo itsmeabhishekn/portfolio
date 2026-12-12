@@ -52,6 +52,25 @@ GitHub Actions (cron 01:30 UTC, or "Run crawl now")
 4. Jobs are filtered (excluded companies, irrelevant titles, other cities), scored, and deduped on `normalised company | title | location`. New jobs are inserted. Known jobs only get crawler-owned fields refreshed, so **your status, notes, applied and follow-up dates are never overwritten**.
 5. Up to 20 new or stale (30+ days) companies are enriched, then the run is closed with per-source counts. The board updates live through Supabase Realtime.
 
+### Not a fit
+
+Moving a job to **Not a fit** asks for a reason and an optional comment (`jobs.unfit_reasons`, `unfit_comment`). Those jobs leave the board and sit in their own view. The stored status is still `not_interested`.
+
+`job-crawler/src/core/fit-rules.ts` does the same for new jobs that are women-only, internships/fresher roles, or say they are closed. They are saved with `unfit_auto = true` and the wording that matched, never dropped. Rules run once, when a job is first saved, so a job you move back to New stays there.
+
+To find the next rule worth writing:
+
+```sql
+select reason, unfit_auto, count(*), array_agg(distinct unfit_comment) as comments
+from jobs, unnest(unfit_reasons) as reason
+where status = 'not_interested'
+group by reason, unfit_auto
+order by count(*) desc;
+
+-- Rules that were wrong: caught automatically, then moved back by you.
+select title, unfit_reasons, unfit_comment from jobs where unfit_auto and status <> 'not_interested';
+```
+
 A manual run is refused while another is queued or running, or within 10 minutes of the last one. A run GitHub never picked up is marked failed after 30 minutes.
 
 ### Scoring (0–100, reasons saved on each job)

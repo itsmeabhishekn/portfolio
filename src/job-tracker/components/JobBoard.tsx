@@ -11,11 +11,14 @@ type Props = {
   jobs: Job[];
   latestRunId: string | null;
   today: string;
+  /** "Not a fit" jobs live in their own view; the column only takes drops. */
+  unfitCount: number;
+  onShowUnfit: () => void;
   onMove: (id: string, status: JobStatus) => void;
   onOpen: (id: string) => void;
 };
 
-export function JobBoard({ jobs, latestRunId, today, onMove, onOpen }: Props) {
+export function JobBoard({ jobs, latestRunId, today, unfitCount, onShowUnfit, onMove, onOpen }: Props) {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overStatus, setOverStatus] = useState<JobStatus | null>(null);
   /** Phones show one stage at a time. */
@@ -42,7 +45,7 @@ export function JobBoard({ jobs, latestRunId, today, onMove, onOpen }: Props) {
         {STATUSES.map((status) => (
           <button key={status} type="button" aria-pressed={stage === status} onClick={() => setStage(status)}>
             {STATUS_LABELS[status]}
-            <span>{byStatus.get(status)?.length ?? 0}</span>
+            <span>{status === "not_interested" ? unfitCount : (byStatus.get(status)?.length ?? 0)}</span>
           </button>
         ))}
       </div>
@@ -73,7 +76,7 @@ export function JobBoard({ jobs, latestRunId, today, onMove, onOpen }: Props) {
             >
               <header className="jt-column-head">
                 <h2>{STATUS_LABELS[status]}</h2>
-                <span>{list.length}</span>
+                <span>{status === "not_interested" ? unfitCount : list.length}</span>
               </header>
               <div className="jt-column-list">
                 {list.slice(0, limit).map((job) => (
@@ -97,7 +100,18 @@ export function JobBoard({ jobs, latestRunId, today, onMove, onOpen }: Props) {
                     Show {Math.min(PAGE, list.length - limit)} more
                   </button>
                 ) : null}
-                {list.length === 0 ? <p className="jt-column-empty">No jobs at this stage</p> : null}
+                {status === "not_interested" ? (
+                  <>
+                    <p className="jt-column-empty">Drop a job here to record why it is not a fit.</p>
+                    {unfitCount > 0 ? (
+                      <button type="button" className="jt-link" onClick={onShowUnfit}>
+                        Review {unfitCount}
+                      </button>
+                    ) : null}
+                  </>
+                ) : list.length === 0 ? (
+                  <p className="jt-column-empty">No jobs at this stage</p>
+                ) : null}
               </div>
             </div>
           );

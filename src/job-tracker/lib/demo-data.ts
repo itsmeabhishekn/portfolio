@@ -1,6 +1,6 @@
 import { addDays } from "@htracker/lib/dates";
 import { DEMO_WORK_MATCHES } from "@job-tracker/lib/demo-work-matches";
-import type { Company, CrawlRun, Job, JobDetails, JobStatus, Profile } from "@job-tracker/lib/types";
+import type { Company, CrawlRun, Job, JobDetails, JobStatus, Profile, UnfitReason } from "@job-tracker/lib/types";
 
 /**
  * Sample board for /job-tracker/?demo=1. Companies are fictional and every link
@@ -62,6 +62,7 @@ type Row = {
   appliedAgo?: number;
   followUpIn?: number;
   notes?: string;
+  unfit?: { reasons: UnfitReason[]; comment: string; auto?: boolean };
   description: string;
 };
 
@@ -143,6 +144,7 @@ const ROWS: Row[] = [
   {
     key: "spice", title: "Java Developer", location: "Kakkanad, Kochi", mode: "onsite", exp: "5-8 years",
     source: "infopark", score: 31, status: "not_interested", seen: 6, posted: 7,
+    unfit: { reasons: ["wrong_stack", "too_senior"], comment: "Pure Java and Oracle. Node.js is not mentioned anywhere." },
     skills: ["Java", "Spring Boot", "Oracle"],
     reasons: ["Skills: none of your core skills (0/3) +0", "Location: Kochi +30", "Title does not match your keywords +1"],
     description: "Maintain Spring Boot services on an Oracle database.",
@@ -160,6 +162,14 @@ const ROWS: Row[] = [
     skills: ["Node.js", "MongoDB"],
     reasons: ["Skills: Node.js, MongoDB (2/2) +35", "Experience 0-2 yrs is below your range -27", "Location: Trivandrum +30"],
     description: "Entry-level role on the merchant onboarding API.",
+  },
+  {
+    key: "coir", title: "Node.js Intern", location: "Technopark, Trivandrum", mode: "onsite", exp: "0-1 years",
+    source: "technopark", score: 58, status: "not_interested", seen: 1, posted: 2,
+    unfit: { reasons: ["internship"], comment: 'Post says: "Intern"', auto: true },
+    skills: ["Node.js", "MongoDB"],
+    reasons: ["Skills: Node.js, MongoDB (2/2) +35", "Location: Trivandrum +30"],
+    description: "Six-month internship with the clinic scheduling team.",
   },
   {
     key: "coir", title: "Senior Backend Engineer, Microservices", location: "Remote, India", mode: "remote", exp: "4-8 years", salary: "₹24-32 LPA",
@@ -192,6 +202,9 @@ export function demoJobs(today: string): Job[] {
       match_reasons: row.reasons,
       status: row.status,
       notes: row.notes ?? null,
+      unfit_reasons: row.unfit?.reasons ?? [],
+      unfit_comment: row.unfit?.comment ?? null,
+      unfit_auto: row.unfit?.auto ?? false,
       applied_date: row.appliedAgo === undefined ? null : addDays(today, -row.appliedAgo),
       follow_up_date: row.followUpIn === undefined ? null : addDays(today, row.followUpIn),
       first_seen_at: seenAt,

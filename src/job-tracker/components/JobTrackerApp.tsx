@@ -16,7 +16,9 @@ import { JobDrawer } from "@job-tracker/components/JobDrawer";
 import { JobTable } from "@job-tracker/components/JobTable";
 import { ProfileSettings } from "@job-tracker/components/ProfileSettings";
 import { SummaryBar } from "@job-tracker/components/SummaryBar";
-import { Toolbar } from "@job-tracker/components/Toolbar";
+import { Toolbar, type View } from "@job-tracker/components/Toolbar";
+import { UnfitDialog } from "@job-tracker/components/UnfitDialog";
+import { UnfitList } from "@job-tracker/components/UnfitList";
 import { DAILY_APPLY_GOAL, downloadCsv, filterJobs, summarize, type Filters } from "@job-tracker/lib/board";
 import { demoJobDetails, demoJobs, demoProfile, demoRuns } from "@job-tracker/lib/demo-data";
 import { JOB_LIST_COLUMNS, type CrawlRun, type Job, type JobStatus, type Profile } from "@job-tracker/lib/types";
@@ -24,7 +26,6 @@ import { JOB_LIST_COLUMNS, type CrawlRun, type Job, type JobStatus, type Profile
 const APP_PATH = "/job-tracker/";
 
 type Status = "boot" | "setup" | "guest" | "blocked" | "ready" | "error";
-type View = "board" | "table";
 
 const RUN_COLUMNS =
   "id, trigger, status, requested_at, started_at, finished_at, jobs_found, jobs_new, source_stats, errors, run_url";
@@ -40,6 +41,8 @@ export function JobTrackerApp() {
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<View>("board");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** The job whose "not a fit" form is open. */
+  const [unfitId, setUnfitId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [today, setToday] = useState(() => dayKey());
   const [now, setNow] = useState(() => Date.now());
@@ -75,6 +78,7 @@ export function JobTrackerApp() {
   function exitDemo() {
     setMessage("");
     setSelectedId(null);
+    setUnfitId(null);
     setSettingsOpen(false);
     setDemoUrl(false);
   }
@@ -209,7 +213,9 @@ export function JobTrackerApp() {
     await supabase?.auth.signOut();
   }
 
-  async function updateJob(id: string, patch: Partial<Pick<Job, "status" | "notes" | "follow_up_date" | "applied_date">>) {
+  async function updateJob(id: string, patch: Partial<
+      Pick<Job, "status" | "notes" | "follow_up_date" | "applied_date" | "unfit_reasons" | "unfit_comment" | "unfit_auto">
+    >) {
     if (blockedByDemo()) return false;
     if (!supabase) return false;
     const before = jobs.find((job) => job.id === id);
@@ -228,7 +234,10 @@ export function JobTrackerApp() {
 
   function moveJob(id: string, next: JobStatus) {
     const job = jobs.find((j) => j.id === id);
-    if (job && job.status !== next) void updateJob(id, { status: next });
+    if (!job || job.status === next) return;
+    // Ask why first; the form saves the status together with the reason.
+    if (next === "not_interested") setUnfitId(id);
+    else void updateJob(id, { status: next });
   }
 
   async function saveProfile(patch: Partial<Profile>) {
@@ -269,21 +278,31 @@ export function JobTrackerApp() {
   }
 
   const latestFinished = runs.find((run) => run.status === "succeeded" || run.status === "partial") ?? null;
-  const visible = useMemo(() => filterJobs(jobs, filters, today, view === "board"), [jobs, filters, today, view]);
+  const unfitJobs = useMemo(() => jobs.filter((job) => job.status === "not_interested"), [jobs]);
+  // Everything still in play; "not a fit" has its own view.
+  const openJobs = useMemo(() => jobs.filter((job) => job.status !== "not_interested"), [jobs]);
+  const visible = useMemo(
+    () =>
+      view === "unfit"
+        ? filterJobs(unfitJobs, { ...filters, focus: null }, today, true)
+        : filterJobs(openJobs, filters, today, view === "board"),
+    [openJobs, unfitJobs, filters, today, view],
+  );
   const hiddenByScore = useMemo(
-    () => filterJobs(jobs, { ...filters, minScore: 0 }, today, view === "board").length - visible.length,
-    [jobs, filters, today, view, visible.length],
+    () => (view === "unfit" ? 0 : filterJobs(openJobs, { ...filters, minScore: 0 }, today, view === "board").length - visible.length),
+    [openJobs, filters, today, view, visible.length],
   );
   const hiddenByAge = useMemo(
-    () => filterJobs(jobs, { ...filters, postedWithin: null }, today, view === "board").length - visible.length,
-    [jobs, filters, today, view, visible.length],
+    () => (view === "unfit" ? 0 : filterJobs(openJobs, { ...filters, postedWithin: null }, today, view === "board").length - visible.length),
+    [openJobs, filters, today, view, visible.length],
   );
   const hiddenClosed = useMemo(
-    () => filterJobs(jobs, { ...filters, showClosed: true }, today, view === "board").length - visible.length,
-    [jobs, filters, today, view, visible.length],
+    () => (view === "unfit" ? 0 : filterJobs(openJobs, { ...filters, showClosed: true }, today, view === "board").length - visible.length),
+    [openJobs, filters, today, view, visible.length],
   );
   const summary = useMemo(() => summarize(jobs, today), [jobs, today]);
   const selected = jobs.find((job) => job.id === selectedId) ?? null;
+  const unfitJob = jobs.find((job) => job.id === unfitId) ?? null;
 
   const ready = shownStatus === "ready" && Boolean(profile);
   const toApply = DAILY_APPLY_GOAL - summary.appliedToday;
@@ -399,11 +418,16 @@ export function JobTrackerApp() {
                 <SummaryBar
                   summary={summary}
                   focus={filters.focus}
-                  onFocus={(focus) => setFilters((f) => ({ ...f, focus: f.focus === focus ? null : focus }))}
+                  onFocus={(focus) => {
+                    // The chips count open jobs, so show them where those are.
+                    if (view === "unfit") setView("board");
+                    setFilters((f) => ({ ...f, focus: f.focus === focus ? null : focus }));
+                  }}
                 />
               }
               view={view}
               onView={setView}
+              unfitCount={unfitJobs.length}
               filters={filters}
               onFilters={setFilters}
               sources={[...new Set(jobs.map((job) => job.source))].sort()}
@@ -436,7 +460,23 @@ export function JobTrackerApp() {
                 </p>
               </section>
             ) : view === "board" ? (
-              <JobBoard jobs={visible} latestRunId={latestFinished?.id ?? null} today={today} onMove={moveJob} onOpen={setSelectedId} />
+              <JobBoard
+                jobs={visible}
+                latestRunId={latestFinished?.id ?? null}
+                today={today}
+                unfitCount={unfitJobs.length}
+                onShowUnfit={() => setView("unfit")}
+                onMove={moveJob}
+                onOpen={setSelectedId}
+              />
+            ) : view === "unfit" ? (
+              <UnfitList
+                jobs={visible}
+                today={today}
+                onOpen={setSelectedId}
+                onEdit={setUnfitId}
+                onRestore={(id) => moveJob(id, "new")}
+              />
             ) : (
               <JobTable jobs={visible} latestRunId={latestFinished?.id ?? null} today={today} onMove={moveJob} onOpen={setSelectedId} />
             )}
@@ -447,8 +487,20 @@ export function JobTrackerApp() {
                 job={selected}
                 today={today}
                 onClose={() => setSelectedId(null)}
+                onMove={(next) => moveJob(selected.id, next)}
+                onUnfit={() => setUnfitId(selected.id)}
                 onUpdate={(patch) => updateJob(selected.id, patch)}
                 loadDetails={demo ? demoJobDetails : undefined}
+              />
+            ) : null}
+
+            {unfitJob ? (
+              <UnfitDialog
+                key={`unfit-${unfitJob.id}`}
+                job={unfitJob}
+                error={message}
+                onClose={() => setUnfitId(null)}
+                onSave={(patch) => updateJob(unfitJob.id, patch)}
               />
             ) : null}
 

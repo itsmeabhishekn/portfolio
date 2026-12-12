@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Unfit } from "../core/fit-rules.ts";
 import type { ScoredJob } from "../core/pipeline.ts";
 import type { CompanyPatch, CompanyRecord } from "../enrich/enrich.ts";
 import type { SemanticMatch } from "../semantic/match.ts";
@@ -161,6 +162,25 @@ export async function saveJobs(
     );
   }
   return { inserted: fresh.map((job) => job.dedupeKey), updated: seen.length };
+}
+
+/**
+ * Move new jobs that a fit rule caught to "Not a fit". Call it for jobs this
+ * run inserted only, so a job you moved back to New is not moved again.
+ */
+export async function markUnfit(db: SupabaseClient, userId: string, rows: { dedupeKey: string; unfit: Unfit }[]): Promise<void> {
+  for (const { dedupeKey, unfit } of rows) {
+    check(
+      await db
+        .from("jobs")
+        .update({ status: "not_interested", unfit_reasons: unfit.reasons, unfit_comment: unfit.comment, unfit_auto: true })
+        .eq("user_id", userId)
+        .eq("dedupe_key", dedupeKey)
+        .eq("status", "new")
+        .select("id"),
+      "mark jobs that are not a fit",
+    );
+  }
 }
 
 /**

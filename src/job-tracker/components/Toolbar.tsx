@@ -5,10 +5,13 @@ import { Download, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { relativeTime, sourceLabel, type Filters } from "@job-tracker/lib/board";
 import { STATUSES, STATUS_LABELS, type CrawlRun, type JobStatus } from "@job-tracker/lib/types";
 
+export type View = "board" | "table" | "unfit";
+
 type Props = {
   summaryBar: ReactNode;
-  view: "board" | "table";
-  onView: (view: "board" | "table") => void;
+  view: View;
+  onView: (view: View) => void;
+  unfitCount: number;
   filters: Filters;
   onFilters: (update: (current: Filters) => Filters) => void;
   sources: string[];
@@ -112,6 +115,9 @@ export function Toolbar(props: Props) {
           <button type="button" aria-pressed={props.view === "table"} onClick={() => props.onView("table")}>
             Table
           </button>
+          <button type="button" aria-pressed={props.view === "unfit"} onClick={() => props.onView("unfit")}>
+            Not a fit{props.unfitCount > 0 ? ` (${props.unfitCount})` : ""}
+          </button>
         </div>
 
         <input
@@ -150,7 +156,7 @@ export function Toolbar(props: Props) {
         {props.view === "table" ? (
           <select value={filters.status} onChange={(event) => set("status", event.target.value as JobStatus | "all")} aria-label="Status">
             <option value="all">All statuses</option>
-            {STATUSES.map((status) => (
+            {STATUSES.filter((status) => status !== "not_interested").map((status) => (
               <option key={status} value={status}>
                 {STATUS_LABELS[status]}
               </option>
@@ -179,28 +185,33 @@ export function Toolbar(props: Props) {
           <option value="Bengaluru" />
           <option value="Remote" />
         </datalist>
-        <select
-          value={filters.postedWithin ?? ""}
-          onChange={(event) => set("postedWithin", event.target.value ? Number(event.target.value) : null)}
-          aria-label="Posted"
-        >
-          <option value="">Posted any time</option>
-          <option value="1">Last 24 hours</option>
-          <option value="3">Last 3 days</option>
-          <option value="7">Last 7 days</option>
-          <option value="30">Last 30 days</option>
-        </select>
-        <label className="jt-score-filter">
-          Score ≥ {filters.minScore}
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={filters.minScore}
-            onChange={(event) => set("minScore", Number(event.target.value))}
-          />
-        </label>
+        {/* Age and score only sort out New jobs, so they do nothing in "Not a fit". */}
+        {props.view !== "unfit" ? (
+          <>
+            <select
+              value={filters.postedWithin ?? ""}
+              onChange={(event) => set("postedWithin", event.target.value ? Number(event.target.value) : null)}
+              aria-label="Posted"
+            >
+              <option value="">Posted any time</option>
+              <option value="1">Last 24 hours</option>
+              <option value="3">Last 3 days</option>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+            </select>
+            <label className="jt-score-filter">
+              Score ≥ {filters.minScore}
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={filters.minScore}
+                onChange={(event) => set("minScore", Number(event.target.value))}
+              />
+            </label>
+          </>
+        ) : null}
         {props.hiddenByAge > 0 ? (
           <button type="button" className="jt-link" onClick={() => set("postedWithin", null)}>
             Show {props.hiddenByAge} older
@@ -210,7 +221,7 @@ export function Toolbar(props: Props) {
           <button type="button" className="jt-link" onClick={() => set("minScore", 0)}>
             Show {props.hiddenByScore} low-score
           </button>
-        ) : filters.minScore !== props.defaultMinScore ? (
+        ) : props.view !== "unfit" && filters.minScore !== props.defaultMinScore ? (
           <button type="button" className="jt-link" onClick={() => set("minScore", props.defaultMinScore)}>
             Hide under {props.defaultMinScore}
           </button>
@@ -224,7 +235,7 @@ export function Toolbar(props: Props) {
           >
             Show {props.hiddenClosed} closed
           </button>
-        ) : filters.showClosed ? (
+        ) : props.view !== "unfit" && filters.showClosed ? (
           <button type="button" className="jt-link" onClick={() => set("showClosed", false)}>
             Hide closed
           </button>

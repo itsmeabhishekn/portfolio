@@ -17,8 +17,23 @@ export const STATUS_LABELS: Record<JobStatus, string> = {
   interview: "Interview",
   offer: "Offer",
   rejected: "Rejected",
-  not_interested: "Not interested",
+  not_interested: "Not a fit",
 };
+
+/** Why a job is not a fit (jobs.unfit_reasons). The crawler's fit rules use the same ids. */
+export const UNFIT_REASONS = {
+  outdated: "Out of date",
+  women_only: "Women only",
+  internship: "Internship or fresher",
+  too_senior: "Too senior",
+  wrong_stack: "Wrong tech stack",
+  wrong_location: "Wrong location",
+  low_salary: "Low salary",
+  duplicate: "Repeated post",
+  other: "Other",
+} as const;
+
+export type UnfitReason = keyof typeof UNFIT_REASONS;
 
 /** Statuses where a follow-up still makes sense. */
 export const OPEN_STATUSES: JobStatus[] = ["new", "shortlisted", "applied", "interview"];
@@ -73,6 +88,10 @@ export type Job = {
   match_reasons: string[];
   status: JobStatus;
   notes: string | null;
+  unfit_reasons: string[];
+  unfit_comment: string | null;
+  /** A crawler rule decided, not you. */
+  unfit_auto: boolean;
   applied_date: string | null;
   follow_up_date: string | null;
   first_seen_at: string;
@@ -82,7 +101,7 @@ export type Job = {
 };
 
 export const JOB_LIST_COLUMNS =
-  "id, company_id, title, location, work_mode, experience_range, salary, posted_date, deadline, source, source_url, apply_url, skills, match_score, match_reasons, status, notes, applied_date, follow_up_date, first_seen_at, first_seen_run_id, updated_at, company:companies(*)";
+  "id, company_id, title, location, work_mode, experience_range, salary, posted_date, deadline, source, source_url, apply_url, skills, match_score, match_reasons, status, notes, unfit_reasons, unfit_comment, unfit_auto, applied_date, follow_up_date, first_seen_at, first_seen_run_id, updated_at, company:companies(*)";
 
 export type CrawlRun = {
   id: string;

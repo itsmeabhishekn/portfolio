@@ -1,5 +1,5 @@
 import { addDays, dayKey, weekMonday } from "@htracker/lib/dates";
-import { OPEN_STATUSES, SOURCE_LABELS, STATUS_LABELS, type Job, type JobStatus } from "@job-tracker/lib/types";
+import { OPEN_STATUSES, SOURCE_LABELS, STATUS_LABELS, UNFIT_REASONS, type Job, type JobStatus } from "@job-tracker/lib/types";
 
 export type Focus = "applied-today" | "new-today" | "applied-week" | "follow-ups" | "deadlines" | null;
 
@@ -19,6 +19,8 @@ export type Filters = {
 };
 
 export type SortKey = "match_score" | "posted_date" | "deadline" | "company" | "status" | "first_seen_at";
+
+export const unfitReasonLabel = (reason: string): string => UNFIT_REASONS[reason as keyof typeof UNFIT_REASONS] ?? reason;
 
 /** First-seen day in the browser's time zone (IST for you). */
 export function seenDay(job: Job): string {
@@ -96,7 +98,7 @@ export function filterJobs(jobs: Job[], filters: Filters, today: string, ignoreS
     }
     if (!matchesFocus(job, filters.focus, today)) return false;
     if (needle) {
-      const haystack = [job.title, job.company?.name, job.location, job.notes, ...(job.skills ?? [])].join(" ").toLowerCase();
+      const haystack = [job.title, job.company?.name, job.location, job.notes, job.unfit_comment, ...(job.skills ?? [])].join(" ").toLowerCase();
       if (!haystack.includes(needle)) return false;
     }
     return true;
@@ -147,12 +149,14 @@ export function jobsToCsv(jobs: Job[]): string {
     "Title", "Company", "Status", "Score", "Location", "Work mode", "Experience", "Salary",
     "Posted", "Deadline", "Applied", "Follow-up", "Source", "Post URL", "Apply URL",
     "Website", "Careers page", "LinkedIn", "Contact email", "Skills", "Notes",
+    "Not a fit because", "Not a fit comment", "Caught by a rule",
   ];
   const rows = jobs.map((job) => [
     job.title, job.company?.name, STATUS_LABELS[job.status], job.match_score, job.location, job.work_mode,
     job.experience_range, job.salary, job.posted_date, job.deadline, job.applied_date, job.follow_up_date,
     sourceLabel(job.source), job.source_url, job.apply_url, job.company?.website, job.company?.careers_page,
     job.company?.linkedin_company_url, job.company?.public_contact_email, job.skills, job.notes,
+    job.unfit_reasons.map(unfitReasonLabel), job.unfit_comment, job.unfit_auto ? "yes" : "",
   ]);
   return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
 }

@@ -5,6 +5,7 @@
  *   npm run crawl          (needs SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, JOB_TRACKER_USER_ID)
  *   npm run crawl:dry      (prints what it would save; no writes; no keys needed)
  */
+import { checkFit } from "./core/fit-rules.ts";
 import { processJobs, type ScoredJob } from "./core/pipeline.ts";
 import {
   companiesToEnrich,
@@ -13,6 +14,7 @@ import {
   finishRun,
   hintsByCompany,
   loadProfile,
+  markUnfit,
   runOwner,
   saveJobs,
   saveSemanticMatches,
@@ -143,8 +145,16 @@ async function main() {
     const { jobs } = processJobs(all, profile);
     log(`${jobs.length} jobs after scoring and dedupe (${http.requestCount()} requests)`);
 
+    const unfitJobs = jobs.flatMap((job) => {
+      const unfit = checkFit(job, profile);
+      return unfit ? [{ job, dedupeKey: job.dedupeKey, unfit }] : [];
+    });
+
     if (dryRun || !db || !userId || !runId) {
       printJobs(jobs, profile.min_score);
+      for (const { job, unfit } of unfitJobs) {
+        console.log(`not a fit: ${job.title} (${job.company}): ${unfit.reasons.join(", ")}. ${unfit.comment}`);
+      }
       printSemantic(await withTimeout(semanticMatches(jobs), SEMANTIC_TIMEOUT_MS, "semantic matching"));
       console.log(JSON.stringify({ sourceStats, errors }, null, 2));
       return;
@@ -159,6 +169,16 @@ async function main() {
       (sourceStats[job.source] ??= { found: 0, kept: 0, new: 0, ms: 0 }).new += 1;
     }
     log(`saved: ${inserted.length} new, ${jobs.length - inserted.length} updated`);
+
+    // Jobs are saved by now: a failure here only leaves them in New.
+    try {
+      const caught = unfitJobs.filter(({ dedupeKey }) => insertedKeys.has(dedupeKey));
+      await markUnfit(db, userId, caught);
+      log(`not a fit: ${caught.length} new jobs`);
+    } catch (error) {
+      errors.fit_rules = describeError(error);
+      log(`not a fit: FAILED: ${errors.fit_rules}`);
+    }
 
     // Enrichment failures never fail the run.
     try {

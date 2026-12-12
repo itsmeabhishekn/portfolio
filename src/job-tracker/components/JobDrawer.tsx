@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Building2, ExternalLink, Link2, Mail, X } from "lucide-react";
 import { getSupabase } from "@/lib/supabase/client";
 import { ContactFinder } from "@job-tracker/components/ContactFinder";
+import { PostContacts } from "@job-tracker/components/PostContacts";
 import { ScoreChip } from "@job-tracker/components/JobCard";
 import { shortDate, sourceLabel } from "@job-tracker/lib/board";
 import { STATUSES, STATUS_LABELS, type Job, type JobDetails, type JobStatus, type StatusChange, type WorkMatch } from "@job-tracker/lib/types";
@@ -72,15 +73,6 @@ export function JobDrawer({ job, today, onClose, onUpdate, loadDetails }: Props)
     setSaved(ok ? "saved" : "");
   }
 
-  /** Adds a line to the notes and saves it right away. */
-  async function appendNote(line: string) {
-    const next = notes.trim() ? `${notes.trimEnd()}\n${line}` : line;
-    setNotes(next);
-    setSaved("saving");
-    const ok = await onUpdate({ notes: next });
-    setSaved(ok ? "saved" : "");
-  }
-
   const company = job.company;
   const reasons = Array.isArray(job.match_reasons) ? job.match_reasons : [];
 
@@ -92,7 +84,7 @@ export function JobDrawer({ job, today, onClose, onUpdate, loadDetails }: Props)
             <p className="jt-kicker">
               {sourceLabel(job.source)}
               {job.posted_date ? ` · posted ${shortDate(job.posted_date, today)}` : ""}
-              {job.deadline ? ` · closes ${shortDate(job.deadline, today)}` : ""}
+              {job.deadline ? ` · expires ${shortDate(job.deadline, today)}` : ""}
             </p>
             <h2>{job.title}</h2>
             <p className="jt-drawer-sub">
@@ -283,7 +275,9 @@ export function JobDrawer({ job, today, onClose, onUpdate, loadDetails }: Props)
           )}
         </section>
 
-        <ContactFinder job={job} onAddNote={(line) => void appendNote(line)} />
+        <PostContacts job={job} description={description} />
+
+        <ContactFinder job={job} />
 
         <section className="jt-drawer-section">
           <h3>Description</h3>

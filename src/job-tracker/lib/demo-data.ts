@@ -71,7 +71,7 @@ const ROWS: Row[] = [
     source: "infopark", score: 94, status: "new", seen: 0, posted: 1, deadlineIn: 5,
     skills: ["Node.js", "NestJS", "Kafka", "Redis", "PostgreSQL"],
     reasons: ["Skills: Node.js, NestJS, Kafka, Redis, PostgreSQL (5/5) +35", "Title matches Node.js +15", "Location: Kochi +30", "Experience 3-6 yrs fits +14"],
-    description: "Own NestJS microservices that move order events through Kafka. Redis for hot paths, PostgreSQL as the system of record. You'll set up tracing and help the team move from cron jobs to event-driven workflows.\n\nWhat we look for:\n• 3+ years building backend services with Node.js and NestJS\n• Event-driven architecture with Kafka: retries, backpressure and failure handling\n• Redis caching and query optimisation on busy endpoints\n• Docker and automated deployments",
+    description: "Own NestJS microservices that move order events through Kafka. Redis for hot paths, PostgreSQL as the system of record. You'll set up tracing and help the team move from cron jobs to event-driven workflows.\n\nWhat we look for:\n• 3+ years building backend services with Node.js and NestJS\n• Event-driven architecture with Kafka: retries, backpressure and failure handling\n• Redis caching and query optimisation on busy endpoints\n• Docker and automated deployments\n\nSend your CV to hiring@backwaters.example.com or call 0484 000 0000.",
   },
   {
     key: "monsoon", title: "Backend Engineer, Platform", location: "Remote, India", mode: "remote", exp: "3-5 years", salary: "₹18-26 LPA",

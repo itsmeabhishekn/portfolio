@@ -2,7 +2,7 @@ import * as cheerio from "cheerio";
 import { isRelevantTitle } from "../core/relevance.ts";
 import { toDay, isFresh } from "../parse/dates.ts";
 import { parseExperience } from "../parse/experience.ts";
-import { extractEmails, htmlToText, decodeEntities, squash } from "../parse/html.ts";
+import { extractEmails, htmlToText, decodeEntities, squash, withContacts } from "../parse/html.ts";
 import { detectWorkMode } from "../parse/location.ts";
 import type { CrawlContext, RawJob, SourceAdapter } from "../types.ts";
 
@@ -62,7 +62,7 @@ export function parseInfoparkDetail(html: string, url: string): Partial<RawJob> 
   const emails = extractEmails(applyBox);
   const exp = parseExperience(description);
   return {
-    description,
+    description: withContacts(description, emails),
     ...(exp.min !== null ? { expMin: exp.min, expMax: exp.max, experienceText: exp.text } : {}),
     companyHints: emails[0] ? { email: emails[0], emailSource: url } : undefined,
   };

@@ -56,9 +56,9 @@ export function JobCard({ job, isLatest, today, dragging, onOpen, onMove, onDrag
           {followUpDue ? (
             <span className="jt-card-note is-alert">{job.follow_up_date! < today ? "Follow-up overdue" : "Follow up today"}</span>
           ) : closed ? (
-            <span className="jt-card-note is-closed">Closed {shortDate(job.deadline, today)}</span>
+            <span className="jt-card-note">Expired</span>
           ) : deadlineSoon ? (
-            <span className="jt-card-note">Closes {shortDate(job.deadline, today)}</span>
+            <span className="jt-card-note">Closing soon</span>
           ) : null}
         </span>
         <span className="jt-card-title">{job.title}</span>
@@ -69,7 +69,14 @@ export function JobCard({ job, isLatest, today, dragging, onOpen, onMove, onDrag
         </span>
         <span className="jt-card-foot">
           <span>{sourceLabel(job.source)}</span>
-          {job.posted_date ? <span>{shortDate(job.posted_date, today)}</span> : null}
+        </span>
+        <span className="jt-card-dates">
+          <span>{job.posted_date ? `Posted ${shortDate(job.posted_date, today)}` : "Posted date not stated"}</span>
+          <span>
+            {job.deadline
+              ? `${job.deadline.slice(0, 10) < today ? "Expired" : "Expires"} ${shortDate(job.deadline, today)}`
+              : "No expiry date stated"}
+          </span>
         </span>
       </button>
       {/* Touch screens have no drag and drop: move with this instead. */}

@@ -19,7 +19,7 @@ const COLUMNS: { key: SortKey | null; label: string }[] = [
   { key: "company", label: "Company" },
   { key: null, label: "Location" },
   { key: "posted_date", label: "Posted" },
-  { key: "deadline", label: "Deadline" },
+  { key: "deadline", label: "Expires" },
   { key: null, label: "Source" },
   { key: "status", label: "Status" },
 ];

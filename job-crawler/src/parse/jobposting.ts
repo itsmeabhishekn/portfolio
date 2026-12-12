@@ -2,6 +2,7 @@ import { toDay } from "./dates.ts";
 import { experienceFromLd, parseExperience } from "./experience.ts";
 import {
   extractEmails,
+  withContacts,
   findLinkedinCompany,
   htmlToText,
   jobLocationText,
@@ -52,7 +53,7 @@ export function jobPostingToRaw(
     salary: ldSalary(ld),
     postedDate: toDay(ld.datePosted),
     deadline: toDay(ld.validThrough),
-    description,
+    description: withContacts(description, emails),
     skills,
     companyHints: {
       website: ld.hiringOrganization?.url || undefined,

@@ -499,13 +499,15 @@
 
 .jt-card-company,
 .jt-card-meta,
-.jt-card-foot {
+.jt-card-foot,
+.jt-card-dates {
   color: var(--jt-muted);
   font-size: 0.9375rem;
   line-height: 1.4;
 }
 
-.jt-card-foot {
+.jt-card-foot,
+.jt-card-dates {
   display: flex;
   flex-wrap: wrap;
   gap: 0 0.75rem;
@@ -522,11 +524,6 @@
 .jt-card-note.is-alert {
   color: var(--alert);
   font-weight: 600;
-}
-
-/* Deadline passed: ranked near the bottom by apply priority. */
-.jt-card-note.is-closed {
-  text-decoration: line-through;
 }
 
 .jt-card-move {
@@ -900,59 +897,6 @@
   font-size: 0.875rem;
 }
 
-.jt-contacts-inputs {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 0.5rem;
-  margin-bottom: 0.6rem;
-}
-
-.jt-contacts-inputs label {
-  display: grid;
-  gap: 0.2rem;
-  font-size: 0.875rem;
-  color: var(--jt-muted);
-}
-
-.jt-contacts-inputs input {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0.35rem 0.55rem;
-  border: 1px solid var(--jt-control);
-  border-radius: 0.5rem;
-  background: var(--jt-card);
-  color: var(--jt-ink);
-}
-
-.jt-contacts-group .jt-guesses li {
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.3rem 0.45rem;
-  border-radius: 0.5rem;
-}
-
-.jt-contacts-group .jt-guesses li:first-child {
-  background: var(--jt-accent-soft);
-}
-
-.jt-guesses code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.875rem;
-}
-
-.jt-contacts-group .jt-guesses .jt-meta {
-  padding: 0;
-}
-
-.jt-guess-actions {
-  display: inline-flex;
-  gap: 0.25rem;
-}
-
 .jt-contacts-draft {
   margin-top: 0.4rem;
   padding-top: 0.7rem;
@@ -979,12 +923,6 @@
   font-size: 0.875rem;
   line-height: 1.5;
   white-space: pre-wrap;
-}
-
-@media (max-width: 520px) {
-  .jt-contacts-inputs {
-    grid-template-columns: 1fr;
-  }
 }
 
 .jt-description {

@@ -2,7 +2,7 @@ import * as cheerio from "cheerio";
 import { isRelevant, isRelevantTitle, matchesKeyword } from "../core/relevance.ts";
 import { isFresh } from "../parse/dates.ts";
 import { parseExperience } from "../parse/experience.ts";
-import { absolute, extractEmails, extractJobPostings, findLinkedinCompany, htmlToText, squash } from "../parse/html.ts";
+import { absolute, extractEmails, extractJobPostings, findLinkedinCompany, htmlToText, squash, withContacts } from "../parse/html.ts";
 import { jobPostingToRaw } from "../parse/jobposting.ts";
 import { detectWorkMode } from "../parse/location.ts";
 import { describeError } from "../errors.ts";
@@ -80,12 +80,13 @@ async function crawlCareersPage(entry: WatchlistEntry, ctx: CrawlContext): Promi
       } else {
         const $ = cheerio.load(detail);
         $("header, footer, nav, script, style").remove();
-        const description = htmlToText($("main").html() ?? $("body").html() ?? "").slice(0, 8_000);
+        const main = $("main").html() ?? $("body").html() ?? "";
+        const description = htmlToText(main).slice(0, 8_000);
         const exp = parseExperience(link.title, description);
         const emails = extractEmails(detail);
         job = {
           ...job,
-          description,
+          description: withContacts(description, extractEmails(main)),
           workMode: detectWorkMode(description.slice(0, 1_500)),
           experienceText: exp.text,
           expMin: exp.min,

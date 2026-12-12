@@ -46,6 +46,17 @@ export function extractEmails(html: string): string[] {
   });
 }
 
+/**
+ * The description plus any address the post shows outside its text (an apply
+ * box, a mailto link). The job drawer reads contacts from the description, so
+ * an address that is not in it would be lost.
+ */
+export function withContacts(description: string, emails: string[]): string {
+  const text = description.toLowerCase();
+  const missing = emails.filter((email) => !text.includes(email));
+  return missing.length > 0 ? `${description}\n\nContact: ${missing.join(", ")}`.trim() : description;
+}
+
 /** Addresses meant for hiring (careers@, hr@, jobs@ ...). */
 export function isHiringEmail(email: string): boolean {
   return /^(careers?|hr|jobs?|recruit\w*|talent\w*|hiring|people|hrd|resume|cv)[._-]?\w*@/i.test(email);

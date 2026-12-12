@@ -2,7 +2,7 @@ import * as cheerio from "cheerio";
 import { isRelevantTitle } from "../core/relevance.ts";
 import { isFresh, toDay } from "../parse/dates.ts";
 import { parseExperience } from "../parse/experience.ts";
-import { extractEmails, htmlToText, findLinkedinCompany } from "../parse/html.ts";
+import { extractEmails, htmlToText, findLinkedinCompany, withContacts } from "../parse/html.ts";
 import { detectWorkMode, placesIn } from "../parse/location.ts";
 import type { CrawlContext, RawJob, SourceAdapter } from "../types.ts";
 
@@ -88,7 +88,8 @@ export function technoparkDetailToJob(detail: Detail, base: RawJob): RawJob {
       : "Technopark, Trivandrum";
 
   // Only addresses on the job post itself (not the park's company directory).
-  const email = extractEmails(`${detail.contact_email ?? ""} ${descriptionHtml}`)[0];
+  const emails = extractEmails(`${detail.contact_email ?? ""} ${descriptionHtml}`);
+  const email = emails[0];
 
   return {
     ...base,
@@ -96,7 +97,7 @@ export function technoparkDetailToJob(detail: Detail, base: RawJob): RawJob {
     location,
     // Titles sometimes say "REMOTE"; Technopark jobs are on-site otherwise.
     workMode: detectWorkMode(base.title, description) === "unknown" ? "onsite" : detectWorkMode(base.title, description),
-    description,
+    description: withContacts(description, emails),
     experienceText: exp.text,
     expMin: exp.min,
     expMax: exp.max,

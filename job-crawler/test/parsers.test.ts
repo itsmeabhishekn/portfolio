@@ -42,6 +42,8 @@ describe("infopark", () => {
     assert.match(detail.description ?? "", /^Digital Marketing Intern/);
     assert.doesNotMatch(detail.description ?? "", /<p>|&lt;/);
     assert.equal(detail.companyHints?.email, "info@bhooshansjr.in");
+    assert.match(detail.description ?? "", /info@bhooshansjr\.in/);
+    assert.doesNotMatch(detail.description ?? "", /info@infopark\.in/);
   });
 });
 
@@ -63,6 +65,7 @@ describe("technopark", () => {
     assert.equal(job.workMode, "onsite");
     assert.equal(job.companyHints?.website, "https://www.ateamsoftsolutions.com");
     assert.equal(job.companyHints?.email, "recruiter@ateamsoftsolutions.com");
+    assert.match(job.description ?? "", /recruiter@ateamsoftsolutions\.com/);
     assert.match(job.description ?? "", /Node\.js/);
   });
 });

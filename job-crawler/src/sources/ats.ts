@@ -1,7 +1,7 @@
 import { fitsProfileLocation, isRelevant } from "../core/relevance.ts";
 import { isFresh, toDay } from "../parse/dates.ts";
 import { parseExperience } from "../parse/experience.ts";
-import { decodeEntities, extractEmails, findLinkedinCompany, htmlToText } from "../parse/html.ts";
+import { decodeEntities, extractEmails, findLinkedinCompany, htmlToText, withContacts } from "../parse/html.ts";
 import { detectWorkMode } from "../parse/location.ts";
 import { describeError } from "../errors.ts";
 import type { AtsKind, CrawlContext, RawJob, SourceAdapter, WatchlistEntry, WorkMode } from "../types.ts";
@@ -18,6 +18,7 @@ function finish(job: Omit<RawJob, "expMin" | "expMax" | "experienceText">, rawHt
   const emails = extractEmails(rawHtml);
   return {
     ...job,
+    description: withContacts(job.description ?? "", emails),
     experienceText: exp.text,
     expMin: exp.min,
     expMax: exp.max,

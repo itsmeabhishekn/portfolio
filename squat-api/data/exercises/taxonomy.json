@@ -2,7 +2,7 @@
   "database_metadata": {
     "version": "2.0",
     "description": "Master Exercise and Biomechanical Taxonomy organized by regional anatomy, specific muscle subdivisions, functional patterns, equipment, and orthopedic safety flags.",
-    "total_records": 123
+    "total_records": 124
   },
   "exercises": [
     {"id":"EX_CHEST_UPP_001","region":"Chest","muscle_group":"Upper Chest","target_subdivision":"Clavicular Pectoralis Major","exercise_name":"Incline Barbell Bench Press","equipment":"Barbell, Incline Bench (30-45 deg)","movement_pattern":"Incline Horizontal Push","mechanics":"Compound","acl_friendly":true,"shoulder_impingement_risk":"Moderate"},
@@ -74,6 +74,7 @@
     {"id":"EX_ARM_BIC_004","region":"Arms","muscle_group":"Biceps","target_subdivision":"Biceps Brachii (Short Head)","exercise_name":"EZ-Bar Preacher Curl","equipment":"EZ-Bar, Preacher Bench","movement_pattern":"Elbow Flexion (Shoulder Flexed)","mechanics":"Isolation","acl_friendly":true,"shoulder_impingement_risk":"Low"},
     {"id":"EX_ARM_BIC_005","region":"Arms","muscle_group":"Biceps","target_subdivision":"Biceps Brachii (Short Head)","exercise_name":"Spider Curl","equipment":"EZ-Bar / Dumbbells, Incline Bench","movement_pattern":"Elbow Flexion","mechanics":"Isolation","acl_friendly":true,"shoulder_impingement_risk":"Low"},
     {"id":"EX_ARM_BIC_006","region":"Arms","muscle_group":"Biceps","target_subdivision":"Biceps Brachii (Short Head)","exercise_name":"Concentration Curl","equipment":"Dumbbell, Bench","movement_pattern":"Elbow Flexion","mechanics":"Isolation","acl_friendly":true,"shoulder_impingement_risk":"Low"},
+    {"id":"EX_ARM_BIC_007","region":"Arms","muscle_group":"Biceps","target_subdivision":"Biceps Brachii (Both Heads)","exercise_name":"Cable Biceps Curl (Straight Bar / Rod)","equipment":"Cable Pulley, Straight Bar Attachment","movement_pattern":"Elbow Flexion","mechanics":"Isolation","acl_friendly":true,"shoulder_impingement_risk":"Low"},
     {"id":"EX_ARM_BRC_001","region":"Arms","muscle_group":"Forearms & Brachialis","target_subdivision":"Brachialis & Brachioradialis","exercise_name":"Standing Dumbbell Hammer Curl","equipment":"Dumbbells","movement_pattern":"Neutral-Grip Elbow Flexion","mechanics":"Isolation","acl_friendly":true,"shoulder_impingement_risk":"Low"},
     {"id":"EX_ARM_BRC_002","region":"Arms","muscle_group":"Forearms & Brachialis","target_subdivision":"Brachialis & Brachioradialis","exercise_name":"Rope Cable Hammer Curl","equipment":"Cable Pulley, Rope Attachment","movement_pattern":"Neutral-Grip Elbow Flexion","mechanics":"Isolation","acl_friendly":true,"shoulder_impingement_risk":"Low"},
     {"id":"EX_ARM_BRC_003","region":"Arms","muscle_group":"Forearms & Brachialis","target_subdivision":"Brachioradialis & Forearm Extensors","exercise_name":"Reverse-Grip EZ-Bar Curl","equipment":"EZ-Bar","movement_pattern":"Pronated Elbow Flexion","mechanics":"Isolation","acl_friendly":true,"shoulder_impingement_risk":"Low"},

@@ -29,19 +29,24 @@ const EQUIPMENT_LABELS: Record<Equipment, string> = {
   other: "Other",
 };
 
-/** Whether a lift matches a search by name, muscle, equipment or region. */
+/**
+ * Whether a lift matches a search by name, muscle, equipment or region. Every
+ * word must match, in any order: "bicep cable" finds "Cable Biceps Curl".
+ */
 export function matchesExercise(exercise: Exercise, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  if (!needle) {
-    return true;
-  }
-  return [
+  const text = [
     exercise.name,
     formatMuscleGroup(exercise.muscleGroup),
     formatEquipment(exercise.equipment),
     exercise.region ?? "",
     exercise.focus ?? "",
-  ].some((part) => part.toLowerCase().includes(needle));
+  ]
+    .join(" ")
+    .toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => text.includes(word));
 }
 
 export function formatEquipment(equipment: Equipment): string {

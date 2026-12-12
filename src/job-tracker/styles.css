@@ -844,6 +844,39 @@
   line-height: 1.6;
 }
 
+/* Job post lines paired with my own work */
+.jt-work {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.jt-work li + li {
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--jt-line);
+}
+
+.jt-work p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.jt-work .jt-work-asks {
+  margin-bottom: 0.5rem;
+  color: var(--jt-muted);
+}
+
+.jt-work-label {
+  display: block;
+  color: var(--jt-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
 .jt-chips {
   display: flex;
   flex-wrap: wrap;

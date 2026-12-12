@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { ScoredJob } from "../core/pipeline.ts";
 import type { CompanyPatch, CompanyRecord } from "../enrich/enrich.ts";
+import type { SemanticMatch } from "../semantic/match.ts";
 import type { CompanyHints, Profile } from "../types.ts";
 
 export type RunStatus = "running" | "succeeded" | "partial" | "failed";
@@ -160,6 +161,42 @@ export async function saveJobs(
     );
   }
   return { inserted: fresh.map((job) => job.dedupeKey), updated: seen.length };
+}
+
+/**
+ * Work matches for the job drawer, kept next to the rule score so the two can
+ * be compared. A separate table: the board query does not need them.
+ */
+export async function saveSemanticMatches(
+  db: SupabaseClient,
+  userId: string,
+  model: string,
+  rows: { job: ScoredJob; match: SemanticMatch }[],
+): Promise<void> {
+  for (const batch of chunk(rows, 50)) {
+    const saved = check(
+      await db.from("jobs").select("id, dedupe_key").eq("user_id", userId).in("dedupe_key", batch.map(({ job }) => job.dedupeKey)),
+      "read job ids",
+    ) as { id: string; dedupe_key: string }[];
+    const ids = new Map(saved.map((row) => [row.dedupe_key, row.id]));
+    check(
+      await db.from("job_semantic_matches").upsert(
+        batch
+          .filter(({ job }) => ids.has(job.dedupeKey))
+          .map(({ job, match }) => ({
+            job_id: ids.get(job.dedupeKey)!,
+            user_id: userId,
+            rule_score: job.score,
+            similarity: match.similarity,
+            matches: match.matches,
+            model,
+            updated_at: new Date().toISOString(),
+          })),
+        { onConflict: "job_id" },
+      ),
+      "save semantic matches",
+    );
+  }
 }
 
 /** Companies from this run that were never enriched, or not for 30 days. */

@@ -135,6 +135,7 @@ export function ContactFinder({ job, onAddNote }: Props) {
           <strong>Subject:</strong> {draft.subject}
         </p>
         <pre>{draft.body}</pre>
+        <p className="jt-meta">Attach your resume before sending. Email links can&apos;t add it for you.</p>
         <button type="button" className="jt-btn jt-btn-ghost" onClick={() => void copy(`${draft.subject}\n\n${draft.body}`, "draft")}>
           {copied === "draft" ? "Copied" : "Copy email"}
         </button>

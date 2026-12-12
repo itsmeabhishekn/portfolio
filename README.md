@@ -65,6 +65,22 @@ A manual run is refused while another is queued or running, or within 10 minutes
 
 Jobs under `min_score` (40) are hidden by default; the slider shows them.
 
+### Semantic matching
+
+After saving, the crawler pairs lines of each job post with the closest piece of my own work (`src/data/portfolio.ts` highlights and `src/data/case-studies.ts`), up to three pairs per job. The embedding model (`bge-small-en-v1.5`, about 34 MB) runs on the Actions runner, so there is no API key or cost, and no job or resume text is sent to an AI provider.
+
+Results go to `job_semantic_matches` (apply `supabase/migrations/20261212090000_job_semantic_matches.sql` first). The job drawer shows the pairs under "Your relevant work"; `match_score` is unaffected. If this step fails, the run still succeeds and the reason is in `errors.semantic`.
+
+`similarity` is stored for comparison only: on a first sample of 37 jobs it ranked them far worse than the rules above. The useful output is `matches`. To compare with what you did with each job:
+
+```sql
+select j.status, m.rule_score, m.similarity, j.title, m.matches
+from job_semantic_matches m join jobs j on j.id = m.job_id
+order by j.status, m.rule_score desc;
+```
+
+`npm run crawl:dry` prints the pairs without saving anything.
+
 ### Enrichment rules
 
 - **Website / careers page:** taken from the job post (Technopark, JSON-LD, ATS, careers page). Otherwise a DuckDuckGo HTML search, accepted only when the domain matches the company name. DuckDuckGo often answers bots with a check page; the crawler then stops searching for that run and notes it in `errors.enrichment`.

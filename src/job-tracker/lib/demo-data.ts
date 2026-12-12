@@ -1,5 +1,6 @@
 import { addDays } from "@htracker/lib/dates";
-import type { Company, CrawlRun, Job, JobStatus, Profile, StatusChange } from "@job-tracker/lib/types";
+import { DEMO_WORK_MATCHES } from "@job-tracker/lib/demo-work-matches";
+import type { Company, CrawlRun, Job, JobDetails, JobStatus, Profile } from "@job-tracker/lib/types";
 
 /**
  * Sample board for /job-tracker/?demo=1. Companies are fictional and every link
@@ -70,14 +71,14 @@ const ROWS: Row[] = [
     source: "infopark", score: 94, status: "new", seen: 0, posted: 1, deadlineIn: 5,
     skills: ["Node.js", "NestJS", "Kafka", "Redis", "PostgreSQL"],
     reasons: ["Skills: Node.js, NestJS, Kafka, Redis, PostgreSQL (5/5) +35", "Title matches Node.js +15", "Location: Kochi +30", "Experience 3-6 yrs fits +14"],
-    description: "Own NestJS microservices that move order events through Kafka. Redis for hot paths, PostgreSQL as the system of record. You'll set up tracing and help the team move from cron jobs to event-driven workflows.",
+    description: "Own NestJS microservices that move order events through Kafka. Redis for hot paths, PostgreSQL as the system of record. You'll set up tracing and help the team move from cron jobs to event-driven workflows.\n\nWhat we look for:\n• 3+ years building backend services with Node.js and NestJS\n• Event-driven architecture with Kafka: retries, backpressure and failure handling\n• Redis caching and query optimisation on busy endpoints\n• Docker and automated deployments",
   },
   {
     key: "monsoon", title: "Backend Engineer, Platform", location: "Remote, India", mode: "remote", exp: "3-5 years", salary: "₹18-26 LPA",
     source: "ashby", score: 89, status: "new", seen: 0, posted: 2,
     skills: ["TypeScript", "Node.js", "PostgreSQL", "Docker", "AWS"],
     reasons: ["Skills: TypeScript, Node.js, PostgreSQL, Docker (4/5) +30", "AWS is on your learning list +3", "Title matches backend +15", "Remote (India) +30", "Experience 3-5 yrs fits +11"],
-    description: "Build the internal platform APIs other teams deploy on: job queues, rate limiting and per-tenant quotas. TypeScript end to end, PostgreSQL, containers on AWS.",
+    description: "Build the internal platform APIs other teams deploy on: job queues, rate limiting and per-tenant quotas. TypeScript end to end, PostgreSQL, containers on AWS.\n\nWhat we look for:\n• Design REST APIs with clear module boundaries in TypeScript\n• Rate limiting and caching for high-traffic APIs\n• Package and ship services with Docker\n• PostgreSQL schema design, constraints and migrations",
   },
   {
     key: "lagoon", title: "Backend Engineer (TypeScript)", location: "Technopark, Trivandrum", mode: "hybrid", exp: "2-5 years",
@@ -85,14 +86,14 @@ const ROWS: Row[] = [
     skills: ["TypeScript", "Node.js", "MongoDB", "Docker", "AWS"],
     reasons: ["Skills: TypeScript, Node.js, MongoDB, Docker (4/5) +30", "Title matches TypeScript +15", "Location: Trivandrum +30", "Experience 2-5 yrs overlaps +11"],
     notes: "Referral possible through an ex-colleague. Ask about on-call.",
-    description: "Payments reconciliation service: ingest bank files, match transactions, raise exceptions. Idempotency and audit trails matter more than raw throughput here.",
+    description: "Payments reconciliation service: ingest bank files, match transactions, raise exceptions. Idempotency and audit trails matter more than raw throughput here.\n\nWhat we look for:\n• Experience with payment gateways and third-party integrations\n• MongoDB in production, including replication and read performance\n• Authentication and authorisation with JWT\n• Scheduled jobs and notifications",
   },
   {
     key: "harbor", title: "Software Engineer II, Payments API", location: "Remote, India", mode: "remote", exp: "3-6 years", salary: "₹22-30 LPA",
     source: "greenhouse", score: 84, status: "shortlisted", seen: 3, posted: 5, deadlineIn: 6,
     skills: ["Node.js", "PostgreSQL", "Redis", "Kafka", "REST"],
     reasons: ["Skills: Node.js, PostgreSQL, Redis, Kafka, REST (5/5) +35", "Title matches API +10", "Remote (India) +30", "Experience 3-6 yrs fits +9"],
-    description: "Public payments API used by thousands of merchants. Webhooks with retries, idempotency keys, versioned endpoints and a strict p99 budget.",
+    description: "Public payments API used by thousands of merchants. Webhooks with retries, idempotency keys, versioned endpoints and a strict p99 budget.\n\nWhat we look for:\n• Integrated Stripe or a similar payment provider\n• Reduced API latency with Redis or similar caching\n• Asynchronous processing with Kafka or another message queue\n• Enforced data integrity in PostgreSQL with constraints and transactions",
   },
   {
     key: "spice", title: "NestJS Developer", location: "Kakkanad, Kochi", mode: "onsite", exp: "3-5 years",
@@ -100,7 +101,7 @@ const ROWS: Row[] = [
     skills: ["NestJS", "PostgreSQL", "Redis", "Docker"],
     reasons: ["Skills: NestJS, PostgreSQL, Redis, Docker (4/4) +35", "Title matches NestJS +15", "Location: Kochi +30", "Experience 3-5 yrs fits +12"],
     notes: "Round 2 (system design) on Thursday. Revise outbox pattern + idempotent consumers.",
-    description: "Fleet and delivery tracking backend. Driver apps push location updates; you'll design the ingestion path and the dispatch rules engine.",
+    description: "Fleet and delivery tracking backend. Driver apps push location updates; you'll design the ingestion path and the dispatch rules engine.\n\nWhat we look for:\n• Hands-on NestJS: modules, guards, validation\n• Kafka or similar for high-throughput data streams\n• PostgreSQL and Redis in production\n• Experience with logistics or delivery systems is a plus",
   },
   {
     key: "coir", title: "Backend Developer, Node.js", location: "Technopark, Trivandrum", mode: "onsite", exp: "2-4 years",
@@ -115,7 +116,7 @@ const ROWS: Row[] = [
     skills: ["Kafka", "Node.js", "PostgreSQL", "Docker"],
     reasons: ["Skills: Kafka, Node.js, PostgreSQL, Docker (4/4) +35", "Location: Kochi +30", "Experience 4-7 yrs overlaps +15"],
     notes: "Follow-up overdue. Send a short note with the job crawler case study.",
-    description: "Streaming pipeline from product events to the warehouse. Kafka consumers in Node.js, schema evolution, exactly-once-ish delivery and backfills.",
+    description: "Streaming pipeline from product events to the warehouse. Kafka consumers in Node.js, schema evolution, exactly-once-ish delivery and backfills.\n\nWhat we look for:\n• Kafka consumers with retries and backpressure\n• Idempotent processing and de-duplication of incoming records\n• PostgreSQL query tuning\n• Scheduled pipelines with monitoring and partial-failure handling",
   },
   {
     key: "monsoon", title: "Full Stack Engineer (Node + React)", location: "Remote, India", mode: "remote", exp: "4+ years",
@@ -165,7 +166,7 @@ const ROWS: Row[] = [
     source: "cutshort", score: 83, status: "new", seen: 0, posted: 0,
     skills: ["Node.js", "Microservices", "Kafka", "Docker", "MongoDB"],
     reasons: ["Skills: Node.js, Microservices, Kafka, Docker, MongoDB (5/5) +35", "Title matches backend +15", "Remote (India) +30", "Experience 4-8 yrs overlaps +3"],
-    description: "Split a monolith into services behind an API gateway. Kafka between services, MongoDB per service, Docker everywhere.",
+    description: "Split a monolith into services behind an API gateway. Kafka between services, MongoDB per service, Docker everywhere.\n\nWhat we look for:\n• Experience splitting or designing microservices that communicate through events\n• MongoDB replica sets and high availability\n• Containerised deployments with Docker and CI\n• Judgement about when a modular monolith is the better choice",
   },
 ];
 
@@ -201,8 +202,8 @@ export function demoJobs(today: string): Job[] {
   });
 }
 
-/** Description and status history for the job drawer. */
-export function demoJobDetails(job: Job): { description: string; history: StatusChange[] } {
+/** Description, status history and work matches for the job drawer. */
+export function demoJobDetails(job: Job): JobDetails {
   const index = Number(job.id.replace("demo-job-", "")) - 1;
   const row = ROWS[index];
   const seen = job.first_seen_at;
@@ -222,7 +223,7 @@ export function demoJobDetails(job: Job): { description: string; history: Status
     }))
     .reverse();
 
-  return { description: row?.description ?? "", history };
+  return { description: row?.description ?? "", history, workMatches: DEMO_WORK_MATCHES[job.id] ?? [] };
 }
 
 export function demoRuns(today: string): CrawlRun[] {

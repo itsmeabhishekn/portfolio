@@ -26,19 +26,24 @@ export function domainOf(url: string | null | undefined): string {
   }
 }
 
-/**
- * The name people actually use: "ATEAM INFOSOFT SOLUTIONS PRIVATE LIMITED" ->
- * "Ateam Infosoft Solutions". Exact-phrase searches on the legal name miss
- * most profiles and posts.
- */
-export function searchName(legalName: string): string {
+/** The company name without legal suffixes or bracketed extras, casing untouched ("UST" stays "UST"). */
+function tradeName(legalName: string): string {
   const stripped = legalName
     .replace(/\(.*?\)/g, " ")
     .replace(/\b(private|pvt\.?|limited|ltd\.?|llp|llc|inc\.?|incorporated|corp\.?|gmbh|plc)\b\.?/gi, " ")
     .replace(/[,.]+\s*$/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  const name = stripped || legalName.trim();
+  return stripped || legalName.trim();
+}
+
+/**
+ * The name people actually use: "ATEAM INFOSOFT SOLUTIONS PRIVATE LIMITED" ->
+ * "Ateam Infosoft Solutions". Exact-phrase searches on the legal name miss
+ * most profiles and posts.
+ */
+export function searchName(legalName: string): string {
+  const name = tradeName(legalName);
   // ALL CAPS reads like a shout and matches nothing better: title-case it.
   return name === name.toUpperCase() ? name.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : name;
 }
@@ -199,22 +204,23 @@ export function emailGuesses(name: string, domain: string): EmailGuess[] {
     .filter(({ email }) => (seen.has(email) ? false : (seen.add(email), true)));
 }
 
-/** A short cold email. Short gets read; the links do the selling. */
+/**
+ * A short cold email, written for HR rather than engineers: plain words, one
+ * ask. The resume goes as an attachment (mailto can't add it), so no links to it.
+ */
 export function outreachEmail(job: Pick<Job, "title" | "source_url">, companyName: string, recipientName: string) {
   const first = parseName(recipientName)?.first;
   const greeting = first ? `Hi ${first[0].toUpperCase()}${first.slice(1)},` : "Hi,";
-  const subject = `${job.title} at ${companyName}: ${site.name}, backend engineer`;
+  const company = tradeName(companyName);
+  const subject = `Application for ${job.title}: ${site.name}, 3+ years of experience`;
   const body = [
     greeting,
     "",
-    `I saw the ${job.title} opening at ${companyName}${job.source_url ? ` (${job.source_url})` : ""} and wanted to reach out directly.`,
+    `I came across the ${job.title} opening at ${company}${job.source_url ? ` (${job.source_url})` : ""} and would like to apply.`,
     "",
-    "I'm a backend engineer with 3+ years across three product companies, building Node.js and NestJS services: Kafka event flows, Redis caching (~30% lower API latency), payment integrations and Dockerized deployments.",
+    "I'm a backend developer with 3+ years of experience across three product companies, working mainly with Node.js and NestJS. I've also worked on React and Angular projects. My resume is attached with the details.",
     "",
-    `Case studies of systems I've built, with live demos: ${site.url}/#projects`,
-    `Resume: ${site.url}${site.resumeHref}`,
-    "",
-    "Would you be open to a short call, or could you point me to the right person on the hiring team?",
+    "If my profile looks like a fit, I'd be glad to set up a call. If someone else handles this role, I'd appreciate it if you could forward this to them.",
     "",
     "Thanks,",
     site.name,

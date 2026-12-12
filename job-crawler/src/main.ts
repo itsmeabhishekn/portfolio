@@ -15,6 +15,7 @@ import {
   loadProfile,
   runOwner,
   saveJobs,
+  saveSemanticMatches,
   startRun,
   updateCompany,
   type RunSummary,
@@ -23,11 +24,15 @@ import { DEFAULT_PROFILE } from "./default-profile.ts";
 import { enrichCompany, isSearchBlocked, SEARCH_BLOCKED_MESSAGE } from "./enrich/enrich.ts";
 import { createPoliteFetcher } from "./http/polite-fetch.ts";
 import { addDays, istDay } from "./parse/dates.ts";
+import { createLocalEmbedder, EMBEDDING_MODEL } from "./semantic/embedder.ts";
+import { loadEvidence } from "./semantic/evidence.ts";
+import { matchJobs, type SemanticMatch } from "./semantic/match.ts";
 import { selectAdapters } from "./sources/index.ts";
 import { describeError } from "./errors.ts";
 import type { CrawlContext, Profile, RawJob, SourceAdapter } from "./types.ts";
 
 const SOURCE_TIMEOUT_MS = 8 * 60_000;
+const SEMANTIC_TIMEOUT_MS = 5 * 60_000;
 const ENRICH_LIMIT = 20;
 
 const log = (message: string) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${message}`);
@@ -68,6 +73,23 @@ async function runSources(adapters: SourceAdapter[], ctx: CrawlContext): Promise
       }
     }),
   );
+}
+
+async function semanticMatches(jobs: ScoredJob[]): Promise<{ job: ScoredJob; match: SemanticMatch }[]> {
+  const started = Date.now();
+  const matches = await matchJobs(jobs, await loadEvidence(), await createLocalEmbedder());
+  const rows = jobs.flatMap((job, i) => (matches[i] ? [{ job, match: matches[i] }] : []));
+  log(`semantic: matched ${rows.length} of ${jobs.length} jobs in ${Math.round((Date.now() - started) / 1000)}s`);
+  return rows;
+}
+
+function printSemantic(rows: { job: ScoredJob; match: SemanticMatch }[]) {
+  for (const { job, match } of [...rows].sort((a, b) => b.job.score - a.job.score)) {
+    console.log(`\n${job.score}  ${match.similarity.toFixed(3)}  ${job.title} (${job.company})`);
+    for (const { asks, source, evidence } of match.matches) {
+      console.log(`    asks: ${asks.replace(/\s+/g, " ")}\n    you:  ${source}: ${evidence.slice(0, 120)}`);
+    }
+  }
 }
 
 function printJobs(jobs: ScoredJob[], minScore: number) {
@@ -123,6 +145,7 @@ async function main() {
 
     if (dryRun || !db || !userId || !runId) {
       printJobs(jobs, profile.min_score);
+      printSemantic(await withTimeout(semanticMatches(jobs), SEMANTIC_TIMEOUT_MS, "semantic matching"));
       console.log(JSON.stringify({ sourceStats, errors }, null, 2));
       return;
     }
@@ -150,6 +173,15 @@ async function main() {
       log(`enriched ${targets.length} companies`);
     } catch (error) {
       errors.enrichment = describeError(error);
+    }
+
+    // Shown in the job drawer. Never changes scores and never fails the run.
+    try {
+      const rows = await withTimeout(semanticMatches(jobs), SEMANTIC_TIMEOUT_MS, "semantic matching");
+      await saveSemanticMatches(db, userId, EMBEDDING_MODEL, rows);
+    } catch (error) {
+      errors.semantic = describeError(error);
+      log(`semantic: FAILED: ${errors.semantic}`);
     }
 
     const failed = results.filter((r) => r.error).length;

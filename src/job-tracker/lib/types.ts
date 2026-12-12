@@ -119,6 +119,12 @@ export type Profile = {
   lookback_days: number;
 };
 
+/** A line of the job post and the closest piece of my own work (job_semantic_matches.matches). */
+export type WorkMatch = { asks: string; source: string; evidence: string };
+
+/** Loaded when the drawer opens; not part of the board query. */
+export type JobDetails = { description: string; history: StatusChange[]; workMatches: WorkMatch[] };
+
 export type StatusChange = {
   id: number;
   from_status: JobStatus | null;

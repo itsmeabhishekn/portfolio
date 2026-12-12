@@ -6,15 +6,15 @@ import { getSupabase } from "@/lib/supabase/client";
 import { ContactFinder } from "@job-tracker/components/ContactFinder";
 import { ScoreChip } from "@job-tracker/components/JobCard";
 import { shortDate, sourceLabel } from "@job-tracker/lib/board";
-import { STATUSES, STATUS_LABELS, type Job, type JobStatus, type StatusChange } from "@job-tracker/lib/types";
+import { STATUSES, STATUS_LABELS, type Job, type JobDetails, type JobStatus, type StatusChange, type WorkMatch } from "@job-tracker/lib/types";
 
 type Props = {
   job: Job;
   today: string;
   onClose: () => void;
   onUpdate: (patch: Partial<Pick<Job, "status" | "notes" | "follow_up_date" | "applied_date">>) => Promise<boolean>;
-  /** Demo mode: supplies description and history instead of Supabase. */
-  loadDetails?: (job: Job) => { description: string; history: StatusChange[] };
+  /** Demo mode: supplies these instead of Supabase. */
+  loadDetails?: (job: Job) => JobDetails;
 };
 
 const hostOf = (url: string) => {
@@ -30,22 +30,27 @@ export function JobDrawer({ job, today, onClose, onUpdate, loadDetails }: Props)
   const local = useMemo(() => loadDetails?.(job) ?? null, [loadDetails, job]);
   const [fetchedDescription, setDescription] = useState<string | null>(null);
   const [fetchedHistory, setHistory] = useState<StatusChange[]>([]);
+  const [fetchedMatches, setWorkMatches] = useState<WorkMatch[]>([]);
   const description = local ? local.description : fetchedDescription;
   const history = local ? local.history : fetchedHistory;
+  const workMatches = local ? local.workMatches : fetchedMatches;
   const [notes, setNotes] = useState(job.notes ?? "");
   const [saved, setSaved] = useState<"" | "saving" | "saved">("");
 
-  // Description and history are not in the board query; fetch them per job.
+  // Not in the board query; fetched per job. No work matches is normal: a short
+  // post, a job from before the matcher, or the table not created yet.
   useEffect(() => {
     if (!supabase || loadDetails) return;
     let alive = true;
     void Promise.all([
       supabase.from("jobs").select("description").eq("id", job.id).single(),
       supabase.from("job_status_history").select("id, from_status, to_status, changed_at").eq("job_id", job.id).order("changed_at", { ascending: false }),
-    ]).then(([desc, hist]) => {
+      supabase.from("job_semantic_matches").select("matches").eq("job_id", job.id).maybeSingle(),
+    ]).then(([desc, hist, work]) => {
       if (!alive) return;
       setDescription((desc.data?.description as string | null) ?? "");
       setHistory((hist.data ?? []) as StatusChange[]);
+      setWorkMatches((work.data?.matches ?? []) as WorkMatch[]);
     });
     return () => {
       alive = false;
@@ -175,6 +180,27 @@ export function JobDrawer({ job, today, onClose, onUpdate, loadDetails }: Props)
             </p>
           ) : null}
         </section>
+
+        {workMatches.length > 0 ? (
+          <section className="jt-drawer-section">
+            <h3>Your relevant work</h3>
+            <ul className="jt-work">
+              {workMatches.map((match) => (
+                <li key={match.evidence}>
+                  <p className="jt-work-asks">
+                    <span className="jt-work-label">They ask</span>
+                    {match.asks}
+                  </p>
+                  <p>
+                    <span className="jt-work-label">{match.source}</span>
+                    {match.evidence}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <p className="jt-meta">Paired automatically by meaning. Some pairs are loose, so check before you use one.</p>
+          </section>
+        ) : null}
 
         <section className="jt-drawer-section jt-company">
           <h3>

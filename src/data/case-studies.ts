@@ -140,7 +140,7 @@ export const caseStudies: CaseStudy[] = [
     facts: [
       { value: "8", label: "sources: job boards, ATS APIs, careers pages" },
       { value: "2s", label: "minimum gap per domain; robots.txt honoured" },
-      { value: "07:00", label: "IST daily run, plus on-demand trigger" },
+      { value: "03:00", label: "IST daily run, plus on-demand trigger" },
       { value: "49", label: "crawler tests on parsers, scoring, fetching" },
     ],
     links: { demo: "/job-tracker/?demo=1", live: "/job-tracker/" },
@@ -150,7 +150,7 @@ export const caseStudies: CaseStudy[] = [
       {
         label: "Trigger",
         nodes: [
-          { name: "GitHub Actions cron", detail: "01:30 UTC daily; one run at a time" },
+          { name: "GitHub Actions", detail: "Started by Supabase pg_cron at 03:00 IST; one run at a time" },
           { name: "“Run crawl now”", detail: "Board → Edge Function → workflow_dispatch with a run id" },
         ],
       },

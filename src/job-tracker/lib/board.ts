@@ -76,10 +76,16 @@ export function summarize(jobs: Job[], today: string) {
   };
 }
 
+/** Cities that posts spell two ways. */
+const SAME_PLACE = [
+  ["bangalore", "bengaluru"],
+  ["gurgaon", "gurugram"],
+];
+
 export function filterJobs(jobs: Job[], filters: Filters, today: string, ignoreStatus = false): Job[] {
   const needle = filters.search.trim().toLowerCase();
   const location = filters.location.trim().toLowerCase();
-  const places = /^(bangalore|bengaluru)$/.test(location) ? ["bangalore", "bengaluru"] : [location];
+  const places = SAME_PLACE.find((names) => names.includes(location)) ?? [location];
   const postedFrom = filters.postedWithin ? addDays(today, -filters.postedWithin) : null;
   return jobs.filter((job) => {
     if (!ignoreStatus && filters.status !== "all" && job.status !== filters.status) return false;

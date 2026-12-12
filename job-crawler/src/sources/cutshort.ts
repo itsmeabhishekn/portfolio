@@ -1,14 +1,14 @@
+import { openNewestFirst } from "../core/newest-first.ts";
 import { matchesKeyword } from "../core/relevance.ts";
-import { isFresh } from "../parse/dates.ts";
+import { otherStack } from "../core/score.ts";
 import { extractJobPostings } from "../parse/html.ts";
 import { jobPostingToRaw } from "../parse/jobposting.ts";
 import { canonicalPlace, locationInfo } from "../parse/location.ts";
-import type { CrawlContext, Profile, RawJob, SourceAdapter } from "../types.ts";
+import type { CrawlContext, Profile, SourceAdapter } from "../types.ts";
 
 // Cutshort's public jobs sitemap. robots.txt allows /job/ pages (it blocks
 // /view/j/, /vj/ and /apply/, which we never request).
 const SITEMAP_URL = "https://cutshort.io/sitemap_jobs.xml";
-const MAX_DETAILS = 100;
 
 export type SitemapEntry = { url: string; lastmod?: string };
 
@@ -43,24 +43,20 @@ export const cutshort: SourceAdapter = {
   label: "Cutshort",
   async fetchJobs(ctx: CrawlContext) {
     const xml = await ctx.http.text(SITEMAP_URL, { headers: { Accept: "application/xml" } });
-    const candidates = parseSitemap(xml)
+    // The sitemap runs from newest to oldest. lastmod is no help: years-old
+    // posts are touched every week.
+    const urls = parseSitemap(xml)
       .filter((entry) => !entry.lastmod || entry.lastmod.slice(0, 10) >= ctx.since)
-      .filter((entry) => slugLooksRelevant(entry.url, ctx.profile))
-      .sort((a, b) => (b.lastmod ?? "").localeCompare(a.lastmod ?? ""))
-      .slice(0, MAX_DETAILS);
-    ctx.log(`cutshort: ${candidates.length} candidate pages from the sitemap`);
-
-    const jobs: RawJob[] = [];
-    for (const { url } of candidates) {
-      try {
-        const html = await ctx.http.text(url);
-        const ld = extractJobPostings(html)[0];
-        const job = ld ? jobPostingToRaw(ld, "cutshort", url) : null;
-        if (job && isFresh(job, ctx.since, ctx.today)) jobs.push(job);
-      } catch (error) {
-        ctx.log(`cutshort: ${url}: ${(error as Error).message}`);
-      }
-    }
-    return jobs;
+      .map((entry) => entry.url)
+      .filter((url) => slugLooksRelevant(url, ctx.profile) && !otherStack(slugWords(url), ctx.profile));
+    return openNewestFirst(
+      urls,
+      async (url) => {
+        const ld = extractJobPostings(await ctx.http.text(url))[0];
+        return ld ? jobPostingToRaw(ld, "cutshort", url) : null;
+      },
+      ctx,
+      "cutshort",
+    );
   },
 };

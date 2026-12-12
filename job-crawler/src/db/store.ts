@@ -3,6 +3,7 @@ import type { Unfit } from "../core/fit-rules.ts";
 import type { ScoredJob } from "../core/pipeline.ts";
 import type { CompanyPatch, CompanyRecord } from "../enrich/enrich.ts";
 import type { SemanticMatch } from "../semantic/match.ts";
+import { addDays } from "../parse/dates.ts";
 import type { CompanyHints, Profile } from "../types.ts";
 
 export type RunStatus = "running" | "succeeded" | "partial" | "failed";
@@ -162,6 +163,50 @@ export async function saveJobs(
     );
   }
   return { inserted: fresh.map((job) => job.dedupeKey), updated: seen.length };
+}
+
+/** True if a crawl finished in the last `hours`; the backup run then has nothing to do. */
+export async function hasRecentCrawl(db: SupabaseClient, userId: string, hours: number): Promise<boolean> {
+  const since = new Date(Date.now() - hours * 3_600_000).toISOString();
+  const rows = check(
+    await db
+      .from("crawl_runs")
+      .select("id")
+      .eq("user_id", userId)
+      .in("status", ["succeeded", "partial"])
+      .gte("finished_at", since)
+      .limit(1),
+    "look for a recent crawl",
+  ) as { id: string }[];
+  return rows.length > 0;
+}
+
+/**
+ * Delete old jobs you never touched: still in New, no notes, no follow-up, not
+ * moved back from "Not a fit". Every job stays at least three days so you get
+ * to see it. A job without a posted date goes once sites stop listing it;
+ * deleting it earlier would bring it back as new.
+ */
+export async function deleteOldJobs(db: SupabaseClient, userId: string, today: string, keepDays: number): Promise<number> {
+  const untouched = () =>
+    db
+      .from("jobs")
+      .delete()
+      .eq("user_id", userId)
+      .eq("status", "new")
+      .eq("unfit_auto", false)
+      .or("notes.is.null,notes.eq.")
+      .is("follow_up_date", null);
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const dated = check(
+    await untouched().lt("posted_date", addDays(today, -keepDays)).lt("first_seen_at", daysAgo(3)).select("id"),
+    "delete old jobs",
+  ) as { id: string }[];
+  const undated = check(
+    await untouched().is("posted_date", null).lt("last_seen_at", daysAgo(keepDays)).select("id"),
+    "delete old undated jobs",
+  ) as { id: string }[];
+  return dated.length + undated.length;
 }
 
 /**

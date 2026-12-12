@@ -183,6 +183,9 @@ export function Toolbar(props: Props) {
           <option value="Kochi" />
           <option value="Trivandrum" />
           <option value="Bengaluru" />
+          <option value="Gurugram" />
+          <option value="Pune" />
+          <option value="Hyderabad" />
           <option value="Remote" />
         </datalist>
         {/* Age and score only sort out New jobs, so they do nothing in "Not a fit". */}

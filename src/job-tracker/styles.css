@@ -1008,7 +1008,8 @@
   font-size: 0.9375rem;
 }
 
-.jt-dialog-comment textarea {
+.jt-dialog-comment textarea,
+.jt-dialog-comment input {
   box-sizing: border-box;
   width: 100%;
   padding: 0.5rem 0.6rem;

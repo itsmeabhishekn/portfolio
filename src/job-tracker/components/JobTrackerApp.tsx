@@ -11,6 +11,7 @@ import { signInWithGoogle, useAuthSession } from "@/lib/supabase/auth";
 import { getSupabase } from "@/lib/supabase/client";
 import { isConfigured } from "@/lib/supabase/config";
 import { dayKey } from "@htracker/lib/dates";
+import { CrawlDialog } from "@job-tracker/components/CrawlDialog";
 import { JobBoard } from "@job-tracker/components/JobBoard";
 import { JobDrawer } from "@job-tracker/components/JobDrawer";
 import { JobTable } from "@job-tracker/components/JobTable";
@@ -43,6 +44,7 @@ export function JobTrackerApp() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** The job whose "not a fit" form is open. */
   const [unfitId, setUnfitId] = useState<string | null>(null);
+  const [crawlOpen, setCrawlOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [today, setToday] = useState(() => dayKey());
   const [now, setNow] = useState(() => Date.now());
@@ -254,12 +256,12 @@ export function JobTrackerApp() {
     return true;
   }
 
-  async function runCrawl() {
+  async function runCrawl(days: number) {
     if (blockedByDemo()) return;
     if (!supabase) return;
     setBusy(true);
     setMessage("");
-    const { data, error } = await supabase.functions.invoke("job-crawl-trigger", { method: "POST" });
+    const { data, error } = await supabase.functions.invoke("job-crawl-trigger", { method: "POST", body: { days } });
     setBusy(false);
     if (error) {
       let detail = error.message;
@@ -337,7 +339,7 @@ export function JobTrackerApp() {
               <button
                 className="app-tool is-strong"
                 type="button"
-                onClick={() => void runCrawl()}
+                onClick={() => setCrawlOpen(true)}
                 disabled={busy || crawlActive}
                 title="Crawl every source now and update the listing"
               >
@@ -455,7 +457,7 @@ export function JobTrackerApp() {
               <section className="jt-empty">
                 <h2>No jobs yet</h2>
                 <p>
-                  The crawler runs every morning at 7:00 IST. Press <strong>Run crawl now</strong> to fetch jobs immediately, or load
+                  The crawler runs every morning at 3:00 IST. Press <strong>Run crawl now</strong> to fetch jobs immediately, or load
                   the demo rows from <code>supabase/seed/job_tracker_demo.sql</code>.
                 </p>
               </section>
@@ -501,6 +503,14 @@ export function JobTrackerApp() {
                 error={message}
                 onClose={() => setUnfitId(null)}
                 onSave={(patch) => updateJob(unfitJob.id, patch)}
+              />
+            ) : null}
+
+            {crawlOpen ? (
+              <CrawlDialog
+                defaultDays={profile.lookback_days}
+                onClose={() => setCrawlOpen(false)}
+                onRun={(days) => void runCrawl(days)}
               />
             ) : null}
 

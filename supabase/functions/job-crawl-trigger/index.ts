@@ -16,6 +16,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const STALE_QUEUED_MINUTES = 30;
 const MIN_MINUTES_BETWEEN_RUNS = 10;
+const MAX_DAYS = 60;
 
 function corsHeaders(origin: string | null): Record<string, string> {
   const allowed = (Deno.env.get("ALLOWED_ORIGINS") ?? "")
@@ -38,6 +39,13 @@ Deno.serve(async (req) => {
 
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply(405, { error: "POST only" });
+
+  // Optional {"days": 10}: how old a post may be, for this run only.
+  const body = await req.json().catch(() => null);
+  const days = body?.days;
+  if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > MAX_DAYS)) {
+    return reply(400, { error: `days must be a whole number from 1 to ${MAX_DAYS}.` });
+  }
 
   const url = Deno.env.get("SUPABASE_URL")!;
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -101,7 +109,7 @@ Deno.serve(async (req) => {
       "X-GitHub-Api-Version": "2022-11-28",
       "User-Agent": "job-tracker-trigger",
     },
-    body: JSON.stringify({ ref, inputs: { run_id: created.id } }),
+    body: JSON.stringify({ ref, inputs: { run_id: created.id, ...(days === undefined ? {} : { days: String(days) }) } }),
   });
 
   if (!dispatch.ok) {

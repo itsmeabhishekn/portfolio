@@ -1,17 +1,30 @@
 # Daily job crawl for /job-tracker. Writes to Supabase with the service role key.
 #
-# Runs at 01:30 UTC = 07:00 IST. GitHub may start scheduled runs a few
-# minutes late. "Run crawl now" on the board starts it via workflow_dispatch
-# (through the job-crawl-trigger Edge Function) and passes the crawl_runs id.
+# Started three ways:
+#   1. Supabase pg_cron sends a workflow_dispatch at 03:00 IST, and a backup at
+#      05:30 IST that does nothing if a crawl finished in the 6 hours before
+#      (supabase/migrations/20261213110000_job_crawl_schedule.sql).
+#   2. "Run crawl now" on the board (job-crawl-trigger Edge Function).
+#   3. GitHub's own schedule below, as a last resort. GitHub has started it 11
+#      to 15 hours late, so it must not be the main trigger. It does nothing if
+#      a crawl finished in the 18 hours before.
 name: job-crawl
 
 on:
   schedule:
-    - cron: "30 1 * * *"
+    - cron: "47 21 * * *"
   workflow_dispatch:
     inputs:
       run_id:
         description: "crawl_runs.id created by the Run crawl now button (leave empty for a normal run)"
+        required: false
+        default: ""
+      days:
+        description: "Only posts from the last N days, 1 to 60 (empty: the value in Settings)"
+        required: false
+        default: ""
+      skip_if_crawled_within_hours:
+        description: "Do nothing if a crawl finished this recently (empty: always run)"
         required: false
         default: ""
 
@@ -25,7 +38,7 @@ permissions:
 jobs:
   crawl:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: job-crawler
@@ -59,3 +72,5 @@ jobs:
           JOB_TRACKER_USER_ID: ${{ secrets.JOB_TRACKER_USER_ID }}
           CRAWL_CONTACT: ${{ vars.CRAWL_CONTACT }}
           CRAWL_RUN_ID: ${{ inputs.run_id }}
+          LOOKBACK_DAYS: ${{ inputs.days }}
+          SKIP_IF_CRAWLED_WITHIN_HOURS: ${{ github.event_name == 'schedule' && '18' || inputs.skip_if_crawled_within_hours }}

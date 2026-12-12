@@ -19,6 +19,18 @@ const OFF_TRACK_TITLE =
 // Skills too broad to prove the title is in your lane.
 const GENERIC_SKILLS = new Set(["JavaScript", "REST", "Microservices", "SQL"]);
 
+/**
+ * "Java Full Stack" or "QA Engineer" lists your skills in passing, but the job
+ * is another specialism. Returns that specialism unless the title also names
+ * your stack. Job boards use it to skip such posts without opening them.
+ */
+export function otherStack(title: string, profile: Pick<Profile, "core_skills">): string | null {
+  const other = title.match(OFF_TRACK_TITLE)?.[0];
+  if (!other) return null;
+  const core = new Set(profile.core_skills.map(canonicalSkill));
+  return extractSkills(title).some((s) => core.has(s) && !GENERIC_SKILLS.has(s)) ? null : other.trim();
+}
+
 const titleCase = (place: string) => place.replace(/\b\w/g, (c) => c.toUpperCase());
 
 export function scoreSkills(job: Pick<RawJob, "title" | "skills" | "description">, profile: Profile) {
@@ -55,13 +67,10 @@ export function scoreSkills(job: Pick<RawJob, "title" | "skills" | "description"
     reasons.push(`Title matches "${keyword}" +${WEIGHTS.title}`);
   }
 
-  // "Java Full Stack" or "QA Engineer" lists your skills in passing, but the
-  // job is another specialism. Penalise unless the title also names your stack.
-  const offTrack = job.title.match(OFF_TRACK_TITLE)?.[0];
-  const titleSkills = extractSkills(job.title);
-  if (offTrack && !titleSkills.some((s) => core.has(s) && !GENERIC_SKILLS.has(s))) {
+  const offTrack = otherStack(job.title, profile);
+  if (offTrack) {
     points -= OFF_TRACK_PENALTY;
-    reasons.push(`Title points to ${offTrack.trim()}, not your stack -${OFF_TRACK_PENALTY}`);
+    reasons.push(`Title points to ${offTrack}, not your stack -${OFF_TRACK_PENALTY}`);
   }
   return { points, reasons, skills };
 }

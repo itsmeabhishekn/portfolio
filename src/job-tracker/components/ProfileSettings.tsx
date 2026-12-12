@@ -124,8 +124,8 @@ export function ProfileSettings({ profile, onClose, onSave }: Props) {
               <input type="number" min={0} max={100} value={minScore} onChange={(e) => setMinScore(Number(e.target.value))} />
             </label>
             <label>
-              Look back (days)
-              <input type="number" min={1} max={90} value={lookback} onChange={(e) => setLookback(Number(e.target.value))} />
+              Posts from the last (days)
+              <input type="number" min={1} max={60} value={lookback} onChange={(e) => setLookback(Number(e.target.value))} />
             </label>
           </div>
           <label>

@@ -82,6 +82,8 @@ export type CrawlContext = {
   since: string;
   /** Today in IST (YYYY-MM-DD). */
   today: string;
+  /** Epoch ms: stop opening pages after this and return what you have. */
+  stopAt: number;
   log: (message: string) => void;
   /** A part of the source failed or was skipped (one company, one page). Saved in crawl_runs.errors. */
   warn: (message: string) => void;

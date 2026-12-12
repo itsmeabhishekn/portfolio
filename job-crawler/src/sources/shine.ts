@@ -1,16 +1,16 @@
+import { openNewestFirst } from "../core/newest-first.ts";
 import { matchesKeyword } from "../core/relevance.ts";
-import { isFresh } from "../parse/dates.ts";
+import { otherStack } from "../core/score.ts";
 import { extractJobPostings } from "../parse/html.ts";
 import { jobPostingToRaw } from "../parse/jobposting.ts";
 import { canonicalPlace, locationInfo } from "../parse/location.ts";
 import { extractSkills } from "../parse/skills.ts";
-import type { CrawlContext, Profile, RawJob, SourceAdapter } from "../types.ts";
+import type { CrawlContext, Profile, SourceAdapter } from "../types.ts";
 import { parseSitemap } from "./cutshort.ts";
 
 // Shine's public job sitemaps (about 19 files of 10,000 URLs), then the
 // JobPosting JSON-LD on each job page. robots.txt allows both.
 const INDEX_URL = "https://www.shine.com/index-all-sitemap.xml";
-const MAX_DETAILS = 100;
 
 export function jobSitemaps(indexXml: string): string[] {
   return [...indexXml.matchAll(/<loc>\s*([^<\s]*\/all_jd[^<\s]*\.xml)\s*<\/loc>/g)].map((match) => match[1]);
@@ -29,7 +29,7 @@ export function shineSlugWords(url: string): string {
  */
 export function shineSlugFits(url: string, profile: Profile): boolean {
   const words = shineSlugWords(url);
-  if (!matchesKeyword(words, profile.keywords)) return false;
+  if (!matchesKeyword(words, profile.keywords) || otherStack(words, profile)) return false;
   const info = locationInfo(words);
   const wanted = new Set(profile.locations.map(canonicalPlace));
   if (info.places.some((place) => wanted.has(place)) || (profile.remote_ok && info.remote)) return true;
@@ -55,20 +55,15 @@ export const shine: SourceAdapter = {
         ctx.warn(`${sitemap}: ${(error as Error).message}`);
       }
     }
-    // Ids only go up, so the highest are the newest posts.
-    const candidates = [...urls].sort((a, b) => jobId(b) - jobId(a)).slice(0, MAX_DETAILS);
-    ctx.log(`shine: opening ${candidates.length} of ${urls.size} matching pages`);
-
-    const jobs: RawJob[] = [];
-    for (const url of candidates) {
-      try {
+    // Ids only go up, so this is newest first.
+    return openNewestFirst(
+      [...urls].sort((a, b) => jobId(b) - jobId(a)),
+      async (url) => {
         const ld = extractJobPostings(await ctx.http.text(url))[0];
-        const job = ld ? jobPostingToRaw(ld, "shine", url) : null;
-        if (job && isFresh(job, ctx.since, ctx.today)) jobs.push(job);
-      } catch (error) {
-        ctx.log(`shine: ${url}: ${(error as Error).message}`);
-      }
-    }
-    return jobs;
+        return ld ? jobPostingToRaw(ld, "shine", url) : null;
+      },
+      ctx,
+      "shine",
+    );
   },
 };

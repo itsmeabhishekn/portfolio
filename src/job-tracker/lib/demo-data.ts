@@ -277,7 +277,7 @@ export function demoProfile(): Profile {
     keywords: ["node", "nodejs", "nestjs", "typescript", "backend", "full stack", "mern"],
     core_skills: ["Node.js", "NestJS", "TypeScript", "JavaScript", "Express", "Kafka", "Redis", "Docker", "MongoDB", "PostgreSQL", "Microservices", "REST"],
     learning_skills: ["React", "Next.js", "AWS"],
-    locations: ["Kochi", "Trivandrum", "Bengaluru"],
+    locations: ["Kochi", "Trivandrum", "Bengaluru", "Gurugram", "Pune", "Hyderabad"],
     remote_ok: true,
     exp_min: 3,
     exp_max: 6,
@@ -289,6 +289,6 @@ export function demoProfile(): Profile {
     ],
     sources: ["infopark", "technopark", "cutshort", "instahyre", "shine", "himalayas", "greenhouse", "lever", "ashby", "careers"],
     min_score: 55,
-    lookback_days: 21,
+    lookback_days: 6,
   };
 }

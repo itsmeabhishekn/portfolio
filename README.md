@@ -8,10 +8,10 @@ Next.js static export served from S3 + CloudFront (`npm run deploy:s3`). Private
 
 ## Job tracker
 
-Every morning at 07:00 IST a crawler looks for new jobs that fit the search profile, scores them, adds company details, and puts them on a Kanban board at `/job-tracker/`.
+Every morning at 03:00 IST a crawler looks for new jobs that fit the search profile, scores them, adds company details, and puts them on a Kanban board at `/job-tracker/`.
 
 ```
-GitHub Actions (cron 01:30 UTC, or "Run crawl now")
+GitHub Actions (started by Supabase pg_cron at 03:00 IST, or "Run crawl now")
   └─ job-crawler/ (Node, TypeScript)
        sources ─► filter + score + dedupe ─► Supabase (service role) ─► enrich companies
                                                    │
@@ -19,7 +19,7 @@ GitHub Actions (cron 01:30 UTC, or "Run crawl now")
   └─ "Run crawl now" ─► Edge Function job-crawl-trigger ─► GitHub workflow_dispatch
 ```
 
-**Why GitHub Actions and not a Supabase Edge Function for the crawl:** a polite crawl (robots.txt, 2 s between requests per domain) across ten sources takes several minutes, longer than an Edge Function may run. The site is a static export, so it has no server of its own. The EC2 free-tier box already runs squat-api and Postgres. Actions is free here (private repo: 2,000 min/month; a run takes about 3–6 min). No source needs a browser, so Playwright is not installed. Only the small "Run crawl now" trigger runs as an Edge Function, because the browser must never hold a GitHub token.
+**Why GitHub Actions and not a Supabase Edge Function for the crawl:** a polite crawl (robots.txt, 2 s between requests per domain) across ten sources takes several minutes, longer than an Edge Function may run. The site is a static export, so it has no server of its own. The EC2 free-tier box already runs squat-api and Postgres. Actions is free here (public repo, standard runners). No source needs a browser, so Playwright is not installed. Only the small "Run crawl now" trigger runs as an Edge Function, because the browser must never hold a GitHub token.
 
 ### Setup (once)
 
@@ -42,11 +42,12 @@ GitHub Actions (cron 01:30 UTC, or "Run crawl now")
    npx supabase functions deploy job-crawl-trigger
    ```
    Optional secrets: `GITHUB_WORKFLOW` (default `job-crawl.yml`), `GITHUB_REF` (default `main`).
-5. **Site.** No new env vars: the page uses the existing `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `NEXT_PUBLIC_HTRACKER_ALLOWED_EMAIL`. Deploy as usual with `npm run deploy:s3`.
+5. **Morning schedule.** Follow the comment at the top of `supabase/migrations/20261213110000_job_crawl_schedule.sql`: store the GitHub token in Supabase Vault, then run the file.
+6. **Site.** No new env vars: the page uses the existing `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `NEXT_PUBLIC_HTRACKER_ALLOWED_EMAIL`. Deploy as usual with `npm run deploy:s3`.
 
 ### How the daily run works
 
-1. `.github/workflows/job-crawl.yml` runs at 01:30 UTC (GitHub can start it a few minutes late), or when the board's button dispatches it with a `run_id`.
+1. Supabase `pg_cron` starts `.github/workflows/job-crawl.yml` at 03:00 IST. A backup at 05:30 does nothing if a crawl already finished. GitHub's own schedule is only a last resort: it has started 11 to 15 hours late. The board's button dispatches the same workflow with a `run_id` and, optionally, `days`.
 2. `job-crawler/src/main.ts` loads your row from `job_profile` and marks the `crawl_runs` row `running`.
 3. All enabled adapters run in parallel. Every request goes through `src/http/polite-fetch.ts`: it checks robots.txt, waits 2 s between requests to the same domain, and sends an honest User-Agent (`job-tracker-bot/1.0`). If robots.txt disallows a URL, or a site answers 403/429, the source (or that company) is skipped and recorded in `crawl_runs.errors`. One failing source never stops the run.
 4. Jobs are filtered (excluded companies, irrelevant titles, other cities), scored, and deduped on `normalised company | title | location`. New jobs are inserted. Known jobs only get crawler-owned fields refreshed, so **your status, notes, applied and follow-up dates are never overwritten**.
@@ -72,6 +73,10 @@ select title, unfit_reasons, unfit_comment from jobs where unfit_auto and status
 ```
 
 A manual run is refused while another is queued or running, or within 10 minutes of the last one. A run GitHub never picked up is marked failed after 30 minutes.
+
+**What gets opened.** Listings are filtered by title, stack and city before any job page is opened. Cutshort, Shine and Instahyre are then read from newest to oldest, stopping after 8 posts in a row that are too old. Each source stops opening pages after 15 minutes and keeps what it found.
+
+**Age.** Only posts from the last 6 days are fetched (*Settings → Posts from the last*; "Run crawl now" can use another number for one run). Jobs still in New with no notes, follow-up or fit-rule history are **deleted** once the post is over 7 days old and has been on the board for 3 days. Everything else stays.
 
 ### Scoring (0–100, reasons saved on each job)
 
@@ -115,7 +120,7 @@ order by j.status, m.rule_score desc;
 | `technopark` | technopark.in `/api/paginated-jobs` plus the detail page's Inertia JSON |
 | `cutshort` | `sitemap_jobs.xml` (recent, slug matches keyword and place), then JSON-LD on `/job/` pages. robots.txt blocks `/view/j/`, `/vj/` and `/apply/`, which are never requested. |
 | `instahyre` | public `/api/v1/job_search` by skill. Its location filter is ignored, so results are filtered locally. Details come from JSON-LD. |
-| `shine` | shine.com job sitemaps (recent, slug matches your stack or a keyword plus one of your places), then JSON-LD on the newest 100 pages |
+| `shine` | shine.com job sitemaps (recent, slug matches your stack or a keyword plus one of your places), then JSON-LD on the job pages, newest first |
 | `himalayas` | public search API for remote jobs open to India, one search per keyword. robots.txt disallows `page=`, so only the first 20 results of each are read. |
 | `greenhouse`, `lever`, `ashby` | public job board APIs for watchlist entries with `ats` + `slug` |
 | `careers` | watchlist careers pages: hands off to an embedded Greenhouse/Lever/Ashby board if there is one, else reads JSON-LD, else follows job-looking links |

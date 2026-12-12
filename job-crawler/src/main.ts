@@ -10,8 +10,10 @@ import { processJobs, type ScoredJob } from "./core/pipeline.ts";
 import {
   companiesToEnrich,
   createServiceClient,
+  deleteOldJobs,
   ensureCompanies,
   finishRun,
+  hasRecentCrawl,
   hintsByCompany,
   loadProfile,
   markUnfit,
@@ -33,9 +35,15 @@ import { selectAdapters } from "./sources/index.ts";
 import { describeError } from "./errors.ts";
 import type { CrawlContext, Profile, RawJob, SourceAdapter } from "./types.ts";
 
-const SOURCE_TIMEOUT_MS = 8 * 60_000;
+// Sources stop opening pages at the first limit and return what they have; the
+// second is for one that hangs. The workflow itself stops at 45 minutes.
+const SOURCE_BUDGET_MS = 15 * 60_000;
+const SOURCE_TIMEOUT_MS = 20 * 60_000;
 const SEMANTIC_TIMEOUT_MS = 5 * 60_000;
 const ENRICH_LIMIT = 20;
+/** Untouched jobs older than this are deleted from the board. */
+const KEEP_DAYS = 7;
+const MAX_LOOKBACK_DAYS = 60;
 
 const log = (message: string) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${message}`);
 
@@ -47,6 +55,17 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
       timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms / 60_000} min`)), ms);
     }),
   ]);
+}
+
+/** Days of posts to fetch: this run's choice (LOOKBACK_DAYS) or the profile's. */
+function lookbackDays(profile: Profile): number {
+  const text = process.env.LOOKBACK_DAYS?.trim();
+  if (!text) return profile.lookback_days;
+  const days = Number(text);
+  if (!Number.isInteger(days) || days < 1 || days > MAX_LOOKBACK_DAYS) {
+    throw new Error(`LOOKBACK_DAYS must be a whole number from 1 to ${MAX_LOOKBACK_DAYS}, not "${text}".`);
+  }
+  return days;
 }
 
 type SourceResult = { adapter: SourceAdapter; raw: RawJob[]; ms: number; error?: string; warnings: string[] };
@@ -120,6 +139,12 @@ async function main() {
   if (db && runIdFromEnv) userId = (await runOwner(db, runIdFromEnv)) ?? userId;
   if (db && !userId) throw new Error("Set JOB_TRACKER_USER_ID to your Supabase auth user id.");
 
+  const skipHours = Number(process.env.SKIP_IF_CRAWLED_WITHIN_HOURS || 0);
+  if (db && userId && !dryRun && !runIdFromEnv && skipHours > 0 && (await hasRecentCrawl(db, userId, skipHours))) {
+    log(`skipped: a crawl already finished in the last ${skipHours} hours`);
+    return;
+  }
+
   const profile: Profile = db && userId ? await loadProfile(db, userId) : DEFAULT_PROFILE;
   const runId = db && userId && !dryRun ? await startRun(db, userId, runIdFromEnv, runUrl) : undefined;
   log(`run ${runId ?? "(dry)"}: profile has ${profile.keywords.length} keywords, ${profile.watchlist.length} watchlist entries`);
@@ -127,7 +152,17 @@ async function main() {
   try {
     const http = createPoliteFetcher();
     const today = istDay();
-    const ctx: CrawlContext = { profile, http, today, since: addDays(today, -profile.lookback_days), log, warn: log };
+    const days = lookbackDays(profile);
+    const ctx: CrawlContext = {
+      profile,
+      http,
+      today,
+      since: addDays(today, -days),
+      stopAt: Date.now() + SOURCE_BUDGET_MS,
+      log,
+      warn: log,
+    };
+    log(`posts from the last ${days} days, in ${profile.locations.join(", ")}`);
     const adapters = selectAdapters(profile.sources, only);
     const results = await runSources(adapters, ctx);
 
@@ -178,6 +213,13 @@ async function main() {
     } catch (error) {
       errors.fit_rules = describeError(error);
       log(`not a fit: FAILED: ${errors.fit_rules}`);
+    }
+
+    try {
+      log(`deleted ${await deleteOldJobs(db, userId, today, KEEP_DAYS)} old untouched jobs`);
+    } catch (error) {
+      errors.cleanup = describeError(error);
+      log(`cleanup: FAILED: ${errors.cleanup}`);
     }
 
     // Enrichment failures never fail the run.

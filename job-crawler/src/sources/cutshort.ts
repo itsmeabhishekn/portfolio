@@ -8,7 +8,7 @@ import type { CrawlContext, Profile, RawJob, SourceAdapter } from "../types.ts";
 // Cutshort's public jobs sitemap. robots.txt allows /job/ pages (it blocks
 // /view/j/, /vj/ and /apply/, which we never request).
 const SITEMAP_URL = "https://cutshort.io/sitemap_jobs.xml";
-const MAX_DETAILS = 60;
+const MAX_DETAILS = 100;
 
 export type SitemapEntry = { url: string; lastmod?: string };
 

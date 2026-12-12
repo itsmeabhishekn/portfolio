@@ -49,7 +49,7 @@ export function JobTrackerApp() {
     source: "",
     location: "",
     minScore: 55,
-    postedWithin: null,
+    postedWithin: 3,
     focus: null,
     showClosed: false,
   });
@@ -274,6 +274,10 @@ export function JobTrackerApp() {
     () => filterJobs(jobs, { ...filters, minScore: 0 }, today, view === "board").length - visible.length,
     [jobs, filters, today, view, visible.length],
   );
+  const hiddenByAge = useMemo(
+    () => filterJobs(jobs, { ...filters, postedWithin: null }, today, view === "board").length - visible.length,
+    [jobs, filters, today, view, visible.length],
+  );
   const hiddenClosed = useMemo(
     () => filterJobs(jobs, { ...filters, showClosed: true }, today, view === "board").length - visible.length,
     [jobs, filters, today, view, visible.length],
@@ -405,6 +409,7 @@ export function JobTrackerApp() {
               sources={[...new Set(jobs.map((job) => job.source))].sort()}
               defaultMinScore={profile.min_score}
               hiddenByScore={hiddenByScore}
+              hiddenByAge={hiddenByAge}
               hiddenClosed={hiddenClosed}
               runs={runs}
               now={now}

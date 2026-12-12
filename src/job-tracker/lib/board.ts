@@ -77,6 +77,7 @@ export function summarize(jobs: Job[], today: string) {
 export function filterJobs(jobs: Job[], filters: Filters, today: string, ignoreStatus = false): Job[] {
   const needle = filters.search.trim().toLowerCase();
   const location = filters.location.trim().toLowerCase();
+  const places = /^(bangalore|bengaluru)$/.test(location) ? ["bangalore", "bengaluru"] : [location];
   const postedFrom = filters.postedWithin ? addDays(today, -filters.postedWithin) : null;
   return jobs.filter((job) => {
     if (!ignoreStatus && filters.status !== "all" && job.status !== filters.status) return false;
@@ -84,10 +85,12 @@ export function filterJobs(jobs: Job[], filters: Filters, today: string, ignoreS
     if (filters.source && job.source !== filters.source) return false;
     // Score cut-off only applies while deciding; never hide jobs already in your pipeline.
     if (isUndecided(job) && job.match_score < filters.minScore) return false;
-    if (location && !(job.location ?? "").toLowerCase().includes(location) && !(location === "remote" && job.work_mode === "remote")) {
+    if (location && !places.some((place) => (job.location ?? "").toLowerCase().includes(place)) && !(location === "remote" && job.work_mode === "remote")) {
       return false;
     }
-    if (postedFrom) {
+    // Age only matters for jobs still in New: never hide ones you shortlisted or
+    // applied to, nor what a summary chip (closing this week, ...) counts.
+    if (postedFrom && job.status === "new" && !filters.focus) {
       const posted = job.posted_date ?? seenDay(job);
       if (posted < postedFrom) return false;
     }

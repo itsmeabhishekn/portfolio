@@ -19,11 +19,11 @@ GitHub Actions (cron 01:30 UTC, or "Run crawl now")
   └─ "Run crawl now" ─► Edge Function job-crawl-trigger ─► GitHub workflow_dispatch
 ```
 
-**Why GitHub Actions and not a Supabase Edge Function for the crawl:** a polite crawl (robots.txt, 2 s between requests per domain) across eight sources takes several minutes, longer than an Edge Function may run. The site is a static export, so it has no server of its own. The EC2 free-tier box already runs squat-api and Postgres. Actions is free here (private repo: 2,000 min/month; a run takes about 3–6 min). No source needs a browser, so Playwright is not installed. Only the small "Run crawl now" trigger runs as an Edge Function, because the browser must never hold a GitHub token.
+**Why GitHub Actions and not a Supabase Edge Function for the crawl:** a polite crawl (robots.txt, 2 s between requests per domain) across ten sources takes several minutes, longer than an Edge Function may run. The site is a static export, so it has no server of its own. The EC2 free-tier box already runs squat-api and Postgres. Actions is free here (private repo: 2,000 min/month; a run takes about 3–6 min). No source needs a browser, so Playwright is not installed. Only the small "Run crawl now" trigger runs as an Edge Function, because the browser must never hold a GitHub token.
 
 ### Setup (once)
 
-1. **Database.** Apply `supabase/migrations/20261208090000_job_tracker.sql` (`npx supabase db push`, or paste it into the SQL editor). It reuses `htracker_allowlist`: your Google email must be in it (see `src/htracker/schema.sql`). Optional demo rows: `supabase/seed/job_tracker_demo.sql`.
+1. **Database.** Apply the `job_*` files in `supabase/migrations/`, starting with `20261208090000_job_tracker.sql` (`npx supabase db push`, or paste it into the SQL editor). It reuses `htracker_allowlist`: your Google email must be in it (see `src/htracker/schema.sql`). Optional demo rows: `supabase/seed/job_tracker_demo.sql`.
 2. **Auth redirect.** Supabase → Authentication → URL Configuration → Redirect URLs: add `https://abhishekn.dev/job-tracker/` (and `http://localhost:3000/job-tracker/` for dev).
 3. **GitHub secrets** (repo → Settings → Secrets and variables → Actions):
    | Secret | Value |
@@ -96,8 +96,12 @@ order by j.status, m.rule_score desc;
 | `technopark` | technopark.in `/api/paginated-jobs` plus the detail page's Inertia JSON |
 | `cutshort` | `sitemap_jobs.xml` (recent, slug matches keyword and place), then JSON-LD on `/job/` pages. robots.txt blocks `/view/j/`, `/vj/` and `/apply/`, which are never requested. |
 | `instahyre` | public `/api/v1/job_search` by skill. Its location filter is ignored, so results are filtered locally. Details come from JSON-LD. |
+| `shine` | shine.com job sitemaps (recent, slug matches your stack or a keyword plus one of your places), then JSON-LD on the newest 100 pages |
+| `himalayas` | public search API for remote jobs open to India, one search per keyword. robots.txt disallows `page=`, so only the first 20 results of each are read. |
 | `greenhouse`, `lever`, `ashby` | public job board APIs for watchlist entries with `ats` + `slug` |
 | `careers` | watchlist careers pages: hands off to an embedded Greenhouse/Lever/Ashby board if there is one, else reads JSON-LD, else follows job-looking links |
+
+Not used: Naukri and Foundit refuse bots, SmartRecruiters and Remotive disallow their APIs in robots.txt, and Hirist serves its listings only behind bot detection.
 
 Edit keywords, skills, locations, experience, excluded companies, the watchlist and enabled sources in **Settings** on the board (stored in `job_profile`).
 

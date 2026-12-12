@@ -157,7 +157,7 @@ export const caseStudies: CaseStudy[] = [
       {
         label: "Pipeline (Node.js)",
         nodes: [
-          { name: "Source adapters", detail: "Infopark, Technopark, Cutshort, Instahyre, Greenhouse, Lever, Ashby, careers pages" },
+          { name: "Source adapters", detail: "Infopark, Technopark, Cutshort, Instahyre, Shine, Himalayas, Greenhouse, Lever, Ashby, careers pages" },
           { name: "Polite fetcher", detail: "Per-domain queue, robots.txt cache, timeouts" },
           { name: "Normalise → dedupe → score", detail: "Explained match score, 0-100" },
           { name: "Company enrichment", detail: "Website, size, public contact email with source" },

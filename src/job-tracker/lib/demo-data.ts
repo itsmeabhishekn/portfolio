@@ -264,7 +264,7 @@ export function demoProfile(): Profile {
     keywords: ["node", "nodejs", "nestjs", "typescript", "backend", "full stack", "mern"],
     core_skills: ["Node.js", "NestJS", "TypeScript", "JavaScript", "Express", "Kafka", "Redis", "Docker", "MongoDB", "PostgreSQL", "Microservices", "REST"],
     learning_skills: ["React", "Next.js", "AWS"],
-    locations: ["Kochi", "Trivandrum"],
+    locations: ["Kochi", "Trivandrum", "Bengaluru"],
     remote_ok: true,
     exp_min: 3,
     exp_max: 6,
@@ -274,7 +274,7 @@ export function demoProfile(): Profile {
       { name: "Harbor Payments", ats: "greenhouse", slug: "harbor" },
       { name: "Monsoon Cloud", ats: "ashby", slug: "monsoon" },
     ],
-    sources: ["infopark", "technopark", "cutshort", "instahyre", "greenhouse", "lever", "ashby", "careers"],
+    sources: ["infopark", "technopark", "cutshort", "instahyre", "shine", "himalayas", "greenhouse", "lever", "ashby", "careers"],
     min_score: 55,
     lookback_days: 21,
   };

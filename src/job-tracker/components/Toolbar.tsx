@@ -14,6 +14,8 @@ type Props = {
   sources: string[];
   defaultMinScore: number;
   hiddenByScore: number;
+  /** New jobs hidden right now by the "Posted" filter. */
+  hiddenByAge: number;
   /** Closed postings hidden right now (deadline passed, not applied). */
   hiddenClosed: number;
   runs: CrawlRun[];
@@ -174,6 +176,7 @@ export function Toolbar(props: Props) {
         <datalist id="jt-locations">
           <option value="Kochi" />
           <option value="Trivandrum" />
+          <option value="Bengaluru" />
           <option value="Remote" />
         </datalist>
         <select
@@ -198,6 +201,11 @@ export function Toolbar(props: Props) {
             onChange={(event) => set("minScore", Number(event.target.value))}
           />
         </label>
+        {props.hiddenByAge > 0 ? (
+          <button type="button" className="jt-link" onClick={() => set("postedWithin", null)}>
+            Show {props.hiddenByAge} older
+          </button>
+        ) : null}
         {props.hiddenByScore > 0 ? (
           <button type="button" className="jt-link" onClick={() => set("minScore", 0)}>
             Show {props.hiddenByScore} low-score

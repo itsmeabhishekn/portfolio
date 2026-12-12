@@ -5,7 +5,7 @@ import { Plus, Trash2, X } from "lucide-react";
 import { sourceLabel } from "@job-tracker/lib/board";
 import type { Profile, WatchlistEntry } from "@job-tracker/lib/types";
 
-const ALL_SOURCES = ["infopark", "technopark", "cutshort", "instahyre", "greenhouse", "lever", "ashby", "careers"];
+const ALL_SOURCES = ["infopark", "technopark", "cutshort", "instahyre", "shine", "himalayas", "greenhouse", "lever", "ashby", "careers"];
 
 type Kind = "careers" | "greenhouse" | "lever" | "ashby";
 type Row = { name: string; kind: Kind; target: string };

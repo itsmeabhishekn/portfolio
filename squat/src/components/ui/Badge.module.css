@@ -4,9 +4,8 @@
   gap: var(--space-1);
   min-height: 1.5rem;
   padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
+  border-radius: 0.4rem;
   font: var(--text-meta);
-  letter-spacing: 0.04em;
 }
 
 .neutral {

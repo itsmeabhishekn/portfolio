@@ -1,0 +1,133 @@
+.header {
+  padding: env(safe-area-inset-top) calc(var(--gutter) + env(safe-area-inset-right)) 0
+    calc(var(--gutter) + env(safe-area-inset-left));
+  background: var(--color-field);
+  color: var(--color-on-field);
+}
+
+.header :focus-visible {
+  outline-color: currentColor;
+}
+
+.inner {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 0.625rem 0 var(--space-3);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.home {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.tab,
+.page {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  padding: 0 0.7rem;
+  border-radius: var(--radius-md);
+  transition: background-color var(--duration-fast) ease;
+}
+
+.tab:hover,
+.page:hover,
+.theme:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.on,
+.on:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.theme {
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+  margin: 0 -0.6rem 0 auto;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+}
+
+/* Phones and tablets use the tab bar instead. */
+.pages {
+  display: none;
+}
+
+.live {
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.4rem;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: var(--text-meta);
+}
+
+.demo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+.demo strong {
+  font-weight: 600;
+}
+
+.demo button {
+  flex: none;
+  min-height: var(--touch);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+@media (min-width: 1024px) {
+  .bar {
+    gap: var(--space-5);
+  }
+
+  .tab,
+  .page {
+    padding: 0 0.95rem;
+  }
+
+  .pages {
+    display: flex;
+    gap: 0.25rem;
+    margin: var(--space-2) 0 0 -0.95rem;
+  }
+
+  .pageOn {
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 8px;
+  }
+}

@@ -1,7 +1,6 @@
 import { Outlet, useLocation } from "react-router-dom";
-import { DemoBanner } from "@/components/feedback/DemoBanner";
 import { BottomNav } from "@/components/navigation/BottomNav";
-import { SideNav } from "@/components/navigation/SideNav";
+import { SiteHeader } from "@/app/layout/SiteHeader";
 import { useAsyncValue } from "@/hooks/useAsyncValue";
 import { api } from "@/services/api";
 import styles from "./AppShell.module.css";
@@ -17,13 +16,9 @@ export function AppShell() {
 
   return (
     <div className={styles.shell}>
-      <SideNav
-        activeSessionId={activeSessionId}
-        upcomingWorkoutId={upcomingWorkoutId}
-      />
+      <SiteHeader nav={{ activeSessionId, upcomingWorkoutId }} />
       <main className={styles.main}>
         <div className={styles.content}>
-          <DemoBanner />
           <Outlet />
         </div>
       </main>

@@ -4,8 +4,8 @@ export type ThemeMode = "light" | "dark";
 export type { ThemePreference };
 
 export const THEME_COLORS: Record<ThemeMode, string> = {
-  light: "#f3f4f2",
-  dark: "#0c0f0d",
+  light: "#ffa66b",
+  dark: "#7a3512",
 };
 
 export function isThemePreference(value: string): value is ThemePreference {

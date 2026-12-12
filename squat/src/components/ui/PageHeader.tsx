@@ -18,7 +18,7 @@ export function PageHeader({
   meta,
 }: PageHeaderProps) {
   return (
-    <header className={styles.header}>
+    <header className={`band ${styles.header}`}>
       <div className={styles.row}>
         <div className={styles.titles}>
           {eyebrow ? <p className="t-meta">{eyebrow}</p> : null}

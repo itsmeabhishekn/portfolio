@@ -9,7 +9,7 @@
 
 .tab {
   flex: 1;
-  min-height: 2.5rem;
+  min-height: var(--touch);
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
@@ -30,7 +30,7 @@
 .selected {
   background: var(--color-surface);
   color: var(--color-text);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 0 0 1px var(--color-border);
 }
 
 .panel {

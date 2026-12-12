@@ -7,7 +7,7 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from "react";
-import { AppsBar } from "@/components/AppsBar";
+import { AppHeader, HeaderProgress } from "@/components/AppHeader";
 import { DemoBanner } from "@/components/DemoBanner";
 import { JOB_HUNT_CHALLENGE } from "@/data/apps";
 import { DEMO_READ_ONLY_NOTICE, isDemoUrl, setDemoUrl, subscribeDemo } from "@/lib/demo";
@@ -20,7 +20,7 @@ import { TaskBoard } from "@htracker/components/TaskBoard";
 import { ViewSwitch } from "@htracker/components/ViewSwitch";
 import { addDays, dayKey, monthStart } from "@htracker/lib/dates";
 import { demoHabitBoard } from "@htracker/lib/demo-data";
-import { XP_PER_CHECK } from "@htracker/lib/stats";
+import { isChecked, levelFromXp, rankForLevel, XP_PER_CHECK } from "@htracker/lib/stats";
 import type { Checkin, Habit } from "@htracker/lib/types";
 import { dueSummary } from "@htracker/lib/tasks";
 import { useTasks } from "@htracker/lib/useTasks";
@@ -307,23 +307,50 @@ export function HtrackerApp() {
 
   const boardShown = shownStatus === "ready" && Boolean(demo || session?.user.email);
 
+  const habitsLeft = view.habits.filter((habit) => !isChecked(view.checkins, habit.id, today)).length;
+  const tasksDue = dueSummary(taskBoard.tasks, today);
+  const level = levelFromXp(view.xp);
+  const title = !boardShown
+    ? "Habit Logs"
+    : dashView === "tasks"
+      ? tasksDue.count > 0
+        ? `${tasksDue.count} task${tasksDue.count === 1 ? "" : "s"} due`
+        : "No tasks due"
+      : view.habits.length === 0
+        ? "Add your first habit"
+        : habitsLeft > 0
+          ? `${habitsLeft} habit${habitsLeft === 1 ? "" : "s"} left today`
+          : "All habits done today";
+
   return (
     <>
-      <AppsBar
+      <AppHeader
         current="htracker"
+        demo={demo}
         challenge={JOB_HUNT_CHALLENGE}
+        title={title}
+        progress={
+          boardShown ? (
+            <HeaderProgress
+              label={`Level ${level.level}, ${rankForLevel(level.level)}`}
+              note={`${level.into} of ${level.need} XP`}
+              value={level.into}
+              max={level.need}
+            />
+          ) : null
+        }
         tools={
           boardShown ? (
             <>
               <ViewSwitch
                 view={dashView}
                 onView={saveView}
-                taskBadge={dueSummary(taskBoard.tasks, today)}
+                taskBadge={tasksDue}
               />
               {/* The demo banner already has Exit demo. */}
               {demo ? null : (
                 <button
-                  className="htr-signout"
+                  className="app-tool is-plain app-tool-end"
                   type="button"
                   title={`Signed in as ${session?.user.email}`}
                   onClick={() => void signOut()}
@@ -340,8 +367,7 @@ export function HtrackerApp() {
 
         {shownStatus === "setup" ? (
           <section className="htr-gate">
-            <p className="htr-kicker">Habit Logs</p>
-            <h1>Supabase keys are missing</h1>
+            <h2>Supabase keys are missing</h2>
             <p>
               Copy <code>.env.example</code> to <code>.env.local</code>, paste your
               project URL and anon key, then restart <code>npm run dev</code>.
@@ -354,8 +380,7 @@ export function HtrackerApp() {
 
         {shownStatus === "guest" ? (
           <section className="htr-gate">
-            <p className="htr-kicker">Habit Logs</p>
-            <h1>Continue your run</h1>
+            <h2>Sign in</h2>
             <p>Sign in with the Google account on the allowlist.</p>
             <div className="htr-gate-actions">
               <button className="htr-btn" type="button" onClick={() => void signIn()} disabled={busy}>
@@ -370,8 +395,7 @@ export function HtrackerApp() {
 
         {shownStatus === "blocked" ? (
           <section className="htr-gate">
-            <p className="htr-kicker">Locked</p>
-            <h1>This account is not allowed</h1>
+            <h2>This account is not allowed</h2>
             <p>
               Signed in as {session?.user.email}. Add that address to the allowlist,
               or switch Google accounts.
@@ -384,8 +408,7 @@ export function HtrackerApp() {
 
         {shownStatus === "error" ? (
           <section className="htr-gate">
-            <p className="htr-kicker">Error</p>
-            <h1>The board failed to load</h1>
+            <h2>The board failed to load</h2>
             <p>{message || "Check the browser console and your Supabase SQL."}</p>
             <button className="htr-btn htr-btn-ghost" type="button" onClick={() => void signOut()}>
               Sign out
@@ -430,7 +453,6 @@ export function HtrackerApp() {
             today={today}
             habits={view.habits}
             checkins={view.checkins}
-            xp={view.xp}
             draft={draft}
             busy={busy}
             message={demo ? "" : message}

@@ -1,5 +1,4 @@
 import { Button, Card, PageHeader, SegmentedControl } from "@/components/ui";
-import { APPS_HUB_URL } from "@/config/app";
 import type { ThemePreference } from "@/config/theme";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
@@ -59,7 +58,7 @@ export function ProfilePage() {
           <p className={`t-secondary ${styles.settingNote}`}>
             Squat is one of several small apps on this site.
           </p>
-          <a className={styles.buttonLink} href={APPS_HUB_URL}>
+          <a className={styles.buttonLink} href="/apps/">
             Open all apps
           </a>
         </Card>

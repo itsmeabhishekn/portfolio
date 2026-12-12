@@ -2,11 +2,13 @@
   min-height: 100dvh;
   min-height: 100svh;
   background: var(--color-bg);
+  /* .band runs edge to edge. */
+  overflow-x: clip;
 }
 
 .main {
   min-width: 0;
-  padding: calc(var(--space-4) + env(safe-area-inset-top))
+  padding: var(--page-top)
     calc(var(--gutter) + env(safe-area-inset-right))
     calc(var(--tabbar-height) + var(--space-8))
     calc(var(--gutter) + env(safe-area-inset-left));
@@ -20,8 +22,6 @@
 
 @media (min-width: 1024px) {
   .main {
-    margin-left: var(--sidebar-width);
-    padding-top: var(--space-10);
     padding-bottom: var(--space-12);
   }
 }

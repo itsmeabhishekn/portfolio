@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, X } from "lucide-react";
+import { X } from "lucide-react";
 import "./demo-banner.css";
 
 /**
@@ -18,9 +18,6 @@ export function DemoBanner({
 }) {
   return (
     <div className="demo-banner" role="note">
-      <span className="demo-banner-icon" aria-hidden="true">
-        <Eye />
-      </span>
       <p className="demo-banner-copy">
         <strong>Demo mode</strong>
         <span>

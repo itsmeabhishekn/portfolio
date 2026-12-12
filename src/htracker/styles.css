@@ -1,34 +1,24 @@
+/* Habit Logs. Scoped under .htracker-root. Colours come from the shared tokens
+   in app/globals.css, so light and dark are handled there. */
 .htracker-root {
-  --htr-bg: #f3eee4;
-  /* .htr-page content width: its max-width minus 1rem side padding. */
-  --apps-bar-max: 62rem;
-  --apps-accent: #b8922e; /* ChallengeBar, DemoBanner */
-  --apps-card: #fffcf7;
-  --htr-ink: #2a241c;
-  --htr-muted: #7a7268;
-  --htr-card: #fffcf7;
-  --htr-line: color-mix(in oklab, var(--htr-ink) 12%, transparent);
-  --htr-accent: #2a241c;
-  --htr-gold: #b8922e;
-  --htr-day: #5b8ec9;
-  --htr-week: #5a9a6a;
-  --htr-w1: #c5d8ee;
-  --htr-w2: #cfe6d0;
-  --htr-w3: #f0e4b8;
-  --htr-w4: #f0cfc6;
-  --htr-fill-1: #6ea4d9;
-  --htr-fill-2: #6bbf7a;
-  --htr-fill-3: #e0b84a;
-  --htr-fill-4: #e07a68;
-  color-scheme: light;
+  --accent: var(--habits-strong); /* focus rings */
+  --app-field: var(--habits);
+  --app-strong: var(--habits-strong);
+  --app-soft: var(--habits-soft);
+  --app-max: 85rem;
+  --htr-bg: var(--bg);
+  --htr-ink: var(--foreground);
+  --htr-muted: var(--muted);
+  --htr-card: var(--surface);
+  --htr-line: var(--border);
+  --htr-control: var(--border-strong);
+  --htr-accent: var(--habits-strong);
+  --htr-soft: var(--habits-soft);
   min-height: 100vh;
   min-height: 100dvh;
   overflow-x: clip;
   color: var(--htr-ink);
-  background:
-    radial-gradient(ellipse 80% 50% at 100% -10%, #efe4cc, transparent 55%),
-    radial-gradient(ellipse 60% 40% at 0% 0%, #eadfd0, transparent 50%),
-    var(--htr-bg);
+  background: var(--htr-bg);
 }
 
 .htracker-root a {
@@ -37,184 +27,118 @@
 
 .htr-page {
   box-sizing: border-box;
-  max-width: 64rem;
+  max-width: 85rem;
   margin: 0 auto;
-  padding-top: max(1.25rem, env(safe-area-inset-top));
-  padding-right: max(1rem, env(safe-area-inset-right));
-  padding-bottom: max(2.75rem, calc(env(safe-area-inset-bottom) + 1.5rem));
-  padding-left: max(1rem, env(safe-area-inset-left));
+  padding: 1.5rem max(clamp(1rem, 2.5vw, 2rem), env(safe-area-inset-right))
+    max(2.75rem, calc(env(safe-area-inset-bottom) + 1.5rem)) max(clamp(1rem, 2.5vw, 2rem), env(safe-area-inset-left));
 }
 
-.htr-gate h1 {
-  margin: 0.15rem 0 0;
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-size: clamp(2rem, 5vw, 3rem);
-  letter-spacing: -0.045em;
-  line-height: 1.05;
-}
-
-.htr-kicker,
 .htr-meta,
-.htr-stat-sub,
 .htr-panel-head p,
-.htr-quest-meta,
-.htr-empty,
-.htr-cal-legend {
+.htr-empty {
   margin: 0;
   color: var(--htr-muted);
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.htr-hud {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  gap: 0.75rem;
 }
 
 .htr-shell,
 .htr-rail,
 .htr-maincol {
   display: grid;
-  gap: 0.75rem;
+  gap: 2.5rem;
   min-width: 0;
 }
 
-.htr-shell {
-  margin-top: 1.5rem;
+.htr-panel {
+  min-width: 0;
 }
 
-.htr-shell .htr-panel {
-  margin-top: 0;
-}
-
-.htr-hud > .htr-rings {
-  grid-column: 1 / -1;
-  margin-top: 0;
-}
-
-.htr-stat,
-.htr-panel,
-.htr-gate,
-.htr-add {
-  border: 1px solid var(--htr-line);
-  border-radius: 1.15rem;
-  background: var(--htr-card);
-  box-shadow:
-    0 1px 2px color-mix(in oklab, var(--htr-ink) 4%, transparent),
-    0 10px 28px color-mix(in oklab, var(--htr-ink) 5%, transparent);
-}
-
-.htr-stat {
-  padding: 1rem 1.05rem 0.95rem;
-}
-
-.htr-stat-level {
-  background:
-    linear-gradient(135deg, color-mix(in oklab, var(--htr-gold) 12%, transparent), transparent 55%),
-    var(--htr-card);
-}
-
-.htr-habit-col {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  background: var(--htr-card);
-  min-width: 6.5rem;
-  box-shadow: 4px 0 10px color-mix(in oklab, var(--htr-ink) 6%, transparent);
-}
-
-.htr-rings {
+.htr-panel-head {
   display: flex;
-  justify-content: space-around;
-  gap: 0.5rem;
-  padding: 1rem 0.6rem 1.05rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  min-height: 2.75rem;
 }
 
-.htr-ring {
+.htr-panel-head h2,
+.htr-gate h2 {
   margin: 0;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+/* Progress rail */
+.htr-streak {
+  display: flex;
+  align-items: center;
+  gap: 1.125rem;
+  margin: 0;
+  padding: 1.125rem 1.375rem;
+  border-radius: 1rem;
+  background: var(--app-field);
+  color: var(--on-field);
+  font-weight: 500;
+}
+
+.htr-streak strong {
+  font-size: 3.75rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.htr-bars {
   display: grid;
-  justify-items: center;
-  gap: 0.2rem;
+  gap: 1rem;
+  margin-top: 1.375rem;
 }
 
-.htr-ring svg {
-  grid-row: 1;
-  grid-column: 1;
-  width: min(88px, 24vw);
-  height: auto;
-  transform: rotate(-90deg);
+.htr-bar p {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 0.4rem;
 }
 
-.htr-ring figcaption {
-  display: contents;
+.htr-bar strong,
+.htr-rank-pct {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-.htr-ring strong {
-  grid-row: 1;
-  grid-column: 1;
-  align-self: center;
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-size: 1.05rem;
-  letter-spacing: -0.03em;
+.htr-bar-track,
+.htr-rank-bar {
+  height: 0.625rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--elevated);
 }
 
-.htr-ring span {
-  grid-row: 2;
-  grid-column: 1;
-  color: var(--htr-muted);
-  font-size: 0.62rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.htr-ring-track,
-.htr-ring-value {
-  fill: none;
-  stroke-width: 8;
-}
-
-.htr-ring-track {
-  stroke: color-mix(in oklab, var(--htr-ink) 10%, transparent);
-}
-
-.htr-ring-value {
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.4s ease;
-}
-
-.htr-ring-day .htr-ring-value {
-  stroke: var(--htr-day);
-}
-
-.htr-ring-week .htr-ring-value {
-  stroke: var(--htr-week);
-}
-
-.htr-ring-month .htr-ring-value {
-  stroke: var(--htr-gold);
+.htr-bar-track span,
+.htr-rank-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--htr-accent);
+  transition: width 0.5s var(--ease-out-quick);
 }
 
 .htr-rank {
-  list-style: none;
-  margin: 0.85rem 0 0;
-  padding: 0;
   display: grid;
-  gap: 0.55rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .htr-rank li {
   display: grid;
-  grid-template-columns: 1.15rem minmax(0, 1fr) minmax(2.25rem, 1fr) 2.6rem;
+  grid-template-columns: minmax(0, 1fr) 5rem 3rem;
   align-items: center;
-  gap: 0.45rem;
-  font-size: 0.88rem;
-}
-
-.htr-rank-n {
-  color: var(--htr-gold);
-  font-variant-numeric: tabular-nums;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  border-top: 1px solid var(--htr-line);
 }
 
 .htr-rank-name {
@@ -223,174 +147,74 @@
   white-space: nowrap;
 }
 
-.htr-rank-bar {
-  height: 0.4rem;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--htr-ink) 8%, transparent);
-  overflow: hidden;
-}
-
-.htr-rank-bar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--htr-week);
-}
-
 .htr-rank-pct {
-  font-variant-numeric: tabular-nums;
-  color: var(--htr-ink);
-  font-size: 0.8rem;
-}
-
-.htr-stat-value {
-  margin: 0.25rem 0 0.15rem;
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-size: 1.85rem;
-  letter-spacing: -0.03em;
-}
-
-.htr-stat-sub {
-  margin-top: 0.2rem;
-  letter-spacing: 0.04em;
-  text-transform: none;
-}
-
-.htr-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
+  text-align: right;
 }
 
 .htr-ico {
-  width: 0.85rem;
-  height: 0.85rem;
+  width: 1rem;
+  height: 1rem;
 }
 
-.htr-xp {
-  height: 0.45rem;
-  margin-top: 0.7rem;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--htr-ink) 8%, transparent);
-  overflow: hidden;
-}
-
-.htr-xp span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--htr-gold);
-  transition: width 0.35s ease;
-}
-
-.htr-panel {
-  margin-top: 1rem;
-  padding: 1.1rem 1.05rem 1.15rem;
-}
-
-.htr-panel-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.htr-panel-head h2,
-.htr-gate h2 {
-  margin: 0;
-  font-size: 1.05rem;
-}
-
+/* Today's habits */
 .htr-quests {
-  list-style: none;
-  margin: 0.9rem 0 0;
-  padding: 0;
   display: grid;
-  gap: 0.55rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border-bottom: 1px solid var(--htr-line);
+  list-style: none;
 }
 
 .htr-quest {
-  width: 100%;
-  min-height: 2.75rem;
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.85rem;
-  padding: 0.85rem 0.9rem;
-  border: 1px solid var(--htr-line);
-  border-radius: 1rem;
-  background: #fff;
+  gap: 1rem;
+  width: 100%;
+  min-height: 4rem;
+  padding: 0.5rem;
+  border: 0;
+  border-top: 1px solid var(--htr-line);
+  background: none;
   color: inherit;
+  font-size: 1.125rem;
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    transform 0.18s ease,
-    border-color 0.18s ease,
-    background 0.18s ease;
 }
 
-.htr-quest:hover {
-  transform: translateY(-1px);
-  border-color: color-mix(in oklab, var(--htr-ink) 28%, transparent);
-}
-
-@media (hover: none) {
+@media (hover: hover) {
   .htr-quest:hover {
-    transform: none;
+    background: var(--elevated);
   }
-}
-
-.htr-quest.is-on {
-  border-color: color-mix(in oklab, var(--htr-week) 55%, var(--htr-line));
-  background: color-mix(in oklab, var(--htr-w2) 55%, #fff);
 }
 
 .htr-mark {
-  width: 1.85rem;
-  height: 1.85rem;
   display: grid;
   place-items: center;
-  border-radius: 0.55rem;
-  border: 1.5px solid var(--htr-line);
-  background: #fff;
-  font-size: 0.95rem;
-  font-weight: 700;
+  width: 1.875rem;
+  height: 1.875rem;
+  border: 2px solid var(--htr-control);
+  border-radius: 0.5625rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .htr-quest.is-on .htr-mark {
-  background: var(--htr-week);
-  border-color: var(--htr-week);
-  color: #fff;
-}
-
-.htr-quest-body {
-  display: grid;
-  gap: 0.15rem;
-  min-width: 0;
+  border-color: var(--htr-accent);
+  background: var(--htr-accent);
+  color: var(--on-strong);
 }
 
 .htr-name {
-  margin: 0;
-  font-weight: 650;
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
-.htr-xp-chip {
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--htr-gold);
-}
-
-@media (max-width: 420px) {
-  .htr-xp-chip {
-    display: none;
-  }
-}
-
-.htr-quest.is-on .htr-xp-chip {
-  color: var(--htr-week);
+.htr-streak-chip {
+  color: var(--htr-muted);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .htr-empty {
@@ -400,17 +224,23 @@
 .htr-add {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.85rem;
-  padding: 0.45rem 0.45rem 0.45rem 0.85rem;
+  gap: 0.625rem;
+  margin-top: 1rem;
+  padding: 0.3rem 0.3rem 0.3rem 0.875rem;
+  border: 1px solid var(--htr-control);
+  border-radius: 0.875rem;
 }
 
 .htr-add input,
 .htr-btn,
-.htr-signout,
 .htr-quest,
 .htr-cell {
   font: inherit;
+}
+
+.htracker-root ::placeholder {
+  color: var(--htr-muted);
+  opacity: 1;
 }
 
 .htr-add input {
@@ -421,20 +251,18 @@
   background: transparent;
   color: var(--htr-ink);
   font-size: 16px;
-  outline: none;
 }
 
 .htr-btn {
-  height: 2.75rem;
-  padding: 0 1.05rem;
-  border: 0;
-  border-radius: 999px;
+  min-height: 2.75rem;
+  padding: 0 1.125rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
   background: var(--htr-accent);
-  color: var(--htr-card);
-  font-weight: 700;
+  color: var(--on-strong);
+  font-weight: 500;
   cursor: pointer;
   touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .htr-btn:disabled {
@@ -442,17 +270,10 @@
   cursor: not-allowed;
 }
 
-.htr-signout,
 .htr-btn-ghost {
-  height: 2.75rem;
-  padding: 0 0.9rem;
-  border-radius: 999px;
-  border: 1px solid var(--htr-line);
+  border-color: var(--htr-control);
   background: var(--htr-card);
-  color: var(--htr-muted);
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
+  color: var(--htr-ink);
 }
 
 .htr-board-wrap {
@@ -465,127 +286,80 @@
   scrollbar-width: thin;
 }
 
-.htr-board-hint::after {
-  content: " · swipe";
-}
-
 .htr-board {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.82rem;
 }
 
 .htr-board th,
 .htr-board td {
-  padding: 0.2rem 0.15rem;
+  padding: 0.15rem;
   text-align: center;
-}
-
-.htr-board th[scope="row"] {
-  text-align: left;
-  padding-right: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 .htr-board thead th {
   color: var(--htr-muted);
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.875rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
-.htr-cell {
-  box-sizing: border-box;
-  width: 2.75rem;
-  height: 2.75rem;
-  min-width: 2.75rem;
-  border-radius: 0.45rem;
-  border: 1px solid color-mix(in oklab, var(--htr-ink) 16%, transparent);
-  background: #fff;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
+.htr-board thead th.is-today {
+  color: var(--htr-ink);
+  font-weight: 700;
 }
 
-.htr-cell.is-on {
-  background: var(--htr-week);
-  border-color: var(--htr-week);
+.htr-board .htr-habit-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 7rem;
+  padding-right: 0.75rem;
+  background: var(--htr-bg);
+  text-align: left;
+}
+
+.htr-board th[scope="row"] {
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .htr-month-board {
   min-width: calc(7.25rem + 31 * 2.75rem);
 }
 
-.htr-week-head {
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding-bottom: 0.15rem !important;
+.htr-cell {
+  display: block;
+  box-sizing: border-box;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0 auto;
+  border: 2px solid var(--htr-control);
+  border-radius: 28%;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease;
 }
 
-.htr-month-board thead th:not(.htr-habit-col) {
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
+.htr-cell:hover:not(:disabled) {
+  border-color: var(--htr-accent);
+}
+
+.htr-cell.is-on {
+  border-color: var(--htr-accent);
+  background: var(--htr-accent);
 }
 
 .htr-cell:disabled {
+  border-color: transparent;
+  background: var(--elevated);
   cursor: default;
-  opacity: 0.35;
-}
-
-.htr-cell.week-1.is-on {
-  background: var(--htr-fill-1);
-  border-color: var(--htr-fill-1);
-}
-
-.htr-cell.week-2.is-on {
-  background: var(--htr-fill-2);
-  border-color: var(--htr-fill-2);
-}
-
-.htr-cell.week-3.is-on {
-  background: var(--htr-fill-3);
-  border-color: var(--htr-fill-3);
-}
-
-.htr-cell.week-4.is-on {
-  background: var(--htr-fill-4);
-  border-color: var(--htr-fill-4);
-}
-
-.htr-week-head.week-1,
-.htr-month-board thead th.week-1,
-.htr-month-board td.week-1 {
-  background: var(--htr-w1);
-}
-
-.htr-week-head.week-2,
-.htr-month-board thead th.week-2,
-.htr-month-board td.week-2 {
-  background: var(--htr-w2);
-}
-
-.htr-week-head.week-3,
-.htr-month-board thead th.week-3,
-.htr-month-board td.week-3 {
-  background: var(--htr-w3);
-}
-
-.htr-week-head.week-4,
-.htr-month-board thead th.week-4,
-.htr-month-board td.week-4 {
-  background: var(--htr-w4);
-}
-
-.htr-cell.is-today {
-  outline: 2px solid var(--htr-ink);
-  outline-offset: 1px;
 }
 
 .htr-gate {
-  margin-top: 2.5rem;
-  padding: 1.5rem 1.25rem;
+  max-width: 40rem;
 }
 
 .htr-gate p {
@@ -604,31 +378,8 @@
   gap: 0 0.6rem;
 }
 
-@media (min-width: 720px) {
-
-  .htr-page {
-    padding-top: max(2.4rem, env(safe-area-inset-top));
-  }
-
-  .htr-board-hint::after {
-    content: none;
-  }
-
-  .htr-cell {
-    width: 2rem;
-    height: 2rem;
-    min-width: 2rem;
-  }
-
-  .htr-month-board {
-    min-width: calc(7.25rem + 31 * 2rem);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .htr-quest,
-  .htr-xp span,
-  .htr-ring-value {
+  .htr-bar-track span {
     transition: none;
   }
 }
@@ -649,7 +400,7 @@
   padding: 0.4rem 0.45rem 0.4rem 0.6rem;
   border: 1px solid var(--htr-line);
   border-radius: 0.9rem;
-  background: #fff;
+  background: var(--htr-card);
   transition:
     border-color 0.15s ease,
     opacity 0.15s ease,
@@ -661,8 +412,8 @@
 }
 
 .htr-manage-row.is-over {
-  border-color: var(--htr-gold);
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--htr-gold) 25%, transparent);
+  border-color: var(--htr-accent);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--htr-accent) 25%, transparent);
 }
 
 .htr-grip {
@@ -697,7 +448,7 @@
 .htr-manage-confirm span {
   flex: 1;
   min-width: 0;
-  font-size: 0.88rem;
+  font-size: 1rem;
   color: var(--htr-muted);
 }
 
@@ -712,16 +463,15 @@
   color: var(--htr-ink);
   font: inherit;
   font-size: 16px;
-  outline: none;
 }
 
 .htr-manage-edit input:focus {
-  border-color: var(--htr-gold);
+  border-color: var(--htr-accent);
 }
 
 .htr-icon-btn {
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.5rem;
+  height: 2.5rem;
   flex: none;
   display: grid;
   place-items: center;
@@ -740,8 +490,8 @@
 }
 
 .htr-icon-btn.is-danger:hover:not(:disabled) {
-  color: var(--htr-fill-4);
-  border-color: color-mix(in oklab, var(--htr-fill-4) 40%, transparent);
+  color: var(--alert);
+  border-color: color-mix(in oklab, var(--alert) 40%, transparent);
 }
 
 .htr-icon-btn:disabled {
@@ -756,124 +506,43 @@
 }
 
 .htr-edit-toggle {
-  height: 1.9rem;
-  padding: 0 0.8rem;
-  border: 1px solid var(--htr-line);
-  border-radius: 999px;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--htr-control);
+  border-radius: 0.625rem;
   background: var(--htr-card);
-  color: var(--htr-muted);
+  color: var(--htr-ink);
   font: inherit;
-  font-size: 0.78rem;
-  font-weight: 650;
+  font-weight: 500;
   cursor: pointer;
   touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .htr-edit-toggle:hover {
-  color: var(--htr-ink);
+  background: var(--elevated);
 }
 
 .htr-edit-toggle.is-on {
   background: var(--htr-accent);
   border-color: var(--htr-accent);
-  color: var(--htr-card);
+  color: var(--on-strong);
 }
 
-/* Compact quest rows */
-.htr-quest {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  min-height: 2.9rem;
-  gap: 0.7rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.8rem;
-}
-
-.htr-quest .htr-mark {
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 0.45rem;
-  font-size: 0.8rem;
-}
-
-.htr-quest .htr-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.htr-quests {
-  gap: 0.45rem;
-}
-
-.htr-streak-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 0.15rem 0.45rem;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--htr-gold) 14%, transparent);
-  color: var(--htr-gold);
-  font-size: 0.72rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.htr-quest.is-on .htr-streak-chip {
-  background: color-mix(in oklab, var(--htr-week) 16%, transparent);
-  color: var(--htr-week);
-}
-
-/* Wide screens: main area + sticky stats rail */
-@media (min-width: 1200px) {
-  .htracker-root {
-    /* .htr-page content width: 96rem minus 2rem side padding, so the bar and
-       quote line up with the panels. */
-    --apps-bar-max: 92rem;
-  }
-
-  .htracker-root .apps-bar {
-    padding-left: 2rem;
-    padding-right: 2rem;
-  }
-
-  .htr-page {
-    max-width: 96rem;
-    padding-left: 2rem;
-    padding-right: 2rem;
-  }
-
+/* Wide screens: main area + stats rail */
+@media (min-width: 1100px) {
   .htr-shell {
-    grid-template-columns: minmax(0, 1fr) 21rem;
+    grid-template-columns: minmax(0, 1fr) 20rem;
     grid-template-areas: "main rail";
     align-items: start;
-    gap: 1rem;
+    gap: 3rem;
   }
 
   .htr-maincol {
     grid-area: main;
-    gap: 1rem;
   }
 
   .htr-rail {
     grid-area: rail;
-    position: sticky;
-    top: 1rem;
-    max-height: calc(100dvh - 2rem);
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-
-  .htr-rings {
-    padding-inline: 0.4rem;
-  }
-
-  .htr-ring svg {
-    width: 72px;
-  }
-
-  .htr-quests {
-    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
   }
 
   .htr-board-wrap {
@@ -894,13 +563,9 @@
     line-height: 1.25;
   }
 
-  .htr-month-board td {
-    padding: 0.15rem 0.1rem;
-  }
-
   .htr-cell {
     width: 100%;
-    max-width: 2.5rem;
+    max-width: 2rem;
     height: auto;
     min-width: 0;
     aspect-ratio: 1;
@@ -912,35 +577,30 @@
    --------------------------------------------------------------------------- */
 .htr-views {
   display: inline-flex;
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border: 1px solid var(--htr-line);
-  border-radius: 999px;
-  background: var(--htr-card);
+  padding: 0.2rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--on-field) 12%, transparent);
 }
 
 .htr-view {
-  height: 2.25rem;
-  padding: 0 1.1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0 1rem;
   border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--htr-muted);
+  border-radius: 0.5625rem;
+  background: none;
+  color: inherit;
   font: inherit;
-  font-size: 0.88rem;
-  font-weight: 650;
+  font-weight: 500;
   cursor: pointer;
   touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.htr-view:hover {
-  color: var(--htr-ink);
 }
 
 .htr-view.is-on {
-  background: var(--htr-accent);
-  color: var(--htr-card);
+  background: var(--surface);
+  color: var(--foreground);
 }
 
 .htr-tasks-loading {
@@ -952,18 +612,12 @@
    --------------------------------------------------------------------------- */
 .htr-tasks {
   display: grid;
-  gap: 0.75rem;
-  margin-top: 1rem;
+  gap: 1.5rem 3rem;
   min-width: 0;
-}
-
-.htr-tasks .htr-panel {
-  margin-top: 0;
 }
 
 /* List picker: horizontal chips on phones, a sidebar on wider screens. */
 .htr-tlists {
-  padding: 0.6rem;
   min-width: 0;
 }
 
@@ -993,11 +647,11 @@
   min-height: 2.4rem;
   padding: 0 0.85rem;
   border: 1px solid var(--htr-line);
-  border-radius: 999px;
-  background: #fff;
+  border-radius: 0.625rem;
+  background: var(--htr-card);
   color: var(--htr-ink);
   font: inherit;
-  font-size: 0.88rem;
+  font-size: 1rem;
   font-weight: 600;
   text-align: left;
   white-space: nowrap;
@@ -1015,7 +669,7 @@
 
 .htr-tlist em {
   font-style: normal;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   color: var(--htr-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1065,7 +719,7 @@
 .htr-titem {
   border: 1px solid var(--htr-line);
   border-radius: 0.9rem;
-  background: #fff;
+  background: var(--htr-card);
   transition:
     border-color 0.15s ease,
     opacity 0.15s ease,
@@ -1077,8 +731,8 @@
 }
 
 .htr-titem.is-over {
-  border-color: var(--htr-gold);
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--htr-gold) 25%, transparent);
+  border-color: var(--htr-accent);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--htr-accent) 25%, transparent);
 }
 
 .htr-trow {
@@ -1101,9 +755,9 @@
   display: grid;
   place-items: center;
   padding: 0;
-  border: 1.5px solid color-mix(in oklab, var(--htr-ink) 30%, transparent);
-  border-radius: 999px;
-  background: #fff;
+  border: 2px solid var(--htr-control);
+  border-radius: 0.45rem;
+  background: var(--htr-card);
   color: transparent;
   cursor: pointer;
   touch-action: manipulation;
@@ -1115,14 +769,14 @@
 }
 
 .htr-tcheck:hover {
-  border-color: var(--htr-week);
-  color: var(--htr-week);
+  border-color: var(--htr-accent);
+  color: var(--htr-accent);
 }
 
 .htr-tcheck.is-on {
-  background: var(--htr-week);
-  border-color: var(--htr-week);
-  color: #fff;
+  background: var(--htr-accent);
+  border-color: var(--htr-accent);
+  color: var(--on-strong);
 }
 
 .htr-tbody {
@@ -1150,7 +804,7 @@ span.htr-tbody {
 
 .htr-tnotes {
   color: var(--htr-muted);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1162,7 +816,7 @@ span.htr-tbody {
   align-items: center;
   gap: 0.25rem 0.6rem;
   color: var(--htr-muted);
-  font-size: 0.75rem;
+  font-size: 0.875rem;
 }
 
 .htr-due {
@@ -1171,7 +825,7 @@ span.htr-tbody {
   gap: 0.25rem;
   padding: 0.1rem 0.45rem;
   border: 1px solid var(--htr-line);
-  border-radius: 999px;
+  border-radius: 0.4rem;
   color: var(--htr-ink);
   font-weight: 600;
 }
@@ -1182,15 +836,15 @@ span.htr-tbody {
 }
 
 .htr-due.is-overdue {
-  border-color: color-mix(in oklab, var(--htr-fill-4) 45%, transparent);
-  background: color-mix(in oklab, var(--htr-w4) 50%, #fff);
-  color: #a3412f;
+  border-color: color-mix(in oklab, var(--alert) 45%, transparent);
+  background: var(--alert-soft);
+  color: var(--alert);
 }
 
 .htr-due.is-today {
-  border-color: color-mix(in oklab, var(--htr-day) 45%, transparent);
-  background: color-mix(in oklab, var(--htr-w1) 55%, #fff);
-  color: #2f5f93;
+  border-color: color-mix(in oklab, var(--htr-accent) 45%, transparent);
+  background: var(--htr-soft);
+  color: var(--htr-accent);
 }
 
 .htr-star {
@@ -1198,7 +852,7 @@ span.htr-tbody {
 }
 
 .htr-star.is-on {
-  color: var(--htr-gold);
+  color: var(--htr-accent);
 }
 
 .htr-star.is-on svg {
@@ -1232,7 +886,7 @@ span.htr-tbody {
 
 .htr-trow.is-sub .htr-ttitle {
   font-weight: 500;
-  font-size: 0.92rem;
+  font-size: 1rem;
 }
 
 .htr-tsub-add {
@@ -1252,7 +906,6 @@ span.htr-tbody {
   color: var(--htr-ink);
   font: inherit;
   font-size: 16px;
-  outline: none;
 }
 
 /* Inline details editor */
@@ -1262,7 +915,7 @@ span.htr-tbody {
   margin: 0 0.6rem 0.6rem 2.65rem;
   padding: 0.6rem;
   border-radius: 0.7rem;
-  background: color-mix(in oklab, var(--htr-bg) 60%, #fff);
+  background: var(--elevated);
 }
 
 .htr-tsubs .htr-teditor {
@@ -1275,11 +928,10 @@ span.htr-tbody {
   box-sizing: border-box;
   border: 1px solid var(--htr-line);
   border-radius: 0.6rem;
-  background: #fff;
+  background: var(--htr-card);
   color: var(--htr-ink);
   font: inherit;
   font-size: 16px;
-  outline: none;
 }
 
 .htr-tfield {
@@ -1295,7 +947,7 @@ span.htr-tbody {
 .htr-tfield:focus,
 .htr-tselect:focus,
 .htr-tdate input:focus {
-  border-color: var(--htr-gold);
+  border-color: var(--htr-accent);
 }
 
 .htr-teditor-row {
@@ -1320,7 +972,7 @@ span.htr-tbody {
 .htr-tselect {
   height: 2.25rem;
   padding: 0 0.5rem;
-  font-size: 0.88rem;
+  font-size: 1rem;
 }
 
 .htr-tselect {
@@ -1351,8 +1003,8 @@ span.htr-tbody {
   background: transparent;
   color: var(--htr-muted);
   font: inherit;
-  font-size: 0.88rem;
-  font-weight: 650;
+  font-size: 1rem;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -1388,7 +1040,6 @@ span.htr-tbody {
   .htr-tlists {
     position: sticky;
     top: 1rem;
-    padding: 0.85rem 0.6rem;
   }
 
   .htr-tlists-head {
@@ -1441,12 +1092,6 @@ span.htr-tbody {
 }
 
 /* Count of tasks due on the Tasks tab, so they aren't missed from Habits. */
-.htr-view {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
 .htr-view-badge {
   min-width: 1.25rem;
   height: 1.25rem;
@@ -1455,43 +1100,28 @@ span.htr-tbody {
   display: inline-grid;
   place-items: center;
   border-radius: 999px;
-  background: var(--htr-day);
-  color: #fff;
-  font-size: 0.7rem;
+  background: var(--htr-accent);
+  color: var(--on-strong);
+  font-size: 0.875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .htr-view-badge.is-overdue {
-  background: #c4523d;
+  background: var(--alert);
 }
 
 .htr-tdue-star {
   flex: none;
   margin-top: 0.45rem;
-  color: var(--htr-gold);
+  color: var(--htr-accent);
   fill: currentColor;
 }
 
-/* ---------------------------------------------------------------------------
-   Compact top: the view switch and sign out live in the apps bar (see
-   HtrackerApp), so the board starts above the fold. Scoped to Habit Logs.
-   --------------------------------------------------------------------------- */
-.htr-page {
-  padding-top: max(1rem, env(safe-area-inset-top));
-}
-
-@media (min-width: 720px) {
-  .htr-page {
-    padding-top: max(1.1rem, env(safe-area-inset-top));
-  }
-}
-
-/* Below the two-column layout, lead with what you act on: quests, then tasks
+/* Below the two-column layout, lead with what you act on: habits, then tasks
    due, then stats, then the month. The rail and main column dissolve into one
    grid so their panels can interleave. */
-@media (max-width: 1199px) {
-  /* The month table is wide; keep it scrolling inside its panel. */
+@media (max-width: 1099px) {
   .htr-shell {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1520,26 +1150,4 @@ span.htr-tbody {
   .htr-sec-rank {
     order: 5;
   }
-}
-
-/* View switch and sign out sized to sit in the apps bar line. */
-.apps-bar .htr-views {
-  padding: 0.2rem;
-}
-
-.apps-bar .htr-view {
-  height: 1.9rem;
-  padding: 0 0.85rem;
-  font-size: 0.8125rem;
-}
-
-.apps-bar .htr-signout {
-  height: 2.3rem;
-  padding: 0 0.85rem;
-  font-size: 0.8125rem;
-}
-
-.htr-page > .htr-shell:first-child,
-.htr-page > .htr-tasks:first-child {
-  margin-top: 0;
 }

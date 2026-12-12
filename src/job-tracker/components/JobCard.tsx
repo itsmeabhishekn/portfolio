@@ -1,6 +1,5 @@
 "use client";
 
-import { MapPin } from "lucide-react";
 import { addDays } from "@htracker/lib/dates";
 import { shortDate, sourceLabel } from "@job-tracker/lib/board";
 import { applyPriority } from "@job-tracker/lib/priority";
@@ -54,20 +53,23 @@ export function JobCard({ job, isLatest, today, dragging, onOpen, onMove, onDrag
         <span className="jt-card-head">
           <ScoreChip score={job.match_score} />
           {isLatest ? <span className="jt-badge">New</span> : null}
+          {followUpDue ? (
+            <span className="jt-card-note is-alert">{job.follow_up_date! < today ? "Follow-up overdue" : "Follow up today"}</span>
+          ) : closed ? (
+            <span className="jt-card-note is-closed">Closed {shortDate(job.deadline, today)}</span>
+          ) : deadlineSoon ? (
+            <span className="jt-card-note">Closes {shortDate(job.deadline, today)}</span>
+          ) : null}
         </span>
         <span className="jt-card-title">{job.title}</span>
         <span className="jt-card-company">{job.company?.name ?? "Unknown company"}</span>
         <span className="jt-card-meta">
-          <MapPin size={12} aria-hidden />
           {job.location || "Location not stated"}
-          {job.work_mode !== "unknown" ? ` · ${job.work_mode}` : ""}
+          {job.work_mode !== "unknown" && !job.location?.toLowerCase().includes(job.work_mode) ? ` · ${job.work_mode}` : ""}
         </span>
         <span className="jt-card-foot">
           <span>{sourceLabel(job.source)}</span>
           {job.posted_date ? <span>{shortDate(job.posted_date, today)}</span> : null}
-          {followUpDue ? <span className="is-warn">Follow up</span> : null}
-          {deadlineSoon ? <span className="is-warn">Closes {shortDate(job.deadline, today)}</span> : null}
-          {closed ? <span className="is-closed">Closed {shortDate(job.deadline, today)}</span> : null}
         </span>
       </button>
       {/* Touch screens have no drag and drop: move with this instead. */}

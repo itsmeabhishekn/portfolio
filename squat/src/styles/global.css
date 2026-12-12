@@ -1,3 +1,4 @@
+@import "@fontsource-variable/geist";
 @import "./tokens.css";
 
 *,
@@ -76,8 +77,8 @@ p {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 ::selection {
@@ -87,12 +88,12 @@ p {
 
 .t-display {
   font: var(--text-display);
-  letter-spacing: -0.035em;
+  letter-spacing: -0.045em;
 }
 
 .t-page-title {
   font: var(--text-page-title);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.045em;
 }
 
 .t-section {
@@ -123,8 +124,6 @@ p {
 .t-meta {
   font: var(--text-meta);
   color: var(--color-text-meta);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .t-link {
@@ -135,6 +134,28 @@ p {
 .t-link:hover {
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+/* A page's heading, continuing the header's colour block edge to edge. Must be
+   the first thing on the page, optionally after another .band. */
+.band {
+  --bleed: calc(50vw - 50%);
+  margin: calc(var(--page-top) * -1) calc(var(--bleed) * -1) var(--page-top);
+  padding: 0 var(--bleed) var(--space-5);
+  background: var(--color-field);
+  color: var(--color-on-field);
+}
+
+.band + .band {
+  margin-top: calc(var(--page-top) * -1);
+}
+
+.band :is(.t-meta, .t-secondary) {
+  color: inherit;
+}
+
+.band > * :focus-visible {
+  outline-color: currentColor;
 }
 
 .sr-only {

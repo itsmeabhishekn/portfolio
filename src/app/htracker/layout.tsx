@@ -2,7 +2,10 @@ import type { Metadata, Viewport } from "next";
 import "@htracker/styles.css";
 
 export const viewport: Viewport = {
-  themeColor: "#f3eee4",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#74dca6" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f5135" },
+  ],
   viewportFit: "cover",
 };
 
@@ -24,8 +27,8 @@ export default function HtrackerLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className="htracker-root">
-      {/* HtrackerApp renders the apps bar, so it can hold the view switch. */}
+    <div className="htracker-root site">
+      {/* HtrackerApp renders the header, so it can show live numbers. */}
       {children}
     </div>
   );

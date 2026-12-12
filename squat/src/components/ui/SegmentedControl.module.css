@@ -18,5 +18,5 @@
 .selected {
   background: var(--color-surface);
   color: var(--color-text);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 0 0 1px var(--color-border);
 }

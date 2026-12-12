@@ -30,13 +30,13 @@
 }
 
 .button:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 .secondary {
-  background: var(--color-surface-2);
+  background: var(--color-surface);
   color: var(--color-text);
-  border-color: var(--color-border);
+  border-color: var(--color-border-strong);
 }
 
 .ghost {
@@ -46,11 +46,11 @@
 
 .danger {
   background: var(--color-danger);
-  color: #fff;
+  color: var(--color-on-danger);
 }
 
 .sm {
-  min-height: 2.25rem;
+  min-height: var(--touch);
   padding: 0 var(--space-3);
   font: var(--text-secondary);
 }

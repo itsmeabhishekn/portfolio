@@ -1,0 +1,204 @@
+.app-header {
+  padding-top: env(safe-area-inset-top);
+  background: var(--app-field);
+  color: var(--on-field);
+}
+
+.app-header-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 0.5rem;
+  box-sizing: border-box;
+  max-width: var(--app-max, 85rem);
+  margin: 0 auto;
+  padding: 0.625rem max(clamp(1rem, 2.5vw, 2rem), env(safe-area-inset-right)) 1.25rem
+    max(clamp(1rem, 2.5vw, 2rem), env(safe-area-inset-left));
+}
+
+.app-header-bar {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.app-header-inner > button {
+  grid-column: 3;
+  grid-row: 1;
+  margin-right: -0.6rem;
+}
+
+.app-header-inner > button:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.app-header-home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.app-header-tabs {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.app-header-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.95rem;
+  border-radius: 0.625rem;
+  transition: background-color 0.16s ease;
+}
+
+.app-header-tab:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.app-header-tab.is-on {
+  background: var(--surface);
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.app-header-main {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.875rem 3rem;
+  margin-top: 0.75rem;
+}
+
+.app-header-main h1 {
+  flex: 999 1 24rem;
+  min-width: 0;
+  margin: 0;
+  font-size: clamp(2.125rem, 4.4vw, 3.25rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.app-header-progress {
+  flex: 1 1 20rem;
+  max-width: 26rem;
+}
+
+@media (max-width: 759px) {
+  .app-header-bar {
+    gap: 0.5rem;
+  }
+
+  .app-header-tab {
+    padding: 0 0.7rem;
+  }
+
+  .app-header-progress {
+    max-width: none;
+  }
+}
+
+.app-progress-text {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 0.5rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-progress-track {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.app-progress-track > span {
+  flex: 1;
+  height: 0.625rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.app-progress-track .is-on {
+  display: block;
+  height: 0.625rem;
+  border-radius: 999px;
+  background: var(--app-strong);
+  transition: width 0.5s var(--ease-out-quick);
+}
+
+/* App controls on the colour block. */
+.app-header-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (max-width: 899px) {
+  .app-header-tools {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin-top: 1rem;
+  }
+}
+
+.app-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: var(--surface);
+  color: var(--foreground);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    transform 0.16s var(--ease-out-quick),
+    background-color 0.16s ease;
+}
+
+.app-tool:hover:not(:disabled) {
+  background: var(--elevated);
+}
+
+.app-tool:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.app-tool:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.app-tool.is-strong {
+  background: var(--app-strong);
+  color: var(--on-strong);
+}
+
+.app-tool.is-strong:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--app-strong) 88%, var(--foreground));
+}
+
+.app-tool.is-plain {
+  background: none;
+  color: inherit;
+}
+
+.app-tool.is-plain:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.app-tool-end {
+  margin-left: auto;
+}

@@ -1,35 +1,26 @@
-/* Job tracker. Scoped under .jt-root like htracker's .htracker-root. */
+/* Job tracker. Scoped under .jt-root. Colours come from the shared tokens in
+   app/globals.css, so light and dark are handled there. */
 .jt-root {
-  --jt-bg: #f2f0eb;
-  --apps-bar-max: 100rem; /* matches .jt-page */
-  --apps-accent: #1f4e45; /* ChallengeBar, DemoBanner */
-  --apps-card: #ffffff;
-  --jt-ink: #1f2226;
-  --jt-muted: #6a6d72;
-  --jt-card: #ffffff;
-  --jt-line: color-mix(in oklab, var(--jt-ink) 11%, transparent);
-  --jt-accent: #1f4e45;
-  --jt-accent-soft: color-mix(in oklab, var(--jt-accent) 10%, transparent);
-  --jt-warn: #b45309;
-  --jt-warn-soft: #fdf1e2;
-  --jt-new: #2f6fb0;
-  --jt-shadow: 0 1px 2px color-mix(in oklab, var(--jt-ink) 5%, transparent), 0 8px 22px color-mix(in oklab, var(--jt-ink) 5%, transparent);
-  --jt-s-new: #2f6fb0;
-  --jt-s-shortlisted: #7a5cc2;
-  --jt-s-applied: #1f7a5a;
-  --jt-s-interview: #b7791f;
-  --jt-s-offer: #15803d;
-  --jt-s-rejected: #9b3b3b;
-  --jt-s-not_interested: #7a7d82;
-  color-scheme: light;
+  --app-field: var(--jobs);
+  --app-strong: var(--jobs-strong);
+  --app-soft: var(--jobs-soft);
+  --app-max: 100rem;
+  --jt-bg: var(--bg);
+  --jt-ink: var(--foreground);
+  --jt-muted: var(--muted);
+  --jt-card: var(--surface);
+  --jt-line: var(--border);
+  --jt-control: var(--border-strong);
+  --jt-accent: var(--jobs-strong);
+  --jt-accent-soft: var(--jobs-soft);
   min-height: 100vh;
   min-height: 100dvh;
   color: var(--jt-ink);
   background: var(--jt-bg);
-  font-size: 15px;
+  font-size: 1rem;
 }
 
-.jt-root a {
+.jt-page a:not(.jt-btn) {
   color: var(--jt-accent);
 }
 
@@ -45,48 +36,15 @@
   box-sizing: border-box;
   max-width: 100rem;
   margin: 0 auto;
-  padding: max(1.25rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-    max(2.5rem, calc(env(safe-area-inset-bottom) + 1.5rem)) max(1rem, env(safe-area-inset-left));
+  padding: 1.25rem max(clamp(1rem, 2.5vw, 2rem), env(safe-area-inset-right))
+    max(2.5rem, calc(env(safe-area-inset-bottom) + 1.5rem)) max(clamp(1rem, 2.5vw, 2rem), env(safe-area-inset-left));
 }
 
 .jt-kicker,
 .jt-meta {
   margin: 0;
   color: var(--jt-muted);
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.jt-meta {
-  letter-spacing: 0.02em;
-  text-transform: none;
-  font-size: 0.8rem;
-}
-
-.jt-top {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.jt-top h1,
-.jt-gate h1 {
-  margin: 0.15rem 0 0;
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-size: clamp(1.8rem, 4vw, 2.6rem);
-  letter-spacing: -0.04em;
-  line-height: 1.05;
-}
-
-.jt-top-actions,
-.jt-toolbar-actions,
-.jt-drawer-actions {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+  font-size: 0.9375rem;
 }
 
 /* Buttons */
@@ -94,86 +52,102 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  height: 2.5rem;
-  padding: 0 1rem;
-  border: 0;
-  border-radius: 999px;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0 1.125rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
   background: var(--jt-accent);
-  color: #fff !important;
-  font-weight: 650;
+  color: var(--on-strong) !important;
+  font-weight: 500;
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
   touch-action: manipulation;
+  transition: transform 0.16s var(--ease-out-quick), background-color 0.16s ease;
+}
+
+.jt-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--jt-accent) 88%, var(--jt-ink));
+}
+
+.jt-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .jt-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
 .jt-btn-ghost {
-  border: 1px solid var(--jt-line);
+  border-color: var(--jt-control);
   background: var(--jt-card);
   color: var(--jt-ink) !important;
-  font-weight: 550;
+}
+
+.jt-btn-ghost:hover:not(:disabled) {
+  background: var(--elevated);
 }
 
 .jt-link {
+  min-height: 2.75rem;
   border: 0;
   background: none;
   padding: 0;
-  color: var(--jt-accent);
+  color: var(--jt-accent) !important;
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-underline-offset: 4px;
   cursor: pointer;
-  font-size: 0.85rem;
 }
 
 .jt-icon-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border: 1px solid var(--jt-line);
-  border-radius: 999px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--jt-control);
+  border-radius: 0.625rem;
   background: var(--jt-card);
   cursor: pointer;
-  flex-shrink: 0;
+}
+
+.jt-icon-btn:hover {
+  background: var(--elevated);
 }
 
 /* Gates */
 .jt-gate,
 .jt-empty {
-  margin-top: 2.5rem;
   max-width: 40rem;
-  padding: 1.5rem 1.25rem;
-  border: 1px solid var(--jt-line);
-  border-radius: 1rem;
-  background: var(--jt-card);
-  box-shadow: var(--jt-shadow);
+  padding: 1.5rem 0;
+}
+
+.jt-gate h2,
+.jt-empty h2 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
 }
 
 .jt-gate p,
 .jt-empty p {
+  margin: 0.5rem 0 0;
   color: var(--jt-muted);
   line-height: 1.55;
 }
 
 .jt-gate .jt-btn {
-  margin-top: 0.75rem;
+  margin-top: 1.25rem;
 }
 
 .jt-gate-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 0.5rem;
-}
-
-.jt-empty h2 {
-  margin: 0;
-  font-family: var(--font-display), system-ui, sans-serif;
+  gap: 0 0.625rem;
 }
 
 .jt-empty-inline {
@@ -181,126 +155,22 @@
   color: var(--jt-muted);
 }
 
-/* Summary */
-.jt-summary {
-  display: grid;
-  /* Daily goal tile first and a little wider, then the four counters. */
-  grid-template-columns: minmax(0, 1.35fr) repeat(4, minmax(0, 1fr));
-  gap: 0.6rem;
-  margin-top: 1.25rem;
-}
-
-.jt-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--jt-line);
-  border-radius: 0.9rem;
-  background: var(--jt-card);
-  box-shadow: var(--jt-shadow);
-  text-align: left;
-  cursor: pointer;
-}
-
-.jt-tile-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--jt-muted);
-  font-size: 0.8rem;
-}
-
-.jt-tile-value {
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-size: 1.75rem;
-  font-weight: 650;
-  line-height: 1;
-}
-
-.jt-tile.is-warn .jt-tile-value {
-  color: var(--jt-warn);
-}
-
-.jt-tile.is-active {
-  outline: 2px solid var(--jt-accent);
-  outline-offset: -1px;
-  background: color-mix(in oklab, var(--jt-accent) 5%, var(--jt-card));
-}
-
-/* Daily application goal */
-.jt-goal {
-  border-color: color-mix(in oklab, var(--jt-s-applied) 28%, var(--jt-line));
-}
-
-.jt-goal .jt-tile-label {
-  color: var(--jt-s-applied);
-  font-weight: 600;
-}
-
-.jt-goal-of {
-  margin-left: 0.1rem;
-  color: var(--jt-muted);
-  font-size: 1.05rem;
-  font-weight: 500;
-}
-
-.jt-goal-bar {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 0.25rem;
-  margin-top: 0.15rem;
-}
-
-.jt-goal-bar span {
-  height: 0.4rem;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--jt-ink) 9%, transparent);
-  transition: background 0.25s ease;
-}
-
-.jt-goal-bar span.is-on {
-  background: var(--jt-s-applied);
-}
-
-.jt-goal-note {
-  color: var(--jt-muted);
-  font-size: 0.75rem;
-}
-
-.jt-goal.is-hit {
-  border-color: var(--jt-s-offer);
-  background: color-mix(in oklab, var(--jt-s-offer) 8%, var(--jt-card));
-}
-
-.jt-goal.is-hit .jt-tile-label,
-.jt-goal.is-hit .jt-goal-note {
-  color: var(--jt-s-offer);
-}
-
-.jt-goal.is-hit .jt-goal-bar span.is-on {
-  background: var(--jt-s-offer);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .jt-goal-bar span {
-    transition: none;
-  }
-}
-
 /* Toolbar */
 .jt-toolbar {
-  margin-top: 1rem;
   display: grid;
-  gap: 0.6rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  min-width: 0;
 }
 
-.jt-toolbar-row {
+.jt-toolbar-row,
+.jt-filters,
+.jt-toolbar-actions,
+.jt-drawer-actions {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
 }
 
 .jt-toolbar-actions {
@@ -310,73 +180,123 @@
 .jt-segment {
   display: inline-flex;
   padding: 0.2rem;
-  border: 1px solid var(--jt-line);
-  border-radius: 999px;
-  background: var(--jt-card);
+  border-radius: 0.75rem;
+  background: var(--elevated);
 }
 
 .jt-segment button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  height: 2.05rem;
-  padding: 0 0.85rem;
+  min-height: 2.5rem;
+  padding: 0 1rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: 0.5625rem;
   background: none;
+  font-weight: 500;
   cursor: pointer;
 }
 
 .jt-segment button[aria-pressed="true"] {
-  background: var(--jt-ink);
-  color: #fff;
+  background: var(--jt-card);
+  box-shadow: 0 0 0 1px var(--jt-line);
 }
 
-.jt-filters {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.jt-filters input[type="search"],
+.jt-search,
 .jt-filters input[type="text"],
 .jt-filters select {
-  height: 2.3rem;
-  padding: 0 0.75rem;
-  border: 1px solid var(--jt-line);
-  border-radius: 0.6rem;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--jt-control);
+  border-radius: 0.625rem;
   background: var(--jt-card);
-  font-size: 0.88rem;
 }
 
-.jt-filters input[type="search"] {
+.jt-root ::placeholder {
+  color: var(--jt-muted);
+  opacity: 1;
+}
+
+.jt-search {
   flex: 1 1 16rem;
-  min-width: 12rem;
+  min-width: 0;
 }
 
 .jt-filters input[type="text"] {
-  width: 8.5rem;
+  width: 9rem;
+}
+
+.jt-filters-toggle {
+  display: none;
 }
 
 .jt-score-filter {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.85rem;
-  color: var(--jt-muted);
+  gap: 0.625rem;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .jt-score-filter input {
-  width: 7rem;
+  width: 7.5rem;
   accent-color: var(--jt-accent);
+}
+
+/* Quick filters */
+.jt-chipbar {
+  flex: 0 1 auto;
+}
+
+.jt-chipbar,
+.jt-stages {
+  display: flex;
+  gap: 0.5rem;
+  min-width: 0;
+  overflow-x: auto;
+  /* Room for focus rings inside the scroller. */
+  margin: -4px;
+  padding: 4px;
+  scrollbar-width: none;
+}
+
+.jt-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--jt-line);
+  border-radius: 0.625rem;
+  background: var(--jt-card);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.jt-chip strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.jt-chip.is-urgent strong {
+  color: var(--alert);
+}
+
+.jt-chip:hover {
+  background: var(--elevated);
+}
+
+.jt-root .jt-chip[aria-pressed="true"],
+.jt-root .jt-chip[aria-pressed="true"] strong {
+  border-color: transparent;
+  background: var(--jt-accent);
+  color: var(--on-strong);
 }
 
 /* Crawl status */
 .jt-run {
   position: relative;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--jt-muted);
 }
 
@@ -396,20 +316,20 @@
   width: 0.55rem;
   height: 0.55rem;
   border-radius: 50%;
-  background: var(--jt-s-applied);
+  background: var(--habits-strong);
 }
 
 .jt-run.is-partial .jt-run-dot {
-  background: var(--jt-warn);
+  background: var(--squat-strong);
 }
 
 .jt-run.is-failed .jt-run-dot {
-  background: var(--jt-s-rejected);
+  background: var(--alert);
 }
 
 .jt-run.is-queued .jt-run-dot,
 .jt-run.is-running .jt-run-dot {
-  background: var(--jt-new);
+  background: var(--jt-accent);
   animation: jt-pulse 1.2s ease-in-out infinite;
 }
 
@@ -423,13 +343,12 @@
   position: absolute;
   z-index: 20;
   top: calc(100% + 0.4rem);
-  left: 0;
+  right: 0;
   width: min(26rem, 90vw);
   padding: 0.85rem 1rem;
   border: 1px solid var(--jt-line);
   border-radius: 0.8rem;
   background: var(--jt-card);
-  box-shadow: var(--jt-shadow);
   color: var(--jt-ink);
 }
 
@@ -440,7 +359,7 @@
 .jt-run-body table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .jt-run-body th,
@@ -453,8 +372,8 @@
 .jt-run-errors {
   margin: 0.6rem 0 0;
   padding-left: 1rem;
-  color: var(--jt-s-rejected);
-  font-size: 0.82rem;
+  color: var(--alert);
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
@@ -466,15 +385,19 @@
   padding: 0.6rem 0.9rem;
   border-radius: 0.6rem;
   background: var(--jt-accent-soft);
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 /* Board */
+.jt-stages {
+  display: none;
+}
+
 .jt-board {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(16.5rem, 1fr);
-  gap: 0.75rem;
+  grid-auto-columns: minmax(15.5rem, 1fr);
+  gap: 0.875rem;
   margin-top: 1rem;
   overflow-x: auto;
   padding-bottom: 0.75rem;
@@ -485,71 +408,60 @@
   display: flex;
   flex-direction: column;
   min-height: 12rem;
-  padding: 0.6rem;
-  border-radius: 0.9rem;
-  background: color-mix(in oklab, var(--jt-ink) 4%, transparent);
+  padding: 0.75rem;
+  border-radius: 1rem;
+  background: var(--elevated);
   scroll-snap-align: start;
-  border-top: 3px solid var(--jt-status, var(--jt-line));
+  transition: background-color 0.16s ease;
 }
 
-.jt-column.is-new { --jt-status: var(--jt-s-new); }
-.jt-column.is-shortlisted { --jt-status: var(--jt-s-shortlisted); }
-.jt-column.is-applied { --jt-status: var(--jt-s-applied); }
-.jt-column.is-interview { --jt-status: var(--jt-s-interview); }
-.jt-column.is-offer { --jt-status: var(--jt-s-offer); }
-.jt-column.is-rejected { --jt-status: var(--jt-s-rejected); }
-.jt-column.is-not_interested { --jt-status: var(--jt-s-not_interested); }
-
 .jt-column.is-over {
-  background: color-mix(in oklab, var(--jt-status) 12%, transparent);
+  background: var(--jt-accent-soft);
 }
 
 .jt-column-head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  padding: 0.15rem 0.25rem 0.55rem;
+  padding: 0 0.25rem 0.625rem;
 }
 
 .jt-column-head h2 {
   margin: 0;
-  font-size: 0.88rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .jt-column-head span {
   color: var(--jt-muted);
-  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .jt-column-list {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.625rem;
   align-content: start;
 }
 
 .jt-column-empty {
   margin: 0;
-  padding: 1rem 0.5rem;
-  border: 1px dashed var(--jt-line);
-  border-radius: 0.6rem;
+  padding: 1rem 0.25rem;
   color: var(--jt-muted);
-  font-size: 0.8rem;
-  text-align: center;
 }
 
 .jt-card {
   position: relative;
   border: 1px solid var(--jt-line);
-  border-radius: 0.7rem;
+  border-radius: 0.75rem;
   background: var(--jt-card);
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--jt-ink) 5%, transparent);
   cursor: grab;
+  transition: transform 0.2s var(--ease-out-quick), border-color 0.2s ease;
 }
 
-.jt-card.is-latest {
-  border-color: color-mix(in oklab, var(--jt-new) 45%, transparent);
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--jt-new) 14%, transparent);
+@media (hover: hover) {
+  .jt-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--jt-control);
+  }
 }
 
 .jt-card.is-dragging {
@@ -558,10 +470,11 @@
 
 .jt-card-open {
   display: grid;
-  gap: 0.25rem;
+  gap: 0.125rem;
   width: 100%;
-  padding: 0.65rem 0.75rem;
+  padding: 0.875rem;
   border: 0;
+  border-radius: inherit;
   background: none;
   text-align: left;
   cursor: pointer;
@@ -570,58 +483,61 @@
 .jt-card-head {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.5rem;
+  margin-bottom: 0.375rem;
 }
 
 .jt-card-title {
-  font-weight: 650;
-  line-height: 1.25;
+  font-weight: 600;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .jt-card-company {
-  font-size: 0.86rem;
+  margin-top: 0.25rem;
 }
 
-.jt-card-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
+.jt-card-company,
+.jt-card-meta,
+.jt-card-foot {
   color: var(--jt-muted);
-  font-size: 0.78rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
 }
 
 .jt-card-foot {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.6rem;
-  margin-top: 0.15rem;
-  color: var(--jt-muted);
-  font-size: 0.74rem;
+  gap: 0 0.75rem;
+  font-size: 0.875rem;
 }
 
-.jt-card-foot .is-warn {
-  color: var(--jt-warn);
+.jt-card-note {
+  margin-left: auto;
+  color: var(--jt-muted);
+  font-size: 0.875rem;
+  text-align: right;
+}
+
+.jt-card-note.is-alert {
+  color: var(--alert);
   font-weight: 600;
 }
 
 /* Deadline passed: ranked near the bottom by apply priority. */
-.jt-card-foot .is-closed {
-  color: var(--jt-s-rejected);
-  font-weight: 600;
+.jt-card-note.is-closed {
   text-decoration: line-through;
-  text-decoration-thickness: 1px;
 }
 
 .jt-card-move {
   display: none;
-  width: calc(100% - 1.5rem);
-  margin: 0 0.75rem 0.65rem;
-  height: 2rem;
-  border: 1px solid var(--jt-line);
+  width: calc(100% - 1.75rem);
+  min-height: 2.75rem;
+  margin: 0 0.875rem 0.875rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--jt-control);
   border-radius: 0.5rem;
-  background: var(--jt-bg);
-  font-size: 0.82rem;
+  background: var(--jt-card);
 }
 
 @media (hover: none) {
@@ -633,29 +549,35 @@
 .jt-score {
   display: inline-grid;
   place-items: center;
-  min-width: 1.9rem;
-  height: 1.35rem;
-  padding: 0 0.35rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 700;
+  min-width: 2.375rem;
+  height: 1.75rem;
+  padding: 0 0.4rem;
+  border-radius: 0.5rem;
+  background: var(--elevated);
+  color: var(--jt-muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.jt-score.is-high { background: #dcf2e4; color: #14532d; }
-.jt-score.is-mid { background: #e6eef9; color: #1e3a8a; }
-.jt-score.is-low { background: #fbf0d9; color: #78350f; }
-.jt-score.is-poor { background: #eeeeee; color: #555; }
+.jt-score.is-high {
+  background: var(--jt-accent);
+  color: var(--on-strong);
+}
+
+.jt-score.is-mid {
+  background: var(--jt-accent-soft);
+  color: var(--jt-accent);
+}
 
 .jt-badge {
   display: inline-block;
-  padding: 0.05rem 0.45rem;
-  border-radius: 999px;
-  background: var(--jt-new);
-  color: #fff;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.4rem;
+  background: var(--jt-accent-soft);
+  color: var(--jt-accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
   vertical-align: middle;
 }
 
@@ -671,7 +593,7 @@
 .jt-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: 0.9375rem;
 }
 
 .jt-table th,
@@ -687,7 +609,7 @@
   top: 0;
   background: var(--jt-card);
   color: var(--jt-muted);
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -702,7 +624,7 @@
 }
 
 .jt-table tr.is-latest td {
-  background: color-mix(in oklab, var(--jt-new) 5%, transparent);
+  background: color-mix(in oklab, var(--jt-accent) 5%, transparent);
 }
 
 .jt-table td.is-past {
@@ -722,7 +644,7 @@
   background: none;
   padding: 0;
   margin-right: 0.35rem;
-  font-weight: 650;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
@@ -734,17 +656,23 @@
 .jt-cell-sub {
   display: block;
   color: var(--jt-muted);
-  font-size: 0.76rem;
+  font-size: 0.875rem;
 }
 
 /* Drawer */
+@keyframes jt-drawer-in {
+  from {
+    transform: translateX(3rem);
+  }
+}
+
 .jt-drawer-backdrop {
   position: fixed;
   inset: 0;
   z-index: 50;
   display: flex;
   justify-content: flex-end;
-  background: color-mix(in oklab, var(--jt-ink) 28%, transparent);
+  background: rgb(0 0 0 / 45%);
 }
 
 .jt-drawer {
@@ -754,7 +682,7 @@
   overflow-y: auto;
   padding: max(1.1rem, env(safe-area-inset-top)) 1.25rem max(2rem, env(safe-area-inset-bottom));
   background: var(--jt-bg);
-  box-shadow: -10px 0 30px color-mix(in oklab, var(--jt-ink) 14%, transparent);
+  animation: jt-drawer-in 0.3s var(--ease-out-quick);
 }
 
 .jt-drawer-head {
@@ -765,7 +693,7 @@
 
 .jt-drawer-head h2 {
   margin: 0.2rem 0 0;
-  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
   font-size: 1.5rem;
   letter-spacing: -0.02em;
   line-height: 1.15;
@@ -791,7 +719,7 @@
 .jt-form label {
   display: grid;
   gap: 0.3rem;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   color: var(--jt-muted);
 }
 
@@ -804,13 +732,13 @@
 .jt-watch-row select {
   box-sizing: border-box;
   width: 100%;
-  min-height: 2.35rem;
+  min-height: 2.75rem;
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--jt-line);
+  border: 1px solid var(--jt-control);
   border-radius: 0.55rem;
   background: var(--jt-card);
   color: var(--jt-ink);
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 .jt-facts {
@@ -818,7 +746,7 @@
   display: flex;
   gap: 1rem;
   flex-wrap: wrap;
-  font-size: 0.88rem;
+  font-size: 0.9375rem;
 }
 
 .jt-drawer-section {
@@ -834,13 +762,13 @@
   align-items: center;
   gap: 0.45rem;
   margin: 0 0 0.6rem;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
 }
 
 .jt-reasons {
   margin: 0;
   padding-left: 1.1rem;
-  font-size: 0.88rem;
+  font-size: 0.9375rem;
   line-height: 1.6;
 }
 
@@ -851,7 +779,7 @@
   margin: 0 0 0.75rem;
   padding: 0;
   list-style: none;
-  font-size: 0.88rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
 }
 
@@ -873,7 +801,7 @@
 .jt-work-label {
   display: block;
   color: var(--jt-ink);
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
@@ -888,7 +816,7 @@
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
   background: var(--jt-accent-soft);
-  font-size: 0.78rem;
+  font-size: 0.875rem;
 }
 
 .jt-company dl {
@@ -896,7 +824,7 @@
   grid-template-columns: 5.5rem 1fr;
   gap: 0.4rem 0.75rem;
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 .jt-company dt {
@@ -928,7 +856,7 @@
   padding: 0.55rem 0.7rem;
   border-radius: 0.6rem;
   background: var(--jt-accent-soft);
-  font-size: 0.88rem;
+  font-size: 0.9375rem;
 }
 
 .jt-contacts-group {
@@ -938,8 +866,8 @@
 
 .jt-contacts-title {
   margin: 0;
-  font-weight: 650;
-  font-size: 0.88rem;
+  font-weight: 600;
+  font-size: 0.9375rem;
 }
 
 .jt-contacts-group > .jt-meta {
@@ -957,19 +885,19 @@
 .jt-contacts-group li {
   display: grid;
   gap: 0.05rem;
-  font-size: 0.86rem;
+  font-size: 0.9375rem;
 }
 
 .jt-contacts-group li a {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .jt-contacts-group li .jt-meta {
   padding-left: 1.2rem;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
 }
 
 .jt-contacts-inputs {
@@ -982,16 +910,16 @@
 .jt-contacts-inputs label {
   display: grid;
   gap: 0.2rem;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   color: var(--jt-muted);
 }
 
 .jt-contacts-inputs input {
   box-sizing: border-box;
   width: 100%;
-  min-height: 2.2rem;
+  min-height: 2.75rem;
   padding: 0.35rem 0.55rem;
-  border: 1px solid var(--jt-line);
+  border: 1px solid var(--jt-control);
   border-radius: 0.5rem;
   background: var(--jt-card);
   color: var(--jt-ink);
@@ -1013,7 +941,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
 }
 
 .jt-contacts-group .jt-guesses .jt-meta {
@@ -1025,25 +953,6 @@
   gap: 0.25rem;
 }
 
-.jt-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 1px solid var(--jt-line);
-  border-radius: 0.45rem;
-  background: var(--jt-card);
-  color: var(--jt-ink);
-  cursor: pointer;
-}
-
-.jt-icon-btn:hover,
-.jt-icon-btn:focus-visible {
-  border-color: var(--jt-accent);
-  color: var(--jt-accent);
-}
-
 .jt-contacts-draft {
   margin-top: 0.4rem;
   padding-top: 0.7rem;
@@ -1052,13 +961,13 @@
 
 .jt-contacts-draft summary {
   cursor: pointer;
-  font-weight: 650;
-  font-size: 0.88rem;
+  font-weight: 600;
+  font-size: 0.9375rem;
 }
 
 .jt-contacts-subject {
   margin: 0.6rem 0 0.4rem;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .jt-contacts-draft pre {
@@ -1067,7 +976,7 @@
   border-radius: 0.55rem;
   background: color-mix(in oklab, var(--jt-ink) 4%, var(--jt-card));
   font: inherit;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   white-space: pre-wrap;
 }
@@ -1082,14 +991,14 @@
   max-height: 28rem;
   overflow-y: auto;
   white-space: pre-wrap;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   line-height: 1.55;
 }
 
 .jt-history {
   margin: 0;
   padding-left: 1.1rem;
-  font-size: 0.88rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
 }
 
@@ -1109,7 +1018,7 @@
   display: inline-flex !important;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.88rem !important;
+  font-size: 0.9375rem !important;
   color: var(--jt-ink) !important;
 }
 
@@ -1140,7 +1049,8 @@
 
 .jt-settings-foot {
   position: sticky;
-  bottom: 0;
+  /* Cancels the drawer's bottom padding, so nothing scrolls past underneath. */
+  bottom: calc(-1 * max(2rem, env(safe-area-inset-bottom)));
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
@@ -1149,24 +1059,95 @@
   background: var(--jt-bg);
 }
 
-@media (max-width: 1000px) {
-  .jt-summary {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  /* Goal tile gets its own full-width row above the counters. */
-  .jt-goal {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (max-width: 760px) {
-  .jt-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .jt-toolbar-actions {
+    display: none;
+    width: 100%;
+    margin-left: 0;
   }
 
-  .jt-toolbar-actions {
-    margin-left: 0;
+  .jt-toolbar-actions.is-open {
+    display: flex;
+  }
+
+  .jt-run {
+    margin-right: auto;
+  }
+
+  .jt-search {
+    order: -1;
+    flex-basis: 100%;
+  }
+
+  .jt-filters-toggle {
+    display: inline-flex;
+    margin-left: auto;
+  }
+
+  .jt-filters {
+    display: none;
+  }
+
+  .jt-filters.is-open {
+    display: flex;
+  }
+
+  .jt-filters select,
+  .jt-filters input[type="text"] {
+    flex: 1 1 9rem;
+    min-width: 0;
+  }
+
+  /* One stage at a time, picked from tabs, instead of a sideways board. */
+  .jt-stages {
+    display: flex;
+    margin-top: 0.75rem;
+  }
+
+  .jt-stages button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    padding: 0 0.875rem;
+    border: 0;
+    border-radius: 0.625rem;
+    background: var(--elevated);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .jt-stages button span {
+    opacity: 0.75;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .jt-stages button[aria-pressed="true"] {
+    background: var(--solid);
+    color: var(--on-solid);
+  }
+
+  .jt-board {
+    display: block;
+    margin-top: 0.75rem;
+    overflow: visible;
+  }
+
+  .jt-column {
+    display: none;
+    min-height: 0;
+    padding: 0;
+    background: none;
+  }
+
+  .jt-column.is-stage {
+    display: flex;
+  }
+
+  .jt-column-head {
+    display: none;
   }
 
   .jt-drawer-grid,

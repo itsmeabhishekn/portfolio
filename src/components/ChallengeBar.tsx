@@ -1,7 +1,6 @@
 "use client";
 
 import { useSyncExternalStore, type CSSProperties } from "react";
-import { Target } from "lucide-react";
 import { challengeStatus, type Challenge } from "@/lib/challenge";
 import "./challenge-bar.css";
 
@@ -19,23 +18,13 @@ function subscribeToDay(onChange: () => void): () => void {
   return () => clearInterval(timer);
 }
 
-function shortDate(day: string): string {
-  const [year, month, date] = day.split("-").map(Number);
-  return new Date(year, month - 1, date).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-}
-
 function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
 /**
- * Countdown card under the apps bar: which day of the challenge it is, one
- * segment per day, and how many are left. Colours come from --apps-accent /
- * --apps-card, set by each app root.
+ * Countdown line at the bottom of the app header: the goal, one segment per
+ * day, and how many days are left.
  */
 export function ChallengeBar({ challenge }: { challenge: Challenge }) {
   // The site is a static export: the date is only known in the browser.
@@ -48,7 +37,7 @@ export function ChallengeBar({ challenge }: { challenge: Challenge }) {
       ? ""
       : status.phase === "active"
         ? status.left === 1
-          ? "Last day"
+          ? "last day"
           : `${status.left} days left`
         : status.phase === "upcoming"
           ? `Starts in ${plural(status.startsIn, "day")}`
@@ -56,14 +45,7 @@ export function ChallengeBar({ challenge }: { challenge: Challenge }) {
 
   return (
     <section className="challenge-bar" aria-label={challenge.label} aria-busy={status === null}>
-      <div className="challenge-head">
-        <span className="challenge-label">
-          <Target aria-hidden="true" />
-          {challenge.label}
-        </span>
-        <p className="challenge-goal">{challenge.goal}</p>
-        <p className="challenge-left">{headline}</p>
-      </div>
+      <p className="challenge-goal">{challenge.goal}</p>
 
       <div
         className="challenge-track"
@@ -82,26 +64,10 @@ export function ChallengeBar({ challenge }: { challenge: Challenge }) {
         })}
       </div>
 
-      <div className="challenge-foot">
-        {status?.phase === "active" ? (
-          <>
-            <span>
-              <strong>Day {status.day}</strong> of {challenge.days}
-            </span>
-            <span>{plural(status.done, "day")} done</span>
-            <span>Ends {shortDate(status.lastDay)}</span>
-          </>
-        ) : status ? (
-          <>
-            <span>
-              {shortDate(challenge.start)} – {shortDate(status.lastDay)}
-            </span>
-            <span>{plural(challenge.days, "day")}</span>
-          </>
-        ) : (
-          <span aria-hidden="true">&nbsp;</span>
-        )}
-      </div>
+      <p className="challenge-left">
+        {status?.phase === "active" ? `Day ${status.day} of ${challenge.days}, ` : null}
+        {headline || "\u00a0"}
+      </p>
     </section>
   );
 }

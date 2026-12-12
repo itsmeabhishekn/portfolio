@@ -18,6 +18,8 @@ type Props = {
 export function JobBoard({ jobs, latestRunId, today, onMove, onOpen }: Props) {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overStatus, setOverStatus] = useState<JobStatus | null>(null);
+  /** Phones show one stage at a time. */
+  const [stage, setStage] = useState<JobStatus>("new");
   const [limits, setLimits] = useState<Partial<Record<JobStatus, number>>>({});
 
   const byStatus = new Map<JobStatus, Job[]>(STATUSES.map((status) => [status, []]));
@@ -35,62 +37,72 @@ export function JobBoard({ jobs, latestRunId, today, onMove, onOpen }: Props) {
   }
 
   return (
-    <section className="jt-board" aria-label="Board">
-      {STATUSES.map((status) => {
-        const list = byStatus.get(status) ?? [];
-        const limit = limits[status] ?? PAGE;
-        return (
-          <div
-            key={status}
-            className={`jt-column is-${status} ${overStatus === status && dragId ? "is-over" : ""}`}
-            onDragOver={(event) => {
-              if (!dragId) return;
-              event.preventDefault();
-              event.dataTransfer.dropEffect = "move";
-              if (overStatus !== status) setOverStatus(status);
-            }}
-            onDragLeave={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOverStatus(null);
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-              const id = event.dataTransfer.getData("text/plain") || dragId;
-              setDragId(null);
-              setOverStatus(null);
-              if (id) onMove(id, status);
-            }}
-          >
-            <header className="jt-column-head">
-              <h2>{STATUS_LABELS[status]}</h2>
-              <span>{list.length}</span>
-            </header>
-            <div className="jt-column-list">
-              {list.slice(0, limit).map((job) => (
-                <JobCard
-                  key={job.id}
-                  job={job}
-                  isLatest={Boolean(latestRunId && job.first_seen_run_id === latestRunId)}
-                  today={today}
-                  dragging={dragId === job.id}
-                  onOpen={() => onOpen(job.id)}
-                  onMove={(next) => onMove(job.id, next)}
-                  onDragStart={() => setDragId(job.id)}
-                  onDragEnd={() => {
-                    setDragId(null);
-                    setOverStatus(null);
-                  }}
-                />
-              ))}
-              {list.length > limit ? (
-                <button type="button" className="jt-link" onClick={() => setLimits((l) => ({ ...l, [status]: limit + PAGE }))}>
-                  Show {Math.min(PAGE, list.length - limit)} more
-                </button>
-              ) : null}
-              {list.length === 0 ? <p className="jt-column-empty">Drop a job here</p> : null}
+    <>
+      <div className="jt-stages" role="group" aria-label="Stage">
+        {STATUSES.map((status) => (
+          <button key={status} type="button" aria-pressed={stage === status} onClick={() => setStage(status)}>
+            {STATUS_LABELS[status]}
+            <span>{byStatus.get(status)?.length ?? 0}</span>
+          </button>
+        ))}
+      </div>
+      <section className="jt-board" aria-label="Board">
+        {STATUSES.map((status) => {
+          const list = byStatus.get(status) ?? [];
+          const limit = limits[status] ?? PAGE;
+          return (
+            <div
+              key={status}
+              className={`jt-column ${stage === status ? "is-stage" : ""} ${overStatus === status && dragId ? "is-over" : ""}`}
+              onDragOver={(event) => {
+                if (!dragId) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                if (overStatus !== status) setOverStatus(status);
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOverStatus(null);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                const id = event.dataTransfer.getData("text/plain") || dragId;
+                setDragId(null);
+                setOverStatus(null);
+                if (id) onMove(id, status);
+              }}
+            >
+              <header className="jt-column-head">
+                <h2>{STATUS_LABELS[status]}</h2>
+                <span>{list.length}</span>
+              </header>
+              <div className="jt-column-list">
+                {list.slice(0, limit).map((job) => (
+                  <JobCard
+                    key={job.id}
+                    job={job}
+                    isLatest={Boolean(latestRunId && job.first_seen_run_id === latestRunId)}
+                    today={today}
+                    dragging={dragId === job.id}
+                    onOpen={() => onOpen(job.id)}
+                    onMove={(next) => onMove(job.id, next)}
+                    onDragStart={() => setDragId(job.id)}
+                    onDragEnd={() => {
+                      setDragId(null);
+                      setOverStatus(null);
+                    }}
+                  />
+                ))}
+                {list.length > limit ? (
+                  <button type="button" className="jt-link" onClick={() => setLimits((l) => ({ ...l, [status]: limit + PAGE }))}>
+                    Show {Math.min(PAGE, list.length - limit)} more
+                  </button>
+                ) : null}
+                {list.length === 0 ? <p className="jt-column-empty">No jobs at this stage</p> : null}
+              </div>
             </div>
-          </div>
-        );
-      })}
-    </section>
+          );
+        })}
+      </section>
+    </>
   );
 }

@@ -12,7 +12,10 @@ export const STORAGE_KEYS = {
 export const TOUCH_TARGET_PX = 44;
 
 /**
- * The portfolio's apps hub. It lives outside Squat's /squat/ base, so link to it
+ * The portfolio's other apps. They live outside Squat's /squat/ base, so link
  * with a plain <a> (full page load), never a router <Link>.
  */
-export const APPS_HUB_URL = "/apps/";
+export const OTHER_APPS = [
+  { label: "Jobs", href: "/job-tracker/" },
+  { label: "Habits", href: "/htracker/" },
+] as const;

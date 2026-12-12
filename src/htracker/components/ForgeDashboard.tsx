@@ -1,6 +1,6 @@
 "use client";
 
-import { Flame, Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import {
   currentWeekDays,
@@ -13,9 +13,7 @@ import {
   currentStreak,
   habitStreak,
   isChecked,
-  levelFromXp,
   rangeFill,
-  rankForLevel,
   XP_PER_CHECK,
 } from "@htracker/lib/stats";
 import type { Checkin, Habit } from "@htracker/lib/types";
@@ -31,7 +29,6 @@ type Props = {
   today: string;
   habits: Habit[];
   checkins: Checkin[];
-  xp: number;
   draft: string;
   busy: boolean;
   message: string;
@@ -43,51 +40,19 @@ type Props = {
   onDelete: (habitId: string) => void;
 };
 
-function ProgressRing({
-  label,
-  ratio,
-  tone,
-}: {
-  label: string;
-  ratio: number;
-  tone: "day" | "week" | "month";
-}) {
-  const size = 88;
-  const stroke = 8;
-  const radius = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const clamped = Math.min(1, Math.max(0, ratio));
-  const offset = circumference * (1 - clamped);
-  const pct = Math.round(clamped * 100);
+function ProgressBar({ label, ratio }: { label: string; ratio: number }) {
+  const pct = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
 
   return (
-    <figure className={`htr-ring htr-ring-${tone}`}>
-      <svg
-        width={size}
-        height={size}
-        viewBox={`0 0 ${size} ${size}`}
-        aria-hidden="true"
-      >
-        <circle
-          className="htr-ring-track"
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-        />
-        <circle
-          className="htr-ring-value"
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-        />
-      </svg>
-      <figcaption>
-        <strong>{pct}%</strong>
+    <div className="htr-bar">
+      <p>
         <span>{label}</span>
-      </figcaption>
-    </figure>
+        <strong>{pct}%</strong>
+      </p>
+      <div className="htr-bar-track" aria-hidden="true">
+        <span style={{ width: `${pct}%` }} />
+      </div>
+    </div>
   );
 }
 
@@ -98,7 +63,6 @@ export function ForgeDashboard({
   today,
   habits,
   checkins,
-  xp,
   draft,
   busy,
   message,
@@ -116,8 +80,6 @@ export function ForgeDashboard({
     monthBands.flatMap((band) => band.days),
     today,
   );
-  const { level, into, need, pct } = levelFromXp(xp);
-  const rank = rankForLevel(level);
   const streak = currentStreak(habits, checkins, today);
   const todayRatio = rangeFill(habits, checkins, [today]);
   const weekRatio = rangeFill(habits, checkins, weekElapsed);
@@ -134,43 +96,29 @@ export function ForgeDashboard({
       {view === "tasks" ? tasksView : (
       <div className="htr-shell">
         <aside className="htr-rail" aria-label="Stats">
-          <section className="htr-hud" aria-label="Run stats">
-            <article className="htr-stat htr-stat-level">
-              <p className="htr-kicker">Level {level}</p>
-              <p className="htr-stat-value">{rank}</p>
-              <div className="htr-xp" aria-hidden="true">
-                <span style={{ width: `${pct}%` }} />
-              </div>
-              <p className="htr-stat-sub">
-                {into}/{need} XP
-              </p>
-            </article>
-            <article className="htr-stat">
-              <p className="htr-kicker">
-                <Flame className="htr-ico" aria-hidden="true" /> Streak
-              </p>
-              <p className="htr-stat-value">{streak}</p>
-              <p className="htr-stat-sub">perfect days in a row</p>
-            </article>
-            <div className="htr-panel htr-rings" aria-label="Progress">
-              <ProgressRing label="Daily" ratio={todayRatio} tone="day" />
-              <ProgressRing label="Weekly" ratio={weekRatio} tone="week" />
-              <ProgressRing label="Monthly" ratio={monthRatio} tone="month" />
+          <section className="htr-hud" aria-label="Progress">
+            <p className="htr-streak">
+              <strong>{streak}</strong>
+              <span>{streak === 1 ? "perfect day" : "perfect days in a row"}</span>
+            </p>
+            <div className="htr-bars">
+              <ProgressBar label="Today" ratio={todayRatio} />
+              <ProgressBar label="This week" ratio={weekRatio} />
+              <ProgressBar label="This month" ratio={monthRatio} />
             </div>
           </section>
 
           <section className="htr-panel htr-sec-rank">
             <div className="htr-panel-head">
-              <h2>Best consistency</h2>
+              <h2>Most consistent</h2>
               <p>This week</p>
             </div>
             {ranked.length === 0 ? (
-              <p className="htr-empty">Quests you add will rank here.</p>
+              <p className="htr-empty">Habits you add will rank here.</p>
             ) : (
               <ol className="htr-rank">
-                {ranked.map((row, index) => (
+                {ranked.map((row) => (
                   <li key={row.habit.id}>
-                    <span className="htr-rank-n">{index + 1}</span>
                     <span className="htr-rank-name">{row.habit.name}</span>
                     <span className="htr-rank-bar" aria-hidden="true">
                       <span
@@ -192,12 +140,12 @@ export function ForgeDashboard({
         <div className="htr-maincol">
           <section className="htr-panel htr-sec-quests">
             <div className="htr-panel-head">
-              <h2>Today’s quests</h2>
+              <h2>Today</h2>
               <div className="htr-panel-tools">
                 <p>
                   {isEditing
                     ? "Drag or use arrows to reorder"
-                    : `${doneToday}/${habits.length} done · +${XP_PER_CHECK} XP each`}
+                    : `${doneToday} of ${habits.length} done, +${XP_PER_CHECK} XP each`}
                 </p>
                 {habits.length > 0 ? (
                   <button
@@ -214,7 +162,7 @@ export function ForgeDashboard({
 
             {habits.length === 0 ? (
               <p className="htr-empty">
-                Add one quest you will actually finish.
+                Add one habit you will actually keep.
               </p>
             ) : isEditing ? (
               <QuestManager
@@ -239,17 +187,11 @@ export function ForgeDashboard({
                         onClick={() => onToggle(habit.id, today)}
                       >
                         <span className="htr-mark" aria-hidden="true">
-                          {on ? "✓" : ""}
+                          {on ? <Check size={18} strokeWidth={3} className="pop" /> : null}
                         </span>
                         <span className="htr-name">{habit.name}</span>
                         {run > 0 ? (
-                          <span
-                            className="htr-streak-chip"
-                            aria-label={`${run}-day streak`}
-                          >
-                            <Flame className="htr-ico" aria-hidden="true" />
-                            {run}d
-                          </span>
+                          <span className="htr-streak-chip">{run}-day streak</span>
                         ) : null}
                       </button>
                     </li>
@@ -263,7 +205,7 @@ export function ForgeDashboard({
               <input
                 value={draft}
                 onChange={(event) => onDraft(event.target.value)}
-                placeholder="Name a new quest"
+                placeholder="Add a habit"
                 maxLength={40}
                 aria-label="New habit"
               />
@@ -280,8 +222,8 @@ export function ForgeDashboard({
           {habits.length > 0 ? (
             <section className="htr-panel htr-sec-board">
               <div className="htr-panel-head">
-                <h2>Monthly board</h2>
-                <p className="htr-board-hint">{monthLabel(today)}</p>
+                <h2>{monthLabel(today)}</h2>
+                <p className="htr-board-hint">Tap any past day to fix it</p>
               </div>
               <div className="htr-board-wrap">
                 <table className="htr-board htr-month-board">
@@ -291,27 +233,14 @@ export function ForgeDashboard({
                   <thead>
                     <tr>
                       <th scope="col" className="htr-habit-col">
-                        Quest
+                        Habit
                       </th>
-                      {monthBands.map((band) => (
-                        <th
-                          key={band.week}
-                          scope="col"
-                          colSpan={band.days.length}
-                          className={`htr-week-head week-${band.week}`}
-                        >
-                          Week {band.week}
-                        </th>
-                      ))}
-                    </tr>
-                    <tr>
-                      <td className="htr-habit-col" />
                       {monthBands.flatMap((band) =>
                         band.days.map((day) => (
                           <th
                             key={day}
                             scope="col"
-                            className={`week-${band.week} ${day === today ? "is-today" : ""}`}
+                            className={day === today ? "is-today" : undefined}
                           >
                             {Number(day.slice(-2))}
                           </th>
@@ -330,12 +259,13 @@ export function ForgeDashboard({
                             const on = isChecked(checkins, habit.id, day);
                             const future = day > today;
                             return (
-                              <td key={day} className={`week-${band.week}`}>
+                              <td key={day}>
                                 <button
-                                  className={`htr-cell week-${band.week} ${on ? "is-on" : ""} ${day === today ? "is-today" : ""}`}
+                                  className={`htr-cell ${on ? "is-on" : ""} ${day === today ? "is-today" : ""}`}
                                   type="button"
                                   disabled={future}
                                   aria-label={`${habit.name} ${day}`}
+                                  aria-pressed={on}
                                   onClick={() => onToggle(habit.id, day)}
                                 />
                               </td>

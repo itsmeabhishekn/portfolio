@@ -1,10 +1,12 @@
 "use client";
 
-import { Download, LayoutGrid, Play, RefreshCw, Rows3 } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Download, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { relativeTime, sourceLabel, type Filters } from "@job-tracker/lib/board";
 import { STATUSES, STATUS_LABELS, type CrawlRun, type JobStatus } from "@job-tracker/lib/types";
 
 type Props = {
+  summaryBar: ReactNode;
   view: "board" | "table";
   onView: (view: "board" | "table") => void;
   filters: Filters;
@@ -16,8 +18,6 @@ type Props = {
   hiddenClosed: number;
   runs: CrawlRun[];
   now: number;
-  busy: boolean;
-  onRunCrawl: () => void;
   onRefresh: () => void;
   onExport: () => void;
   exportCount: number;
@@ -40,12 +40,15 @@ export function CrawlStatus({ run, now }: { run: CrawlRun | undefined; now: numb
     <details className={`jt-run is-${run.status}`}>
       <summary>
         <span className="jt-run-dot" aria-hidden />
-        {active ? `Crawl ${RUN_LABELS[run.status].toLowerCase()}…` : `Last crawl ${when}: ${RUN_LABELS[run.status]}`}
-        {!active ? ` · ${run.jobs_new} new of ${run.jobs_found}` : null}
+        {active
+          ? `Crawl ${RUN_LABELS[run.status].toLowerCase()}…`
+          : run.status === "succeeded"
+            ? `Crawled ${when}, ${run.jobs_new} new`
+            : `Crawled ${when}: ${RUN_LABELS[run.status].toLowerCase()}`}
       </summary>
       <div className="jt-run-body">
         <p>
-          {run.trigger === "manual" ? "Started from the board" : "Daily schedule"} · requested {relativeTime(run.requested_at, now)}
+          {run.jobs_new} new of {run.jobs_found} found. {run.trigger === "manual" ? "Started from the board" : "Daily schedule"} · requested {relativeTime(run.requested_at, now)}
           {run.run_url ? (
             <>
               {" · "}
@@ -94,50 +97,54 @@ export function CrawlStatus({ run, now }: { run: CrawlRun | undefined; now: numb
 export function Toolbar(props: Props) {
   const { filters, onFilters } = props;
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) => onFilters((current) => ({ ...current, [key]: value }));
-  const latest = props.runs[0];
-  const crawlActive = latest?.status === "queued" || latest?.status === "running";
+  /** Phones keep the detailed filters behind a button; wider screens always show them. */
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   return (
     <section className="jt-toolbar">
       <div className="jt-toolbar-row">
         <div className="jt-segment" role="group" aria-label="View">
           <button type="button" aria-pressed={props.view === "board"} onClick={() => props.onView("board")}>
-            <LayoutGrid size={15} aria-hidden /> Board
+            Board
           </button>
           <button type="button" aria-pressed={props.view === "table"} onClick={() => props.onView("table")}>
-            <Rows3 size={15} aria-hidden /> Table
+            Table
           </button>
         </div>
 
-        <CrawlStatus run={latest} now={props.now} />
-
-        <div className="jt-toolbar-actions">
-          <button className="jt-btn jt-btn-ghost" type="button" onClick={props.onRefresh} title="Reload the board from the database">
-            <RefreshCw size={15} aria-hidden /> Refresh
-          </button>
-          <button className="jt-btn jt-btn-ghost" type="button" onClick={props.onExport} disabled={props.exportCount === 0}>
-            <Download size={15} aria-hidden /> CSV ({props.exportCount})
-          </button>
-          <button
-            className="jt-btn"
-            type="button"
-            onClick={props.onRunCrawl}
-            disabled={props.busy || crawlActive}
-            title="Crawl every source now and update the listing"
-          >
-            <Play size={15} aria-hidden /> {crawlActive ? "Crawling…" : "Run crawl now"}
-          </button>
-        </div>
-      </div>
-
-      <div className="jt-filters">
         <input
           type="search"
+          className="jt-search"
           placeholder="Search title, company, skill, notes"
           value={filters.search}
           onChange={(event) => set("search", event.target.value)}
           aria-label="Search"
         />
+        <button
+          type="button"
+          className="jt-btn jt-btn-ghost jt-filters-toggle"
+          aria-expanded={filtersOpen}
+          aria-controls="jt-filters"
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          <SlidersHorizontal size={16} aria-hidden /> Filters
+        </button>
+      </div>
+
+      <div className="jt-toolbar-row">
+        {props.summaryBar}
+        <div className={`jt-toolbar-actions ${filtersOpen ? "is-open" : ""}`}>
+          <CrawlStatus run={props.runs[0]} now={props.now} />
+          <button className="jt-icon-btn" type="button" onClick={props.onRefresh} aria-label="Refresh" title="Reload the board from the database">
+            <RefreshCw size={16} aria-hidden />
+          </button>
+          <button className="jt-btn jt-btn-ghost" type="button" onClick={props.onExport} disabled={props.exportCount === 0}>
+            <Download size={16} aria-hidden /> CSV ({props.exportCount})
+          </button>
+        </div>
+      </div>
+
+      <div id="jt-filters" className={`jt-filters ${filtersOpen ? "is-open" : ""}`}>
         {props.view === "table" ? (
           <select value={filters.status} onChange={(event) => set("status", event.target.value as JobStatus | "all")} aria-label="Status">
             <option value="all">All statuses</option>

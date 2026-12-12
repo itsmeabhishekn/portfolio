@@ -89,10 +89,10 @@
 
 .bar {
   position: fixed;
-  left: calc(50% + var(--sidebar-width) / 2);
+  left: 50%;
   bottom: var(--dock-offset);
   z-index: calc(var(--z-nav) - 1);
-  width: min(calc(100% - var(--sidebar-width) - 2rem), 28rem);
+  width: min(calc(100% - 2rem), 28rem);
   transform: translateX(-50%);
   padding: var(--space-2);
   border-radius: var(--radius-xl);
@@ -103,4 +103,20 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+}
+
+/* Desktop has room for the button in the page, so nothing sits under it. */
+@media (min-width: 1024px) {
+  .page {
+    padding-bottom: 0;
+  }
+
+  .bar {
+    position: static;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    transform: none;
+    box-shadow: none;
+  }
 }

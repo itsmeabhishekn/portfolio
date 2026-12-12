@@ -16,7 +16,7 @@ export function BackBar({
 }) {
   const goBack = useGoBack(fallback);
   return (
-    <div className={styles.bar}>
+    <div className={`band ${styles.bar}`}>
       <button type="button" className={styles.back} onClick={goBack}>
         <ChevronLeftIcon />
         <span>{label}</span>

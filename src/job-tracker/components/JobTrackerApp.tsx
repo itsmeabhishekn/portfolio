@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FunctionsFetchError, FunctionsHttpError } from "@supabase/supabase-js";
+import { Play, Settings } from "lucide-react";
+import { AppHeader, HeaderProgress } from "@/components/AppHeader";
 import { DemoBanner } from "@/components/DemoBanner";
+import { JOB_HUNT_CHALLENGE } from "@/data/apps";
 import { DEMO_READ_ONLY_NOTICE, isDemoUrl, setDemoUrl, subscribeDemo } from "@/lib/demo";
 import { signInWithGoogle, useAuthSession } from "@/lib/supabase/auth";
 import { getSupabase } from "@/lib/supabase/client";
@@ -14,7 +17,7 @@ import { JobTable } from "@job-tracker/components/JobTable";
 import { ProfileSettings } from "@job-tracker/components/ProfileSettings";
 import { SummaryBar } from "@job-tracker/components/SummaryBar";
 import { Toolbar } from "@job-tracker/components/Toolbar";
-import { downloadCsv, filterJobs, summarize, type Filters } from "@job-tracker/lib/board";
+import { DAILY_APPLY_GOAL, downloadCsv, filterJobs, summarize, type Filters } from "@job-tracker/lib/board";
 import { demoJobDetails, demoJobs, demoProfile, demoRuns } from "@job-tracker/lib/demo-data";
 import { JOB_LIST_COLUMNS, type CrawlRun, type Job, type JobStatus, type Profile } from "@job-tracker/lib/types";
 
@@ -278,146 +281,178 @@ export function JobTrackerApp() {
   const summary = useMemo(() => summarize(jobs, today), [jobs, today]);
   const selected = jobs.find((job) => job.id === selectedId) ?? null;
 
+  const ready = shownStatus === "ready" && Boolean(profile);
+  const toApply = DAILY_APPLY_GOAL - summary.appliedToday;
+  const crawlActive = runs[0]?.status === "queued" || runs[0]?.status === "running";
+
   return (
-    <main className="jt-page">
-      {shownStatus === "boot" ? <p className="jt-meta">Loading the board…</p> : null}
+    <>
+      <AppHeader
+        current="job-tracker"
+        demo={demo}
+        challenge={JOB_HUNT_CHALLENGE}
+        title={
+          !ready
+            ? "Job tracker"
+            : toApply > 0
+              ? `${toApply} more application${toApply === 1 ? "" : "s"} today`
+              : "Daily goal hit"
+        }
+        progress={
+          ready ? (
+            <HeaderProgress
+              label={`${summary.appliedToday} of ${DAILY_APPLY_GOAL} applied today`}
+              value={summary.appliedToday}
+              max={DAILY_APPLY_GOAL}
+              steps
+            />
+          ) : null
+        }
+        tools={
+          ready ? (
+            <>
+              <button
+                className="app-tool is-strong"
+                type="button"
+                onClick={() => void runCrawl()}
+                disabled={busy || crawlActive}
+                title="Crawl every source now and update the listing"
+              >
+                <Play size={16} aria-hidden /> {crawlActive ? "Crawling…" : "Run crawl now"}
+              </button>
+              <button className="app-tool" type="button" onClick={() => setSettingsOpen(true)}>
+                <Settings size={16} aria-hidden /> Settings
+              </button>
+              {/* The demo banner already has Exit demo. */}
+              {demo ? null : (
+                <button className="app-tool is-plain" type="button" onClick={() => void signOut()}>
+                  Sign out
+                </button>
+              )}
+            </>
+          ) : null
+        }
+      />
+      <main className="jt-page">
+        {shownStatus === "boot" ? <p className="jt-meta">Loading the board…</p> : null}
 
-      {shownStatus === "setup" ? (
-        <section className="jt-gate">
-          <p className="jt-kicker">Job tracker</p>
-          <h1>Supabase keys are missing</h1>
-          <p>
-            Copy <code>.env.example</code> to <code>.env.local</code>, add the project URL and anon key, then restart{" "}
-            <code>npm run dev</code>.
-          </p>
-          <button className="jt-btn jt-btn-ghost" type="button" onClick={startDemo}>
-            Explore the demo
-          </button>
-        </section>
-      ) : null}
-
-      {shownStatus === "guest" ? (
-        <section className="jt-gate">
-          <p className="jt-kicker">Job tracker</p>
-          <h1>Your application board</h1>
-          <p>Sign in with the Google account on the allowlist.</p>
-          <div className="jt-gate-actions">
-            <button className="jt-btn" type="button" onClick={() => void signIn()} disabled={busy}>
-              Continue with Google
-            </button>
+        {shownStatus === "setup" ? (
+          <section className="jt-gate">
+            <h2>Supabase keys are missing</h2>
+            <p>
+              Copy <code>.env.example</code> to <code>.env.local</code>, add the project URL and anon key, then restart{" "}
+              <code>npm run dev</code>.
+            </p>
             <button className="jt-btn jt-btn-ghost" type="button" onClick={startDemo}>
               Explore the demo
             </button>
-          </div>
-        </section>
-      ) : null}
+          </section>
+        ) : null}
 
-      {shownStatus === "blocked" ? (
-        <section className="jt-gate">
-          <p className="jt-kicker">Locked</p>
-          <h1>This account is not allowed</h1>
-          <p>Signed in as {session?.user.email}. Add it to the allowlist, or switch accounts.</p>
-          <button className="jt-btn jt-btn-ghost" type="button" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        </section>
-      ) : null}
-
-      {shownStatus === "error" ? (
-        <section className="jt-gate">
-          <p className="jt-kicker">Error</p>
-          <h1>The board failed to load</h1>
-          <p>{message || "Check that the job tracker migration has been applied."}</p>
-          <button className="jt-btn jt-btn-ghost" type="button" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        </section>
-      ) : null}
-
-      {shownStatus === "ready" && profile ? (
-        <>
-          {demo ? (
-            <DemoBanner notice={message} onDismissNotice={() => setMessage("")} onExit={exitDemo} />
-          ) : null}
-
-          <header className="jt-top">
-            <div>
-              <p className="jt-kicker">Job tracker</p>
-              <h1>Applications</h1>
-            </div>
-            <div className="jt-top-actions">
-              <button className="jt-btn jt-btn-ghost" type="button" onClick={() => setSettingsOpen(true)}>
-                Settings
+        {shownStatus === "guest" ? (
+          <section className="jt-gate">
+            <h2>Your application board</h2>
+            <p>Sign in with the Google account on the allowlist.</p>
+            <div className="jt-gate-actions">
+              <button className="jt-btn" type="button" onClick={() => void signIn()} disabled={busy}>
+                Continue with Google
               </button>
-              <button className="jt-btn jt-btn-ghost" type="button" onClick={() => void signOut()}>
-                {demo ? "Exit demo" : "Sign out"}
+              <button className="jt-btn jt-btn-ghost" type="button" onClick={startDemo}>
+                Explore the demo
               </button>
             </div>
-          </header>
+          </section>
+        ) : null}
 
-          <SummaryBar
-            summary={summary}
-            focus={filters.focus}
-            onFocus={(focus) => setFilters((f) => ({ ...f, focus: f.focus === focus ? null : focus }))}
-          />
+        {shownStatus === "blocked" ? (
+          <section className="jt-gate">
+            <h2>This account is not allowed</h2>
+            <p>Signed in as {session?.user.email}. Add it to the allowlist, or switch accounts.</p>
+            <button className="jt-btn jt-btn-ghost" type="button" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          </section>
+        ) : null}
 
-          <Toolbar
-            view={view}
-            onView={setView}
-            filters={filters}
-            onFilters={setFilters}
-            sources={[...new Set(jobs.map((job) => job.source))].sort()}
-            defaultMinScore={profile.min_score}
-            hiddenByScore={hiddenByScore}
-            hiddenClosed={hiddenClosed}
-            runs={runs}
-            now={now}
-            busy={busy}
-            onRunCrawl={() => void runCrawl()}
-            onRefresh={() => userId && void load(userId)}
-            onExport={() => downloadCsv(visible, today)}
-            exportCount={visible.length}
-          />
+        {shownStatus === "error" ? (
+          <section className="jt-gate">
+            <h2>The board failed to load</h2>
+            <p>{message || "Check that the job tracker migration has been applied."}</p>
+            <button className="jt-btn jt-btn-ghost" type="button" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          </section>
+        ) : null}
 
-          {message && !demo ? (
-            <p className="jt-message" role="status">
-              {message}
-              <button type="button" className="jt-link" onClick={() => setMessage("")}>
-                Dismiss
-              </button>
-            </p>
-          ) : null}
+        {shownStatus === "ready" && profile ? (
+          <>
+            {demo ? (
+              <DemoBanner notice={message} onDismissNotice={() => setMessage("")} onExit={exitDemo} />
+            ) : null}
 
-          {jobs.length === 0 ? (
-            <section className="jt-empty">
-              <h2>No jobs yet</h2>
-              <p>
-                The crawler runs every morning at 7:00 IST. Press <strong>Run crawl now</strong> to fetch jobs immediately, or load
-                the demo rows from <code>supabase/seed/job_tracker_demo.sql</code>.
-              </p>
-            </section>
-          ) : view === "board" ? (
-            <JobBoard jobs={visible} latestRunId={latestFinished?.id ?? null} today={today} onMove={moveJob} onOpen={setSelectedId} />
-          ) : (
-            <JobTable jobs={visible} latestRunId={latestFinished?.id ?? null} today={today} onMove={moveJob} onOpen={setSelectedId} />
-          )}
-
-          {selected ? (
-            <JobDrawer
-              key={selected.id}
-              job={selected}
-              today={today}
-              onClose={() => setSelectedId(null)}
-              onUpdate={(patch) => updateJob(selected.id, patch)}
-              loadDetails={demo ? demoJobDetails : undefined}
+            <Toolbar
+              summaryBar={
+                <SummaryBar
+                  summary={summary}
+                  focus={filters.focus}
+                  onFocus={(focus) => setFilters((f) => ({ ...f, focus: f.focus === focus ? null : focus }))}
+                />
+              }
+              view={view}
+              onView={setView}
+              filters={filters}
+              onFilters={setFilters}
+              sources={[...new Set(jobs.map((job) => job.source))].sort()}
+              defaultMinScore={profile.min_score}
+              hiddenByScore={hiddenByScore}
+              hiddenClosed={hiddenClosed}
+              runs={runs}
+              now={now}
+              onRefresh={() => userId && void load(userId)}
+              onExport={() => downloadCsv(visible, today)}
+              exportCount={visible.length}
             />
-          ) : null}
 
-          {settingsOpen ? (
-            <ProfileSettings profile={profile} onClose={() => setSettingsOpen(false)} onSave={saveProfile} />
-          ) : null}
-        </>
-      ) : null}
-    </main>
+            {message && !demo ? (
+              <p className="jt-message" role="status">
+                {message}
+                <button type="button" className="jt-link" onClick={() => setMessage("")}>
+                  Dismiss
+                </button>
+              </p>
+            ) : null}
+
+            {jobs.length === 0 ? (
+              <section className="jt-empty">
+                <h2>No jobs yet</h2>
+                <p>
+                  The crawler runs every morning at 7:00 IST. Press <strong>Run crawl now</strong> to fetch jobs immediately, or load
+                  the demo rows from <code>supabase/seed/job_tracker_demo.sql</code>.
+                </p>
+              </section>
+            ) : view === "board" ? (
+              <JobBoard jobs={visible} latestRunId={latestFinished?.id ?? null} today={today} onMove={moveJob} onOpen={setSelectedId} />
+            ) : (
+              <JobTable jobs={visible} latestRunId={latestFinished?.id ?? null} today={today} onMove={moveJob} onOpen={setSelectedId} />
+            )}
+
+            {selected ? (
+              <JobDrawer
+                key={selected.id}
+                job={selected}
+                today={today}
+                onClose={() => setSelectedId(null)}
+                onUpdate={(patch) => updateJob(selected.id, patch)}
+                loadDetails={demo ? demoJobDetails : undefined}
+              />
+            ) : null}
+
+            {settingsOpen ? (
+              <ProfileSettings profile={profile} onClose={() => setSettingsOpen(false)} onSave={saveProfile} />
+            ) : null}
+          </>
+        ) : null}
+      </main>
+    </>
   );
 }

@@ -357,7 +357,7 @@ export function ActiveWorkoutPage() {
     <div className={cx(styles.page, timer.visible && styles.pageTimer)}>
       <BackBar />
 
-      <header className={styles.header}>
+      <header className={`band ${styles.header}`}>
         <p className="t-meta">
           {allLogged
             ? "All sets logged"

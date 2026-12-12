@@ -1,29 +1,23 @@
 .shell {
   min-height: 100dvh;
   min-height: 100svh;
-  background:
-    radial-gradient(120% 50% at 50% -10%, var(--color-accent-soft), transparent 60%),
-    radial-gradient(70% 40% at 100% 110%, var(--color-accent-soft), transparent 58%),
-    var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
 }
 
 .inner {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  min-height: 100dvh;
-  min-height: 100svh;
+  box-sizing: border-box;
   width: 100%;
   max-width: 32rem;
   margin: 0 auto;
-  padding: calc(var(--space-4) + env(safe-area-inset-top))
+  padding: var(--space-8)
     calc(var(--gutter) + env(safe-area-inset-right))
     calc(var(--space-8) + env(safe-area-inset-bottom))
     calc(var(--gutter) + env(safe-area-inset-left));
-}
-
-.top {
-  display: flex;
-  margin-bottom: var(--space-6);
 }
 
 .body {
@@ -35,7 +29,7 @@
 
 @media (min-width: 1024px) {
   .inner {
-    max-width: 68rem;
+    max-width: calc(var(--content-max) + 2 * var(--gutter));
     padding-top: var(--space-8);
   }
 }

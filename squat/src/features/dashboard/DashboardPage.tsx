@@ -43,7 +43,7 @@ export function DashboardPage() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.intro}>
+      <header className={`band ${styles.intro}`}>
         <p className="t-meta">
           {new Intl.DateTimeFormat(undefined, {
             weekday: "long",

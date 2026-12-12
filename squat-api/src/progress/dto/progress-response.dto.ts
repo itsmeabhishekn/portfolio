@@ -23,6 +23,9 @@ export class HistoryItemDto {
   @ApiPropertyOptional({ nullable: true })
   durationMinutes: number | null;
 
+  @ApiProperty({ description: 'Finished recently enough to be reopened' })
+  canResume: boolean;
+
   @ApiProperty({ type: [String] })
   exerciseNames: string[];
 

@@ -715,6 +715,56 @@
   gap: 0.1rem;
 }
 
+/* My order / Smart switch above a list */
+.htr-tsortbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 1rem;
+}
+
+.htr-tsortbar p,
+.htr-tgroup h3 {
+  margin: 0;
+  color: var(--htr-muted);
+  font-size: 0.9375rem;
+}
+
+.htr-tsort {
+  display: inline-flex;
+  padding: 0.2rem;
+  border-radius: 0.75rem;
+  background: var(--elevated);
+}
+
+.htr-tsort button {
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0.5625rem;
+  background: none;
+  color: var(--htr-muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.htr-tsort button[aria-pressed="true"] {
+  background: var(--htr-accent);
+  color: var(--on-strong);
+}
+
+.htr-tgroup h3 {
+  font-weight: 500;
+}
+
+.htr-tgroup:not(:first-child) {
+  margin-top: 0.9rem;
+}
+
 .htr-tlist-items,
 .htr-tsubs,
 .htr-tdue {

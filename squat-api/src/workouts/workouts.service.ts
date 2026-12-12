@@ -156,6 +156,35 @@ export class WorkoutsService {
     });
   }
 
+  /**
+   * Undoes advanceAfterComplete when a finished day is reopened, so the day is
+   * queued again until it is finished or skipped. If the rotation has moved on
+   * since, it is left alone.
+   */
+  async rewindAfterResume(
+    db: Db,
+    currentUserId: string,
+    resumedWorkoutId: string,
+  ): Promise<void> {
+    const workout = await db.workout.findFirst({
+      where: { id: resumedWorkoutId, program: { userId: currentUserId } },
+      include: {
+        program: { include: { workouts: { orderBy: { order: 'asc' } } } },
+      },
+    });
+    if (
+      !workout ||
+      workout.program.nextWorkoutId !==
+        nextWorkoutAfter(workout.program.workouts, resumedWorkoutId)
+    ) {
+      return;
+    }
+    await db.program.update({
+      where: { id: workout.program.id },
+      data: { nextWorkoutId: resumedWorkoutId },
+    });
+  }
+
   async assertOwned(workoutId: string, currentUserId: string): Promise<void> {
     await this.findOwnedWorkout(workoutId, currentUserId);
   }

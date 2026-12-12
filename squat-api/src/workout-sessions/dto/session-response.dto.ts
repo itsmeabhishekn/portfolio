@@ -71,6 +71,9 @@ export class WorkoutSessionResponseDto {
   @ApiPropertyOptional()
   completedAt: string | null;
 
+  @ApiProperty({ description: 'Finished recently enough to be reopened' })
+  canResume: boolean;
+
   @ApiProperty({ type: [SessionExerciseResponseDto] })
   exercises: SessionExerciseResponseDto[];
 }

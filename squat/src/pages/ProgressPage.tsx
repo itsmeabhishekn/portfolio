@@ -4,6 +4,7 @@ import { LoadError } from "@/components/feedback/LoadError";
 import { Skeleton } from "@/components/feedback/Spinner";
 import { Card, CardLink, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { paths } from "@/config/paths";
+import { ResumeWorkoutButton } from "@/features/workouts/ResumeWorkoutButton";
 import { useAsyncValue } from "@/hooks/useAsyncValue";
 import { formatDate, formatDuration, formatKg } from "@/lib/format";
 import { api } from "@/services/api";
@@ -52,26 +53,34 @@ function SessionList({ items }: { items: readonly WorkoutHistoryItem[] }) {
   return (
     <div className={styles.grid}>
       {items.map((item) => (
-        <CardLink key={item.session.id} to={paths.workoutSession(item.session.id)}>
-          <div className={styles.cardTitleRow}>
-            <h2 className="t-exercise">{item.session.name}</h2>
-            <span className="t-secondary">
-              {formatDate(item.session.completedAt ?? item.session.startedAt)}
-            </span>
-          </div>
-          <p className={`t-secondary ${styles.clamp}`}>
-            {item.exerciseNames.join(" · ") || "No sets logged"}
-          </p>
-          <div className={styles.cardMeta}>
-            <span>
-              {item.setCount} {item.setCount === 1 ? "set" : "sets"}
-            </span>
-            <span>{formatKg(item.volumeKg)}</span>
-            {item.session.durationMinutes ? (
-              <span>{formatDuration(item.session.durationMinutes)}</span>
-            ) : null}
-          </div>
-        </CardLink>
+        <div key={item.session.id} className={styles.sessionItem}>
+          <CardLink to={paths.workoutSession(item.session.id)}>
+            <div className={styles.cardTitleRow}>
+              <h2 className="t-exercise">{item.session.name}</h2>
+              <span className="t-secondary">
+                {formatDate(item.session.completedAt ?? item.session.startedAt)}
+              </span>
+            </div>
+            <p className={`t-secondary ${styles.clamp}`}>
+              {item.exerciseNames.join(" · ") || "No sets logged"}
+            </p>
+            <div className={styles.cardMeta}>
+              <span>
+                {item.setCount} {item.setCount === 1 ? "set" : "sets"}
+              </span>
+              <span>{formatKg(item.volumeKg)}</span>
+              {item.session.durationMinutes ? (
+                <span>{formatDuration(item.session.durationMinutes)}</span>
+              ) : null}
+            </div>
+          </CardLink>
+          {item.session.canResume ? (
+            <ResumeWorkoutButton
+              sessionId={item.session.id}
+              name={item.session.name}
+            />
+          ) : null}
+        </div>
       ))}
     </div>
   );

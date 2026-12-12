@@ -111,6 +111,20 @@ export class WorkoutSessionsController {
     return this.freestyle.removeSet(sessionId, setId, user.id);
   }
 
+  @Post(':sessionId/resume')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Reopen a recently finished session, ending any other open one',
+  })
+  @ApiOkResponse({ type: WorkoutSessionResponseDto })
+  resume(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('sessionId', new ParseUUIDPipe({ version: '4' }))
+    sessionId: string,
+  ): Promise<WorkoutSessionResponseDto> {
+    return this.sessions.resume(sessionId, user.id);
+  }
+
   @Post(':sessionId/discard')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'End an open session without saving it' })

@@ -124,6 +124,8 @@ export interface WorkoutSession {
   startedAt: string;
   completedAt: string | null;
   durationMinutes: number | null;
+  /** Finished recently enough for the API to reopen it. */
+  canResume: boolean;
   notes: string | null;
 }
 

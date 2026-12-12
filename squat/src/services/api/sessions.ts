@@ -123,6 +123,14 @@ export function removeSet(
   });
 }
 
+/** Reopens a recently finished session, ending any other open one. */
+export function resumeSession(sessionId: string): Promise<SessionDetail> {
+  return apiRequest(`/workout-sessions/${sessionId}/resume`, {
+    method: "POST",
+    parse: parseSessionDetail,
+  });
+}
+
 export function discardSession(sessionId: string): Promise<SessionDetail> {
   return apiRequest(`/workout-sessions/${sessionId}/discard`, {
     method: "POST",

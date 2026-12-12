@@ -15,19 +15,26 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useState, type DragEvent, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type DragEvent, type FormEvent } from "react";
 import {
   completedTasks,
   dueLabel,
   LIST_NAME_MAX,
   openSubtasks,
   openTasks,
+  smartGroups,
   STARRED_VIEW,
   starredTasks,
   TASK_TITLE_MAX,
 } from "@htracker/lib/tasks";
 import type { TaskActions } from "@htracker/lib/useTasks";
 import type { Task, TaskList } from "@htracker/lib/types";
+import { readTaskSort, saveTaskSort, subscribeTaskSort, type TaskSort } from "@htracker/lib/view-pref";
+
+const SORTS: Array<[TaskSort, string]> = [
+  ["manual", "My order"],
+  ["smart", "Smart"],
+];
 
 type Props = {
   today: string;
@@ -57,6 +64,8 @@ export function TaskBoard({ today, lists, tasks, actions }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  // The open task as it was when opened; Smart order keeps it in place by this.
+  const [held, setHeld] = useState<Task | null>(null);
   const [showDone, setShowDone] = useState(false);
   const [newList, setNewList] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -71,7 +80,17 @@ export function TaskBoard({ today, lists, tasks, actions }: Props) {
   const list = lists.find((l) => l.id === active) ?? null;
   const listName = new Map(lists.map((l) => [l.id, l.name]));
 
-  const shown = starredView ? starredTasks(tasks) : openTasks(tasks, active);
+  const sort = useSyncExternalStore(subscribeTaskSort, readTaskSort, () => "manual" as const);
+  const smart = !starredView && sort === "smart";
+  const groups = smart ? smartGroups(tasks, active, today, held?.id === openId ? held : null) : [];
+  // First task of each Smart group, which gets the group's heading above it.
+  const headings = new Map(groups.map((g) => [g.tasks[0].id, g.name]));
+  const shown = starredView
+    ? starredTasks(tasks)
+    : smart
+      ? groups.flatMap((g) => g.tasks)
+      : openTasks(tasks, active);
+  const manual = !starredView && !smart;
   const done = starredView ? [] : completedTasks(tasks, active);
   const shownIds = shown.map((t) => t.id);
 
@@ -266,6 +285,24 @@ export function TaskBoard({ today, lists, tasks, actions }: Props) {
           </button>
         </form>
 
+        {list && shown.length > 0 ? (
+          <div className="htr-tsortbar">
+            <p>{smart ? "Sorted by due date and star" : "In the order you set"}</p>
+            <div className="htr-tsort" role="group" aria-label="Sort tasks">
+              {SORTS.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={sort === value}
+                  onClick={() => saveTaskSort(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         {shown.length === 0 ? (
           <p className="htr-empty">
             {starredView
@@ -276,60 +313,78 @@ export function TaskBoard({ today, lists, tasks, actions }: Props) {
           </p>
         ) : (
           <ul className="htr-tlist-items">
-            {shown.map((task, index) => (
-              <li
-                key={task.id}
-                className={`htr-titem ${dragId === task.id ? "is-dragging" : ""} ${overId === task.id && dragId !== task.id ? "is-over" : ""}`}
-                onDragOver={(e) => {
-                  if (!dragId) return;
-                  e.preventDefault();
-                  setOverId(task.id);
-                }}
-                onDragLeave={() => setOverId((cur) => (cur === task.id ? null : cur))}
-                onDrop={(e) => handleDrop(e, task.id)}
-              >
-                <TaskRow
-                  task={task}
-                  today={today}
-                  listLabel={starredView ? listName.get(task.list_id) : undefined}
-                  subtaskCount={openSubtasks(tasks, task.id).length}
-                  open={openId === task.id}
-                  onOpen={() => setOpenId((cur) => (cur === task.id ? null : task.id))}
-                  actions={actions}
-                  draggable={!starredView && openId !== task.id}
-                  onDragStart={(e) => {
-                    setDragId(task.id);
-                    e.dataTransfer.effectAllowed = "move";
+            {shown.flatMap((task, index) => {
+              const heading = headings.get(task.id);
+              const item = (
+                <li
+                  key={task.id}
+                  className={`htr-titem ${dragId === task.id ? "is-dragging" : ""} ${overId === task.id && dragId !== task.id ? "is-over" : ""}`}
+                  onDragOver={(e) => {
+                    if (!dragId) return;
+                    e.preventDefault();
+                    setOverId(task.id);
                   }}
-                  onDragEnd={() => {
-                    setDragId(null);
-                    setOverId(null);
-                  }}
-                />
-                {openId === task.id ? (
-                  <TaskEditor
-                    key={task.id}
+                  onDragLeave={() => setOverId((cur) => (cur === task.id ? null : cur))}
+                  onDrop={(e) => handleDrop(e, task.id)}
+                >
+                  <TaskRow
                     task={task}
+                    today={today}
+                    listLabel={starredView ? listName.get(task.list_id) : undefined}
+                    subtaskCount={openSubtasks(tasks, task.id).length}
+                    open={openId === task.id}
+                    onOpen={() => {
+                      setHeld(task);
+                      setOpenId((cur) => (cur === task.id ? null : task.id));
+                    }}
+                    actions={actions}
+                    draggable={manual && openId !== task.id}
+                    onDragStart={(e) => {
+                      setDragId(task.id);
+                      e.dataTransfer.effectAllowed = "move";
+                    }}
+                    onDragEnd={() => {
+                      setDragId(null);
+                      setOverId(null);
+                    }}
+                  />
+                  {openId === task.id ? (
+                    <TaskEditor
+                      key={task.id}
+                      task={task}
+                      lists={lists}
+                      actions={actions}
+                      canUp={manual && index > 0}
+                      canDown={manual && index < shown.length - 1}
+                      onShift={
+                        smart
+                          ? undefined
+                          : (delta) => actions.reorder(active, move(shownIds, index, index + delta))
+                      }
+                      onClose={() => setOpenId(null)}
+                    />
+                  ) : null}
+                  <Subtasks
+                    parent={task}
+                    tasks={tasks}
+                    today={today}
+                    openId={openId}
+                    setOpenId={setOpenId}
                     lists={lists}
                     actions={actions}
-                    canUp={!starredView && index > 0}
-                    canDown={!starredView && index < shown.length - 1}
-                    onShift={(delta) => actions.reorder(active, move(shownIds, index, index + delta))}
-                    onClose={() => setOpenId(null)}
+                    adding={openId === task.id}
                   />
-                ) : null}
-                <Subtasks
-                  parent={task}
-                  tasks={tasks}
-                  today={today}
-                  openId={openId}
-                  setOpenId={setOpenId}
-                  lists={lists}
-                  actions={actions}
-                  adding={openId === task.id}
-                />
-              </li>
-            ))}
+                </li>
+              );
+              if (!heading) return [item];
+              // One flat list, so a task that changes group moves instead of remounting.
+              return [
+                <li key={heading} className="htr-tgroup">
+                  <h3>{heading}</h3>
+                </li>,
+                item,
+              ];
+            })}
           </ul>
         )}
 

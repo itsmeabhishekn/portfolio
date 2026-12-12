@@ -1,49 +1,65 @@
 /**
- * Remembers the last dashboard view (Habits or Tasks) in localStorage.
+ * Small choices remembered in localStorage: the last dashboard view (Habits or
+ * Tasks) and how task lists are sorted.
  * Store contract for useSyncExternalStore:
  *   const view = useSyncExternalStore(subscribeView, readView, () => "habits");
- * The server snapshot is "habits", so the static prerender never differs.
+ * The server snapshot is the fallback, so the static prerender never differs.
  */
 export type DashboardView = "habits" | "tasks";
+export type TaskSort = "manual" | "smart";
 
-const KEY = "htracker:view";
-const listeners = new Set<() => void>();
+/** A two-way choice: `fallback` unless storage holds `other`. */
+function createPref<T extends string>(key: string, fallback: T, other: T) {
+  const listeners = new Set<() => void>();
 
-/** In-memory copy, so switching still works when storage is blocked. */
-let current: DashboardView | null = null;
+  /** In-memory copy, so switching still works when storage is blocked. */
+  let current: T | null = null;
 
-export function readView(): DashboardView {
-  if (current === null) {
-    try {
-      current = localStorage.getItem(KEY) === "tasks" ? "tasks" : "habits";
-    } catch {
-      current = "habits"; // storage blocked (private mode, policy)
+  function read(): T {
+    if (current === null) {
+      try {
+        current = localStorage.getItem(key) === other ? other : fallback;
+      } catch {
+        current = fallback; // storage blocked (private mode, policy)
+      }
     }
+    return current;
   }
-  return current;
+
+  function subscribe(onChange: () => void): () => void {
+    listeners.add(onChange);
+    // Another tab switched: re-read storage.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== key) return;
+      current = null;
+      onChange();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      listeners.delete(onChange);
+      window.removeEventListener("storage", onStorage);
+    };
+  }
+
+  function save(value: T): void {
+    current = value;
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // Not remembered across visits; the in-memory switch still works.
+    }
+    for (const listener of listeners) listener();
+  }
+
+  return { read, subscribe, save };
 }
 
-export function subscribeView(onChange: () => void): () => void {
-  listeners.add(onChange);
-  // Another tab switched views: re-read storage.
-  const onStorage = (event: StorageEvent) => {
-    if (event.key !== KEY) return;
-    current = null;
-    onChange();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(onChange);
-    window.removeEventListener("storage", onStorage);
-  };
-}
+const viewPref = createPref<DashboardView>("htracker:view", "habits", "tasks");
+export const readView = viewPref.read;
+export const subscribeView = viewPref.subscribe;
+export const saveView = viewPref.save;
 
-export function saveView(view: DashboardView): void {
-  current = view;
-  try {
-    localStorage.setItem(KEY, view);
-  } catch {
-    // Not remembered across visits; the in-memory switch still works.
-  }
-  for (const listener of listeners) listener();
-}
+const sortPref = createPref<TaskSort>("htracker:task-sort", "manual", "smart");
+export const readTaskSort = sortPref.read;
+export const subscribeTaskSort = sortPref.subscribe;
+export const saveTaskSort = sortPref.save;

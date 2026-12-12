@@ -11,6 +11,7 @@ import {
   toApiSessionStatus,
 } from '../common/domain-map.js';
 import { freestylePrescription, FREESTYLE_NAME } from './freestyle.js';
+import { canResume } from './resume.js';
 import { toExerciseDto, toWorkoutExerciseDto } from '../workouts/workout.mapper.js';
 import type {
   SessionExerciseResponseDto,
@@ -65,6 +66,7 @@ export function toSessionDto(session: SessionGraph): WorkoutSessionResponseDto {
     status: toApiSessionStatus(session.status),
     startedAt: session.startedAt.toISOString(),
     completedAt: session.completedAt?.toISOString() ?? null,
+    canResume: canResume(session.completedAt),
     exercises: session.exercises
       .slice()
       .sort((a, b) => a.order - b.order)

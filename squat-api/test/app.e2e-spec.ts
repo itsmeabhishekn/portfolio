@@ -702,6 +702,119 @@ describe('Squat API e2e', () => {
     expect(foreign.body.data).toEqual([]);
   });
 
+  describe('resuming a finished session', () => {
+    const BASE = '/api/v1/workout-sessions';
+
+    async function finishUpcoming(): Promise<{ id: string; workoutId: string }> {
+      const upcoming = await get('/api/v1/workouts/upcoming');
+      const workoutId = upcoming.body.data.id;
+      const started = await post(`/api/v1/workouts/${workoutId}/sessions`);
+      const id = started.body.data.id;
+      for (const lift of started.body.data.exercises) {
+        for (const set of lift.sets) {
+          await patch(`${BASE}/${id}/sets/${set.id}`).send({
+            weightKg: 50,
+            reps: 8,
+            completed: true,
+          });
+        }
+      }
+      expect((await post(`${BASE}/${id}/complete`)).status).toBe(200);
+      return { id, workoutId };
+    }
+
+    it('reopens a program day and puts it back in the rotation', async () => {
+      await clearOwnerSessions({ includeFinished: true });
+      const { id, workoutId } = await finishUpcoming();
+      const next = await get('/api/v1/workouts/upcoming');
+      expect(next.body.data.id).not.toBe(workoutId);
+      const history = await get('/api/v1/progress/history');
+      expect(history.body.data[0]).toMatchObject({ id, canResume: true });
+
+      // Pretend it took 30 minutes and ended an hour ago.
+      const hour = 3_600_000;
+      await prisma.workoutSession.update({
+        where: { id },
+        data: {
+          startedAt: new Date(Date.now() - 1.5 * hour),
+          completedAt: new Date(Date.now() - hour),
+        },
+      });
+
+      const resumed = await post(`${BASE}/${id}/resume`);
+      expect(resumed.status).toBe(200);
+      expect(resumed.body.data).toMatchObject({
+        status: 'in_progress',
+        completedAt: null,
+        canResume: false,
+      });
+      expect(
+        resumed.body.data.exercises.every((lift: { sets: { completed: boolean }[] }) =>
+          lift.sets.every((set) => set.completed),
+        ),
+      ).toBe(true);
+      const program = await prisma.program.findUniqueOrThrow({
+        where: { id: seedIds.program },
+      });
+      expect(program.nextWorkoutId).toBe(workoutId);
+
+      // A second tap is harmless.
+      expect((await post(`${BASE}/${id}/resume`)).status).toBe(200);
+
+      // Finishing again advances once, and the break is not counted.
+      expect((await post(`${BASE}/${id}/complete`)).status).toBe(200);
+      const after = await get('/api/v1/workouts/upcoming');
+      expect(after.body.data.id).toBe(next.body.data.id);
+      const again = await get('/api/v1/progress/history');
+      expect(again.body.data).toHaveLength(1);
+      expect(again.body.data[0].durationMinutes).toBe(30);
+    });
+
+    it('replaces another open session and keeps a freestyle one editable', async () => {
+      await clearOwnerSessions({ includeFinished: true });
+      const lifts = await prisma.exercise.findMany({ take: 2 });
+      const id = (await post(`${BASE}/freestyle`)).body.data.id;
+      const added = await post(`${BASE}/${id}/exercises`).send({
+        exerciseIds: [lifts[0].id],
+      });
+      await patch(
+        `${BASE}/${id}/sets/${added.body.data.exercises[0].sets[0].id}`,
+      ).send({ weightKg: 20, reps: 10, completed: true });
+      await post(`${BASE}/${id}/complete`);
+
+      const other = await post(
+        `/api/v1/workouts/${seedIds.workoutPush}/sessions`,
+      );
+      expect((await post(`${BASE}/${id}/resume`)).status).toBe(200);
+      const replaced = await get(`${BASE}/${other.body.data.id}`);
+      expect(replaced.body.data.status).toBe('abandoned');
+
+      const more = await post(`${BASE}/${id}/exercises`).send({
+        exerciseIds: [lifts[1].id],
+      });
+      expect(more.body.data.exercises).toHaveLength(2);
+      await clearOwnerSessions();
+    });
+
+    it('refuses old, discarded and foreign sessions', async () => {
+      await clearOwnerSessions({ includeFinished: true });
+      const { id } = await finishUpcoming();
+      expect((await post(`${BASE}/${id}/resume`, otherToken)).status).toBe(404);
+
+      await prisma.workoutSession.update({
+        where: { id },
+        data: { completedAt: new Date(Date.now() - 13 * 3_600_000) },
+      });
+      expect((await post(`${BASE}/${id}/resume`)).status).toBe(409);
+      expect((await get(`${BASE}/${id}`)).body.data.canResume).toBe(false);
+
+      const open = (await post(`${BASE}/freestyle`)).body.data.id;
+      await post(`${BASE}/${open}/discard`);
+      expect((await post(`${BASE}/${open}/resume`)).status).toBe(409);
+      await clearOwnerSessions({ includeFinished: true });
+    });
+  });
+
   describe('freestyle sessions', () => {
     const BASE = '/api/v1/workout-sessions';
 

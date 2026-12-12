@@ -469,6 +469,7 @@ export function parseSessionDetail(value: unknown): SessionDetail {
     startedAt: asString(value.startedAt, "session.startedAt"),
     completedAt: asNullableString(value.completedAt, "session.completedAt"),
     durationMinutes: null,
+    canResume: value.canResume === true,
     notes: null,
   };
   if (!Array.isArray(value.exercises)) {
@@ -521,6 +522,7 @@ export function parseHistoryItem(value: unknown): WorkoutHistoryItem {
         value.durationMinutes,
         "history.durationMinutes",
       ),
+      canResume: value.canResume === true,
       notes: null,
     },
     exerciseNames: asStringArray(value.exerciseNames, "history.exerciseNames"),

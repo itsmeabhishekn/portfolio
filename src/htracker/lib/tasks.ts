@@ -27,6 +27,40 @@ export function starredTasks(tasks: Task[]): Task[] {
     .sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || bySortOrder(a, b));
 }
 
+const SMART_GROUPS = ["Due now", "Starred", "Upcoming", "No date"] as const;
+
+export type SmartGroup = { name: (typeof SMART_GROUPS)[number]; tasks: Task[] };
+
+/**
+ * Open top-level tasks of a list in "Smart" order: due today or overdue, then
+ * starred, then dated, then the rest. Soonest due first within a group, manual
+ * order between equals. Empty groups are left out.
+ *
+ * `held` is a task as it was when its editor opened. It is sorted by those
+ * values, so it does not jump away while its date or star is being changed.
+ */
+export function smartGroups(
+  tasks: Task[],
+  listId: string,
+  today: string,
+  held: Task | null = null,
+): SmartGroup[] {
+  const keys = (t: Task) => (held?.id === t.id ? held : t);
+  const groupOf = (t: Task): SmartGroup["name"] => {
+    const { due, starred } = keys(t);
+    if (due && due <= today) return "Due now";
+    if (starred) return "Starred";
+    return due ? "Upcoming" : "No date";
+  };
+  // Already in manual order, which the stable sort keeps for equal dates.
+  const open = openTasks(tasks, listId).sort((a, b) =>
+    (keys(a).due ?? "9999").localeCompare(keys(b).due ?? "9999"),
+  );
+  return SMART_GROUPS.map((name) => ({ name, tasks: open.filter((t) => groupOf(t) === name) })).filter(
+    (group) => group.tasks.length > 0,
+  );
+}
+
 /** Open subtasks of a task, in manual order. */
 export function openSubtasks(tasks: Task[], parentId: string): Task[] {
   return tasks.filter((t) => t.parent_id === parentId && !t.completed_at).sort(bySortOrder);

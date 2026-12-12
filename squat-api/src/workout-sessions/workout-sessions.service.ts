@@ -14,6 +14,7 @@ import type { UpdateSetDto } from './dto/update-set.dto.js';
 import type { UpdateSessionExerciseDto } from './dto/update-session-exercise.dto.js';
 import type { WorkoutSessionResponseDto } from './dto/session-response.dto.js';
 import { lastLoggedWeights, weightForSet } from './freestyle.js';
+import { canResume } from './resume.js';
 import { toSessionDto } from './session.mapper.js';
 
 const sessionInclude = {
@@ -85,6 +86,71 @@ export class WorkoutSessionsService {
     }
 
     return toSessionDto(session);
+  }
+
+  /** Reopens a workout finished a short while ago, with every set intact. */
+  async resume(
+    sessionId: string,
+    currentUserId: string,
+  ): Promise<WorkoutSessionResponseDto> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const session = await tx.workoutSession.findFirst({
+          where: { id: sessionId, userId: currentUserId },
+        });
+        if (!session) {
+          throw new NotFoundException('Workout session not found');
+        }
+        if (session.status === 'IN_PROGRESS') {
+          return;
+        }
+        if (session.status !== 'COMPLETED' || session.completedAt === null) {
+          throw new ConflictException('A discarded workout cannot be resumed');
+        }
+        const now = new Date();
+        if (!canResume(session.completedAt, now)) {
+          throw new ConflictException(
+            'This workout was finished too long ago to resume',
+          );
+        }
+
+        // One open session per user. The client confirms this first.
+        await tx.workoutSession.updateMany({
+          where: { userId: currentUserId, status: 'IN_PROGRESS' },
+          data: { status: 'ABANDONED' },
+        });
+        // The start moves by the length of the break, so the break does not
+        // count towards the workout's duration.
+        const breakMs = now.getTime() - session.completedAt.getTime();
+        const { count } = await tx.workoutSession.updateMany({
+          where: { id: session.id, status: 'COMPLETED' },
+          data: {
+            status: 'IN_PROGRESS',
+            completedAt: null,
+            startedAt: new Date(session.startedAt.getTime() + breakMs),
+          },
+        });
+        // Zero means a second tap got here first and already resumed it.
+        if (count > 0 && session.workoutId !== null) {
+          await this.workouts.rewindAfterResume(
+            tx,
+            currentUserId,
+            session.workoutId,
+          );
+        }
+      });
+    } catch (error: unknown) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'Another workout was started at the same time. Reload and try again.',
+        );
+      }
+      throw error;
+    }
+    return this.getById(sessionId, currentUserId);
   }
 
   /** Ends an open session without saving it to history. */

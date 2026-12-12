@@ -125,6 +125,7 @@ Product routes are prefixed with `/api/v1`. Health and Swagger are not.
 | `DELETE` | `/api/v1/workout-sessions/:sessionId/exercises/:sessionExerciseId` | Freestyle only: remove a lift with no logged sets |
 | `POST` | `/api/v1/workout-sessions/:sessionId/exercises/:sessionExerciseId/sets` | Freestyle only: add a set |
 | `DELETE` | `/api/v1/workout-sessions/:sessionId/sets/:setId` | Freestyle only: remove an unlogged set |
+| `POST` | `/api/v1/workout-sessions/:sessionId/resume` | Reopen a session finished in the last 12 hours. Its program day is queued again; any other open session is abandoned. |
 | `POST` | `/api/v1/workout-sessions/:sessionId/discard` | End an open session without saving it |
 | `GET` | `/api/v1/workout-sessions/:sessionId` | Performed session graph |
 | `PATCH` | `/api/v1/workout-sessions/:sessionId/sets/:setId` | Log, edit, or reopen (`completed: false`) a set |

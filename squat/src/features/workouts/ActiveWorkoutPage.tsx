@@ -8,6 +8,7 @@ import { UpcomingSwitcher } from "@/features/dashboard/UpcomingSwitcher";
 import { AddLiftsSheet } from "@/features/workouts/AddLiftsSheet";
 import { LoggedLifts } from "@/features/workouts/LoggedLifts";
 import { ReplaceLiftSheet } from "@/features/workouts/ReplaceLiftSheet";
+import { ResumeWorkoutButton } from "@/features/workouts/ResumeWorkoutButton";
 import { primeRestAlert } from "@/features/workouts/restAlert";
 import { RestTimer } from "@/features/workouts/RestTimer";
 import { SetRow } from "@/features/workouts/SetRow";
@@ -383,6 +384,13 @@ export function ActiveWorkoutPage() {
           <Button size="lg" onClick={() => navigate(paths.dashboard)}>
             Back to Home
           </Button>
+          {live.session.canResume ? (
+            <ResumeWorkoutButton
+              sessionId={live.session.id}
+              name={live.session.name}
+              onResumed={setPatched}
+            />
+          ) : null}
         </section>
         <LoggedLifts title="Lifts" blocks={workedBlocks} disabled />
       </div>

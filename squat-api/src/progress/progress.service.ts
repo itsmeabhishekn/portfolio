@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { decimalToNumber } from '../common/domain-map.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { FREESTYLE_NAME } from '../workout-sessions/freestyle.js';
+import { canResume } from '../workout-sessions/resume.js';
 import type {
   HistoryItemDto,
   ProgressResponseDto,
@@ -21,7 +22,10 @@ export class ProgressService {
 
   async history(currentUserId: string): Promise<HistoryItemDto[]> {
     const sessions = await this.loadCompleted(currentUserId, HISTORY_LIMIT);
-    return sessions.map(summarizeSession);
+    return sessions.map((session) => ({
+      ...summarizeSession(session),
+      canResume: canResume(session.completedAt),
+    }));
   }
 
   async progress(currentUserId: string): Promise<ProgressResponseDto> {

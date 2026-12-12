@@ -34,32 +34,32 @@ export const JOB_HUNT_CHALLENGE: Challenge = {
 
 export const sideApps: SideApp[] = [
   {
-    id: "squat",
-    name: "Squat",
-    tagline: "Workout log",
+    id: "job-tracker",
+    name: "Job tracker",
+    tagline: "Application board",
     description:
-      "Programs, live workout sessions and progress tracking, backed by the Squat API.",
-    href: "/squat/",
-    // Squat's demo is enforced by the API: POST /auth/demo issues a read-only token.
-    demoHref: "/squat/login?demo=1",
-    spa: true,
+      "Finds and scores backend roles every day, then tracks each one.",
+    href: "/job-tracker/",
+    demoHref: "/job-tracker/?demo=1",
   },
   {
     id: "htracker",
     name: "Habit Logs",
     tagline: "Habit tracker",
     description:
-      "Daily and weekly habits with streaks, XP and a consistency board.",
+      "Daily habits with streaks and XP, quick to tick off on a phone.",
     href: "/htracker/",
     demoHref: "/htracker/?demo=1",
   },
   {
-    id: "job-tracker",
-    name: "Job tracker",
-    tagline: "Application board",
+    id: "squat",
+    name: "Squat",
+    tagline: "Workout log",
     description:
-      "Roles collected by the daily crawler, scored and tracked through each stage.",
-    href: "/job-tracker/",
-    demoHref: "/job-tracker/?demo=1",
+      "A training log that always knows your next workout.",
+    href: "/squat/",
+    // Squat's demo is enforced by the API: POST /auth/demo issues a read-only token.
+    demoHref: "/squat/login?demo=1",
+    spa: true,
   },
 ];

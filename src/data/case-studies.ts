@@ -21,6 +21,8 @@ export type CaseStudy = {
   title: string;
   kind: "Personal product" | "Freelance" | "This website";
   tagline: string;
+  /** The one idea worth reading the write-up for. Shown on the home page. */
+  hook: string;
   summary: string;
   role: string;
   stack: string[];
@@ -44,6 +46,7 @@ export const caseStudies: CaseStudy[] = [
     title: "Squat: workout tracker API",
     kind: "Personal product",
     tagline: "NestJS + PostgreSQL API behind a mobile-first training log.",
+    hook: "Rules live in PostgreSQL, not just the service, so two tabs can never corrupt a workout session.",
     summary:
       "A modular NestJS API for programs, live workout sessions and progress, signed in through the same Supabase login as my other apps, with invariants enforced in PostgreSQL and a read-only demo enforced by the server.",
     role: "Sole engineer: schema, API, auth, frontend, deployment",
@@ -129,6 +132,7 @@ export const caseStudies: CaseStudy[] = [
     title: "Job crawler & application tracker",
     kind: "Personal product",
     tagline: "A daily crawler that collects, de-duplicates and scores backend roles.",
+    hook: "One normalised key per role catches the same job posted under three different titles.",
     summary:
       "A scheduled crawler that pulls listings from 8 sources, normalises and de-duplicates them, scores each against my profile with explained reasons, enriches companies, and feeds a live Kanban board on Supabase.",
     role: "Sole engineer: crawler, scoring, schema, security rules, board",
@@ -214,6 +218,7 @@ export const caseStudies: CaseStudy[] = [
     title: "Habit Logs",
     kind: "Personal product",
     tagline: "A gamified habit tracker on Supabase with database-enforced access.",
+    hook: "Row-level security in Postgres controls access, so there is no backend server to run or patch.",
     summary:
       "Daily habits with streaks, XP, levels and a consistency board. The browser talks to Supabase directly, so every rule that matters is a Row Level Security policy.",
     role: "Sole engineer",
@@ -261,6 +266,7 @@ export const caseStudies: CaseStudy[] = [
     title: "Delivery Management System",
     kind: "Freelance",
     tagline: "Freelance backend for a friend's logistics startup.",
+    hook: "Services coordinate through Kafka events, so a slow consumer never blocks the producer.",
     summary:
       "An end-to-end delivery platform: a React frontend over Node.js microservices that coordinate through Kafka, with Redis caching and Dockerized services on AWS EC2.",
     role: "Freelance contributor: backend services and messaging",
@@ -298,6 +304,7 @@ export const caseStudies: CaseStudy[] = [
     title: "This website",
     kind: "This website",
     tagline: "Three apps, one repository, one static deployment.",
+    hook: "Three separately built apps share one domain through a single function at the edge.",
     summary:
       "A Next.js static export, a separate Vite SPA and a NestJS API in one repo. Static files go to S3 behind CloudFront; the API runs in Docker on EC2.",
     role: "Sole engineer",

@@ -9,10 +9,10 @@ export default function PortfolioLayout({
   const siteUrl = getSiteUrl();
 
   return (
-    <>
+    <div className="site">
       <JsonLd data={personJsonLd(siteUrl)} />
       <JsonLd data={websiteJsonLd(siteUrl)} />
       {children}
-    </>
+    </div>
   );
 }

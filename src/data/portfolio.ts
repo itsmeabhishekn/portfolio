@@ -1,9 +1,9 @@
 export const navLinks = [
+  { id: "apps", label: "Apps" },
+  { id: "projects", label: "Work" },
   { id: "about", label: "About" },
   { id: "experience", label: "Experience" },
-  { id: "projects", label: "Projects" },
   { id: "skills", label: "Skills" },
-  { id: "education", label: "Education" },
   { id: "contact", label: "Contact" },
 ] as const;
 
@@ -12,6 +12,10 @@ export const site = {
   role: "Backend Engineer",
   headline:
     "I build backend systems that stay calm under load: APIs, event-driven services and the data layer underneath them.",
+  /** Home page hero. `headline` is the one-sentence version for previews. */
+  heroTitle: "I build backend systems that stay calm under load",
+  heroLead:
+    "I'm a backend engineer in Kerala working on APIs, event-driven services and the data layer underneath them. Open to on-site or remote roles.",
   location: "Kerala, India",
   availability: "Open to backend roles · On-site or remote",
   url: "https://abhishekn.dev",
@@ -136,12 +140,7 @@ export const education: EducationEntry[] = [
 ];
 
 export const about = {
-  body: "I'm Abhishek N, a backend engineer in Kerala focused on Node.js, NestJS and distributed systems. Over three years and three product companies I've shipped Kafka event flows, Redis caching, payment integrations and production deploys. Outside work I run my own small production systems end to end (schema, API, auth, scheduled jobs, infrastructure), and each one is written up below with a live demo. Open to backend and platform roles.",
-  stats: [
-    { value: "3+", label: "Years in production" },
-    { value: "3", label: "Product companies" },
-    { value: "4", label: "Systems I run end to end" },
-  ],
+  body: "I'm Abhishek N, a backend engineer in Kerala focused on Node.js, NestJS and distributed systems. Over three years and three product companies I've shipped Kafka event flows, Redis caching, payment integrations and production deploys. Outside work I run my own small production systems end to end (schema, API, auth, scheduled jobs, infrastructure), and each one has its own write-up and live demo. Open to backend and platform roles.",
 };
 
 export const contact = {

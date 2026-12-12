@@ -1,57 +1,31 @@
-"use client";
+import { education, skillGroups } from "@/data/portfolio";
 
-import { motion } from "framer-motion";
-import { useHydrated } from "@/hooks/useHydrated";
-import { MotionSection } from "@/components/MotionSection";
-import { SectionHeading } from "@/components/SectionLabel";
-import { skillGroups } from "@/data/portfolio";
-
+/** Skills, then education under the same plain layout. */
 export function Skills() {
-  const hydrated = useHydrated();
-
   return (
-    <MotionSection
-      id="skills"
-      className="border-b border-[var(--border)] py-20 sm:py-28"
-    >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <SectionHeading
-          eyebrow="Skills"
-          title="Core stack"
-          subtitle="The tools I deploy, optimize, or phase out."
-        />
-
-        <div className="mt-14 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {skillGroups.map((group, i) => (
-            <motion.article
-              key={group.title}
-              initial={hydrated ? { opacity: 0, y: 14 } : false}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-8%" }}
-              transition={{
-                delay: hydrated ? i * 0.04 : 0,
-                duration: 0.4,
-                ease: [0.22, 1, 0.36, 1] as const,
-              }}
-              className="surface-card p-5 sm:p-6"
-            >
-              <h3 className="text-sm font-semibold text-[var(--foreground)]">
-                {group.title}
-              </h3>
-              <ul className="mt-4 flex flex-wrap gap-2">
-                {group.items.map((skill) => (
-                  <li
-                    key={skill}
-                    className="rounded-full bg-[var(--elevated)] px-3 py-1.5 text-sm text-[var(--muted)]"
-                  >
-                    {skill}
-                  </li>
-                ))}
-              </ul>
-            </motion.article>
+    <>
+      <section id="skills" className="shell pt-[clamp(3.5rem,7vw,6rem)]">
+        <h2 className="section-title">Skills</h2>
+        <dl className="mt-7 grid gap-x-11 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+          {skillGroups.map((group) => (
+            <div key={group.title}>
+              <dt className="font-semibold">{group.title}</dt>
+              <dd className="mt-0.5 text-muted">{group.items.join(", ")}</dd>
+            </div>
           ))}
-        </div>
-      </div>
-    </MotionSection>
+        </dl>
+      </section>
+      <section id="education" className="shell py-[clamp(3.5rem,7vw,6rem)]">
+        <h2 className="section-title">Education</h2>
+        <ul className="mt-7 grid gap-x-11 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+          {education.map((entry) => (
+            <li key={entry.id}>
+              <h3 className="font-semibold">{entry.degree}</h3>
+              <p className="mt-0.5 text-muted">{entry.institution}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
   );
 }

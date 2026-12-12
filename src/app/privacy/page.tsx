@@ -66,14 +66,11 @@ export default function PrivacyPage() {
   );
 
   return (
-    <div
-      className="min-h-screen"
-      style={{ backgroundImage: "var(--hero-wash)" }}
-    >
+    <div className="site min-h-screen">
       <main className="mx-auto max-w-3xl px-4 pb-20 pt-[max(1.5rem,env(safe-area-inset-top))] sm:px-6 lg:px-8">
         <Link
           href={APPS_HUB_PATH}
-          className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm font-medium text-[var(--muted)] shadow-[var(--shadow-sm)] transition-colors hover:text-[var(--foreground)]"
+          className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm font-medium text-[var(--muted)] transition-colors hover:text-[var(--foreground)]"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to apps

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { AppCard } from "@/components/AppCard";
-import { APPS_HUB_PATH, sideApps } from "@/data/apps";
-import { site } from "@/data/portfolio";
+import { AppBlocks } from "@/components/AppBlocks";
+import { Footer } from "@/components/Footer";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { APPS_HUB_PATH } from "@/data/apps";
 
 export const metadata: Metadata = {
   title: "Apps",
@@ -14,39 +15,25 @@ export const metadata: Metadata = {
 
 export default function AppsPage() {
   return (
-    <div
-      className="min-h-screen"
-      style={{ backgroundImage: "var(--hero-wash)" }}
-    >
-      <main className="mx-auto max-w-6xl px-4 pb-20 pt-[max(1.5rem,env(safe-area-inset-top))] sm:px-6 lg:px-8">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm font-medium text-[var(--muted)] shadow-[var(--shadow-sm)] transition-colors hover:text-[var(--foreground)]"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to portfolio
+    <div className="site">
+      <header className="shell flex h-16 items-center justify-between">
+        <Link href="/" className="inline-flex min-h-11 items-center gap-2 font-medium hover:text-accent">
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Portfolio
         </Link>
-
-        <header className="mt-14 max-w-2xl sm:mt-20">
-          <p className="text-sm font-medium tracking-wide text-[var(--accent)]">
-            {site.name}
+        <ThemeToggle />
+      </header>
+      <main className="pb-16">
+        <div className="shell pb-10 pt-6">
+          <h1 className="text-[clamp(2.5rem,5.8vw,4.625rem)] font-semibold leading-none tracking-[-0.05em]">Apps</h1>
+          <p className="mt-4 max-w-[56ch] text-[1.0625rem] leading-relaxed">
+            Small production apps I build and use every day. Each has a read-only demo with sample data, so you can look
+            around without an account.
           </p>
-          <h1 className="font-display mt-3 text-4xl font-semibold tracking-tight text-[var(--foreground)] sm:text-5xl">
-            Apps
-          </h1>
-          <p className="mt-4 text-base leading-relaxed text-[var(--muted)] sm:text-lg">
-            Small production apps I build and use every day. Each has a
-            read-only demo with sample data, so you can look around without an
-            account.
-          </p>
-        </header>
-
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {sideApps.map((app) => (
-            <AppCard key={app.id} app={app} />
-          ))}
         </div>
+        <AppBlocks />
       </main>
+      <Footer />
     </div>
   );
 }

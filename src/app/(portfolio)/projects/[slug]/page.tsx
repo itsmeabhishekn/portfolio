@@ -116,7 +116,6 @@ export default async function CaseStudyPage({ params }: Props) {
 
       <main>
         <section className="relative overflow-hidden border-b border-[var(--border)] pb-14 pt-14 sm:pb-20 sm:pt-20">
-          <div className="pointer-events-none absolute inset-0 -z-10" style={{ backgroundImage: "var(--hero-wash)" }} aria-hidden />
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <p className="inline-flex items-center gap-2 text-sm font-medium text-[var(--accent)]">
               <Briefcase className="h-4 w-4" aria-hidden />
@@ -204,7 +203,7 @@ export default async function CaseStudyPage({ params }: Props) {
               <div className="space-y-4">
                 {study.decisions.map((decision, i) => (
                   <div key={decision.title} className="surface-card p-5 sm:p-6">
-                    <p className="font-[family-name:var(--font-mono)] text-xs font-medium text-[var(--accent)]">
+                    <p className="text-xs font-medium text-[var(--accent)]">
                       Decision {String(i + 1).padStart(2, "0")}
                     </p>
                     <h3 className="font-display mt-2 text-lg font-semibold text-[var(--foreground)]">{decision.title}</h3>

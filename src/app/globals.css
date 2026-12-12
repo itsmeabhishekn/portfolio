@@ -1,134 +1,230 @@
 @import "tailwindcss";
 
+/* Shared design tokens. Every colour is a light-dark() pair, resolved by
+   color-scheme: the system setting by default, or the visitor's choice through
+   data-theme on <html> (see components/ThemeScript.tsx). */
 :root {
+  color-scheme: light dark;
+
+  --font-body: var(--font-geist);
+  --font-display: var(--font-geist);
+
+  --bg: light-dark(#ffffff, #121417);
+  --surface: light-dark(#ffffff, #1b1e23);
+  --elevated: light-dark(#f4f4f2, #23272e);
+  --foreground: light-dark(#16181d, #f3f4f6);
+  --muted: light-dark(#5c616b, #a9afba);
+  --border: light-dark(#e2e2df, #2e333b);
+  --border-strong: light-dark(#8a8f99, #757c89);
+
+  /* Primary button and the closing band. */
+  --solid: light-dark(#16181d, #f3f4f6);
+  --solid-hover: light-dark(#3a3e47, #d5d8de);
+  --on-solid: light-dark(#ffffff, #16181d);
+  --band: light-dark(#16181d, #1b1e23);
+
+  /* One colour per app. Field: large blocks. Strong: text, ticks and bars. */
+  --jobs: light-dark(#8db4ff, #1d3b80);
+  --jobs-strong: light-dark(#1f4fe0, #9dbdff);
+  --jobs-soft: light-dark(#dfeaff, #24345c);
+  --habits: light-dark(#74dca6, #0f5135);
+  --habits-strong: light-dark(#0b7346, #7fe0ad);
+  --habits-soft: light-dark(#d8f5e5, #1b3f30);
+  --squat: light-dark(#ffa66b, #7a3512);
+  --squat-strong: light-dark(#b8420b, #ffb585);
+  --squat-soft: light-dark(#ffe6d6, #4c2c1b);
+  /* Small swatches, which need more punch than a field in the dark. */
+  --jobs-mark: light-dark(#8db4ff, #9dbdff);
+  --habits-mark: light-dark(#74dca6, #7fe0ad);
+  --squat-mark: light-dark(#ffa66b, #ffb585);
+  --on-field: light-dark(#16181d, #ffffff);
+  --on-strong: light-dark(#ffffff, #16181d);
+
+  --accent: var(--jobs-strong);
+  --accent-soft: var(--jobs-soft);
+
+  --ease-out-quick: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f4f6f8;
-  --bg-deep: #e8ecf1;
-  --surface: #ffffff;
-  --elevated: #f0f3f6;
-  --foreground: #0f1419;
-  --muted: #5a6472;
-  --border: color-mix(in oklab, var(--foreground) 8%, transparent);
-  --border-strong: color-mix(in oklab, var(--foreground) 14%, transparent);
-  --accent: #0a6b60;
-  --accent-dim: #1f8a7d;
-  --accent-soft: color-mix(in oklab, var(--accent) 14%, transparent);
-  --shadow-sm: 0 1px 2px color-mix(in oklab, var(--foreground) 4%, transparent);
-  --shadow-md:
-    0 8px 24px color-mix(in oklab, var(--foreground) 6%, transparent),
-    0 1px 2px color-mix(in oklab, var(--foreground) 4%, transparent);
-  --shadow-lg:
-    0 20px 50px color-mix(in oklab, var(--foreground) 8%, transparent),
-    0 2px 6px color-mix(in oklab, var(--foreground) 4%, transparent);
-  --hero-wash:
-    radial-gradient(
-      ellipse 90% 60% at 70% -20%,
-      color-mix(in oklab, var(--accent) 16%, transparent),
-      transparent 55%
-    ),
-    radial-gradient(
-      ellipse 70% 50% at 10% 10%,
-      color-mix(in oklab, #4a7c9b 12%, transparent),
-      transparent 50%
-    ),
-    linear-gradient(
-      180deg,
-      #fafbfc 0%,
-      var(--bg) 45%,
-      var(--bg) 100%
-    );
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 @theme inline {
-  --font-sans: var(--font-body);
-  --font-mono: var(--font-mono);
+  --font-sans: var(--font-geist), system-ui, sans-serif;
+  --color-page: var(--bg);
+  --color-surface: var(--surface);
+  --color-elevated: var(--elevated);
+  --color-ink: var(--foreground);
+  --color-muted: var(--muted);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-accent: var(--accent);
 }
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  background: var(--bg);
+  color: var(--foreground);
+  font-family: var(--font-geist), system-ui, sans-serif;
+}
+
+::selection {
+  background: var(--jobs);
+  color: var(--on-field);
+}
+
+.font-display {
+  letter-spacing: -0.035em;
+}
+
+/* Page gutter and width, shared by every portfolio section. */
+.shell {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 85rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 2.5vw, 2rem);
+}
+
+.section-title {
+  font-size: clamp(1.875rem, 3.6vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+
+.text-link {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 4px;
+}
+
+.text-link:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+.surface-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+}
+
+.btn-primary,
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.875rem;
+  padding-inline: 1.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  font-weight: 500;
+  transition:
+    transform 0.16s var(--ease-out-quick),
+    background-color 0.16s ease;
+}
+
+.btn-primary {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+
+.btn-primary:hover {
+  background: var(--solid-hover);
+}
+
+.btn-secondary {
+  border-color: var(--border-strong);
+  color: var(--foreground);
+}
+
+.btn-secondary:hover {
+  background: var(--elevated);
+}
+
+.btn-primary:active,
+.btn-secondary:active {
+  transform: scale(0.97);
+}
+
+/* Links and buttons that use the shared look; the apps keep their own focus styles. */
+.site :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+.site .btn-primary:focus-visible,
+.site .btn-secondary:focus-visible {
+  border-radius: 0.625rem;
+}
+
+/* On colour blocks and the dark band the accent can vanish, so follow the text. */
+.site .on-color :focus-visible {
+  outline-color: currentColor;
+}
+
+.arrow {
+  transition: transform 0.2s var(--ease-out-quick);
+}
+
+:is(a, .group):hover > .arrow,
+.group:hover .arrow {
+  transform: translateX(5px);
+}
+
+.rise {
+  animation: rise 0.6s var(--ease-out-quick) both;
+}
+
+.pop {
+  animation: pop 0.28s cubic-bezier(0.34, 1.7, 0.64, 1) both;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(16px);
+  }
+}
+
+/* The toggle shows the theme you would switch to. */
+.theme-sun,
+[data-theme="dark"] .theme-moon {
+  display: none;
+}
+
+[data-theme="dark"] .theme-sun {
+  display: block;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-}
 
-body {
-  background: var(--bg);
-  color: var(--foreground);
-  font-family: var(--font-body), system-ui, sans-serif;
-}
-
-::selection {
-  background: color-mix(in oklab, var(--accent) 28%, transparent);
-  color: var(--foreground);
-}
-
-.font-display {
-  font-family: var(--font-display), var(--font-body), system-ui, sans-serif;
-}
-
-.surface-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 1.25rem;
-  box-shadow: var(--shadow-sm);
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.2s ease;
-}
-
-.surface-card:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-md);
-}
-
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 3rem;
-  padding-inline: 1.5rem;
-  border-radius: 9999px;
-  background: var(--foreground);
-  color: var(--bg);
-  font-size: 0.875rem;
-  font-weight: 500;
-  transition:
-    transform 0.2s ease,
-    opacity 0.2s ease;
-}
-
-.btn-primary:hover {
-  transform: translateY(-2px);
-  opacity: 0.92;
-}
-
-.btn-secondary {
-  display: inline-flex;
-  gap: 0.5rem;
-  align-items: center;
-  height: 3rem;
-  padding-inline: 1.5rem;
-  border-radius: 9999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--foreground);
-  font-size: 0.875rem;
-  font-weight: 500;
-  box-shadow: var(--shadow-sm);
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.2s ease;
-}
-
-.btn-secondary:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
+  .site *,
+  .site *::before,
+  .site *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* "Back to apps" bar shown inside the side apps (see components/AppsBar.tsx).

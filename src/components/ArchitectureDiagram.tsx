@@ -11,8 +11,8 @@ export function ArchitectureDiagram({ layers }: { layers: DiagramLayer[] }) {
     <ol className="relative rounded-2xl border border-[var(--border)] bg-[var(--elevated)] p-4 sm:p-6">
       {layers.map((layer, index) => (
         <li key={layer.label}>
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-sm)]">
-            <p className="font-[family-name:var(--font-mono)] text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--accent)]">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <p className="text-sm font-semibold text-[var(--accent)]">
               {layer.label}
             </p>
             <ul className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">

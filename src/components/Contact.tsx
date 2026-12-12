@@ -1,62 +1,22 @@
-import { Mail, Phone } from "lucide-react";
-import { MotionSection } from "@/components/MotionSection";
-import { contact, social } from "@/data/portfolio";
+import { contact } from "@/data/portfolio";
 
+/** Opens the dark band that Footer closes, so render them next to each other. */
 export function Contact() {
   return (
-    <MotionSection id="contact" className="py-20 sm:py-28">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div
-          className="relative overflow-hidden rounded-[1.75rem] border border-[var(--border)] px-6 py-12 shadow-[var(--shadow-lg)] sm:px-10 sm:py-16 lg:px-14"
-          style={{
-            backgroundImage:
-              "radial-gradient(ellipse 80% 70% at 100% 0%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 55%), linear-gradient(180deg, var(--surface), color-mix(in oklab, var(--elevated) 70%, var(--surface)))",
-          }}
-        >
-          <p className="text-sm font-medium tracking-wide text-[var(--accent)]">
-            Contact
-          </p>
-          <h2 className="font-display mt-3 max-w-xl text-3xl font-semibold tracking-tight text-[var(--foreground)] sm:text-4xl lg:text-5xl">
-            Let&apos;s build something solid
-          </h2>
-          <p className="mt-4 max-w-lg text-base leading-relaxed text-[var(--muted)] sm:text-lg">
-            {contact.blurb}
-          </p>
-
-          <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-5">
-            <a href={`mailto:${contact.email}`} className="btn-primary">
-              <Mail className="h-4 w-4" />
-              {contact.email}
-            </a>
-            <a
-              href={`tel:${contact.phone.replace(/\s/g, "")}`}
-              className="inline-flex items-center gap-2 text-sm font-medium text-[var(--foreground)] transition-colors hover:text-[var(--accent)]"
-            >
-              <Phone className="h-4 w-4" />
-              {contact.phone}
-            </a>
-          </div>
-
-          <div className="mt-10 flex gap-5 border-t border-[var(--border)] pt-8 text-sm font-medium text-[var(--muted)]">
-            <a
-              href={social.github}
-              target="_blank"
-              rel="me noopener"
-              className="transition-colors hover:text-[var(--foreground)]"
-            >
-              GitHub
-            </a>
-            <a
-              href={social.linkedin}
-              target="_blank"
-              rel="me noopener"
-              className="transition-colors hover:text-[var(--foreground)]"
-            >
-              LinkedIn
-            </a>
-          </div>
+    <section id="contact" className="on-color bg-[var(--band)] text-white">
+      <div className="shell pb-8 pt-[clamp(3rem,6vw,5.25rem)]">
+        <h2 className="mb-6 max-w-[20ch] text-[clamp(2.25rem,5vw,3.875rem)] font-semibold leading-[1.02] tracking-[-0.045em]">
+          Hiring for a backend or platform role?
+        </h2>
+        <div className="flex flex-wrap gap-x-10 gap-y-1 text-[clamp(1.125rem,2.2vw,1.5rem)] font-medium">
+          <a href={`mailto:${contact.email}`} className="inline-flex min-h-11 items-center underline underline-offset-[6px] [overflow-wrap:anywhere]">
+            {contact.email}
+          </a>
+          <a href={`tel:${contact.phone.replace(/\s/g, "")}`} className="inline-flex min-h-11 items-center underline underline-offset-[6px]">
+            {contact.phone}
+          </a>
         </div>
       </div>
-    </MotionSection>
+    </section>
   );
 }

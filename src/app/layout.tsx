@@ -1,21 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Sans, JetBrains_Mono, Outfit } from "next/font/google";
+import { Geist } from "next/font/google";
+import { ThemeScript } from "@/components/ThemeScript";
 import { site } from "@/data/portfolio";
 import { getSiteUrl, isIndexable, OG_IMAGE, seo } from "@/lib/seo";
 import "./globals.css";
 
-const outfit = Outfit({
-  variable: "--font-display",
-  subsets: ["latin"],
-});
-
-const dmSans = DM_Sans({
-  variable: "--font-body",
-  subsets: ["latin"],
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-mono",
+const geist = Geist({
+  variable: "--font-geist",
   subsets: ["latin"],
 });
 
@@ -26,6 +17,10 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#121417" },
+  ],
 };
 
 export const metadata: Metadata = {
@@ -105,11 +100,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
+    // ThemeScript sets data-theme before React hydrates.
     <html
       lang="en"
-      className={`${outfit.variable} ${dmSans.variable} ${jetbrainsMono.variable} h-full scroll-smooth antialiased`}
+      className={`${geist.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
-      <body className="min-h-full bg-[var(--bg)] font-[family-name:var(--font-body)] text-[var(--foreground)]">
+      <body className="min-h-full">
+        <ThemeScript />
         {children}
       </body>
     </html>

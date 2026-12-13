@@ -6,6 +6,7 @@ import { isUndecided } from "@job-tracker/lib/board";
 import { outreachEmail } from "@job-tracker/lib/contacts";
 import { resumeFor, type DraftEdit } from "@job-tracker/lib/drafts";
 import { extractContacts } from "@job-tracker/lib/extract-contacts";
+import { asksForSalary } from "@job-tracker/lib/salary";
 import type { ApplicationEmail, Job } from "@job-tracker/lib/types";
 
 const STATE: Record<ApplicationEmail["status"], string> = {
@@ -19,20 +20,29 @@ const STATE: Record<ApplicationEmail["status"], string> = {
 
 type Props = {
   job: Job;
+  description: string | null;
+  /** From salaryLine(); used only if the post or the pasted text asks for it. */
+  salary: string;
   email: ApplicationEmail | null;
   onAdd: (edit: DraftEdit) => Promise<boolean>;
 };
 
 /** For an address you found yourself: paste it, or the whole LinkedIn post it is in. */
-export function AddEmail({ job, email, onAdd }: Props) {
+export function AddEmail({ job, description, salary, email, onAdd }: Props) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const found = extractContacts(text).emails;
 
   async function add(to: string) {
     const resume = resumeFor(job);
+    const asked = asksForSalary(`${description ?? ""}\n${text}`);
     setBusy(true);
-    const ok = await onAdd({ to, source: null, resume, ...outreachEmail(job, job.company?.name ?? "your company", resume) });
+    const ok = await onAdd({
+      to,
+      source: null,
+      resume,
+      ...outreachEmail(job, job.company?.name ?? "your company", resume, asked ? salary : ""),
+    });
     setBusy(false);
     if (ok) setText("");
   }

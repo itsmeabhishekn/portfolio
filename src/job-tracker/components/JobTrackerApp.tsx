@@ -23,6 +23,7 @@ import { UnfitDialog } from "@job-tracker/components/UnfitDialog";
 import { UnfitList } from "@job-tracker/components/UnfitList";
 import { DAILY_APPLY_GOAL, downloadCsv, filterJobs, summarize, type Filters } from "@job-tracker/lib/board";
 import { buildDrafts, type DraftEdit } from "@job-tracker/lib/drafts";
+import { salaryLine } from "@job-tracker/lib/salary";
 import { demoJobDetails, demoJobs, demoProfile, demoRuns } from "@job-tracker/lib/demo-data";
 import {
   APPLICATION_EMAIL_COLUMNS,
@@ -293,7 +294,7 @@ export function JobTrackerApp() {
     else void updateJob(id, { status: next });
   }
 
-  async function saveProfile(patch: Partial<Profile>, done = "Settings saved. They apply from the next crawl.") {
+  async function saveProfile(patch: Partial<Profile>, done = "Settings saved. Search changes apply from the next crawl.") {
     if (blockedByDemo()) return false;
     if (!supabase || !userId) return false;
     const { data, error } = await supabase.from("job_profile").update(patch).eq("user_id", userId).select("*").single();
@@ -378,9 +379,10 @@ export function JobTrackerApp() {
   const unfitJobs = useMemo(() => jobs.filter((job) => job.status === "not_interested"), [jobs]);
   // Everything still in play; "not a fit" has its own view.
   const openJobs = useMemo(() => jobs.filter((job) => job.status !== "not_interested"), [jobs]);
+  const salary = profile ? salaryLine(profile) : "";
   const drafts = useMemo(
-    () => buildDrafts(jobs, posts, emails, { minScore: profile?.min_score ?? 0, today, now }),
-    [jobs, posts, emails, profile?.min_score, today, now],
+    () => buildDrafts(jobs, posts, emails, { minScore: profile?.min_score ?? 0, today, now, salary }),
+    [jobs, posts, emails, profile?.min_score, today, now, salary],
   );
   const visible = useMemo(
     () =>
@@ -613,6 +615,7 @@ export function JobTrackerApp() {
                 onUnfit={() => setUnfitId(selected.id)}
                 onUpdate={(patch) => updateJob(selected.id, patch)}
                 email={emails.find((row) => row.job_id === selected.id) ?? null}
+                salary={salary}
                 onAddEmail={(edit) => saveEmails([{ ...edit, jobId: selected.id }], "draft")}
                 loadDetails={demo ? demoJobDetails : undefined}
               />

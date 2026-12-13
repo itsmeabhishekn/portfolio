@@ -291,5 +291,8 @@ export function demoProfile(): Profile {
     min_score: 55,
     lookback_days: 6,
     email_sending: false,
+    previous_ctc: null,
+    expected_ctc_min: null,
+    expected_ctc_max: null,
   };
 }

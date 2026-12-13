@@ -138,6 +138,10 @@ export type Profile = {
   sources: string[];
   min_score: number;
   lookback_days: number;
+  /** In LPA, for posts that ask. null until you fill them in. */
+  previous_ctc: number | null;
+  expected_ctc_min: number | null;
+  expected_ctc_max: number | null;
   /** Master switch for the send-applications function. */
   email_sending: boolean;
 };

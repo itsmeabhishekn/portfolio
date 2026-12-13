@@ -1,6 +1,7 @@
 import { isClosed, isUndecided } from "@job-tracker/lib/board";
 import { outreachEmail } from "@job-tracker/lib/contacts";
 import { extractContacts } from "@job-tracker/lib/extract-contacts";
+import { asksForSalary, hasSalaryLine } from "@job-tracker/lib/salary";
 import type { ApplicationEmail, Job, Resume } from "@job-tracker/lib/types";
 
 /**
@@ -64,8 +65,6 @@ export function resumeFor(job: Pick<Job, "title" | "skills">): Resume {
 
 /** Things a post asks an applicant to write. The draft does not answer them. */
 const ASKS: [RegExp, string][] = [
-  [/notice\s*period|how soon|joining (time|date)|immediate joiner/i, "The post mentions notice period or joining date."],
-  [/(current|expected|present)\s*(ctc|salary|compensation|package)|\becctc\b|\bectc\b|salary expectation/i, "The post asks about salary."],
   [/subject\s*(line|:|as|should)|mention .{0,40}\bsubject\b/i, "The post asks for a specific subject line."],
   [/portfolio|links? to (your |previous)/i, "The post asks for a portfolio or links to past work."],
 ];
@@ -95,7 +94,7 @@ export function buildDrafts(
   jobs: Job[],
   descriptions: Map<string, string>,
   saved: ApplicationEmail[],
-  { minScore, today, now }: { minScore: number; today: string; now: number },
+  { minScore, today, now, salary }: { minScore: number; today: string; now: number; /** From salaryLine(). */ salary: string },
 ): Draft[] {
   const savedByJob = new Map(saved.flatMap((row) => (row.job_id ? [[row.job_id, row] as const] : [])));
   const weekAgo = now - SAME_ADDRESS_DAYS * 86_400_000;
@@ -150,11 +149,16 @@ export function buildDrafts(
       warnings.push("The address is spelled differently from the company name. Check it on their website: a wrong address bounces.");
     }
     if (!row) warnings.push(...ASKS.filter(([pattern]) => pattern.test(description)).map(([, text]) => text));
+    const askedSalary = asksForSalary(description);
+    const { subject, body } = row ?? outreachEmail(job, job.company?.name ?? "your company", resume, askedSalary ? salary : "");
+    if (hasSalaryLine(body)) warnings.push("This email states your salary, because the post asks for it. Check the numbers.");
+    else if (askedSalary && !row) warnings.push("The post asks about salary. Add your numbers in Settings, or leave it out.");
     const draft: Draft = {
       job,
       to: found.to,
       source: found.source,
-      ...(row ? { subject: row.subject, body: row.body } : outreachEmail(job, job.company?.name ?? "your company", resume)),
+      subject,
+      body,
       resume,
       warnings,
       others: [],

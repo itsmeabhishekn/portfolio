@@ -115,9 +115,9 @@ export function contactSearches(companyName: string, domain: string): ContactGro
 
 /**
  * A short cold email, written for HR rather than engineers: plain words, one
- * ask. The resume goes as an attachment (mailto can't add it), so no links to it.
+ * ask. `salary` is only for posts that ask for it. The resume goes as an attachment (mailto can't add it), so no links to it.
  */
-export function outreachEmail(job: Pick<Job, "title" | "source_url">, companyName: string, resume: Resume = "backend") {
+export function outreachEmail(job: Pick<Job, "title" | "source_url">, companyName: string, resume: Resume = "backend", salary = "") {
   const company = tradeName(companyName);
   const subject = `Application for ${job.title}: ${site.name}, 3+ years of experience`;
   const body = [
@@ -128,6 +128,9 @@ export function outreachEmail(job: Pick<Job, "title" | "source_url">, companyNam
     resume === "full_stack"
       ? "I'm a full stack developer with 3+ years of experience across three product companies, working mainly with Node.js, NestJS, React and Angular. My resume is attached with the details."
       : "I'm a backend developer with 3+ years of experience across three product companies, working mainly with Node.js and NestJS. I've also worked on React and Angular projects. My resume is attached with the details.",
+    "",
+    "I'm available to join immediately.",
+    ...(salary ? [salary] : []),
     "",
     "If my profile looks like a fit, I'd be glad to set up a call. If someone else handles this role, I'd appreciate it if you could forward this to them.",
     "",

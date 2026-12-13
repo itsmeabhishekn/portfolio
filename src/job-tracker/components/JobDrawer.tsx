@@ -21,6 +21,7 @@ type Props = {
   onUpdate: (patch: Partial<Pick<Job, "status" | "notes" | "follow_up_date" | "applied_date">>) => Promise<boolean>;
   /** This job's application email, if you edited, approved or sent one. */
   email: ApplicationEmail | null;
+  salary: string;
   onAddEmail: (edit: DraftEdit) => Promise<boolean>;
   /** Demo mode: supplies these instead of Supabase. */
   loadDetails?: (job: Job) => JobDetails;
@@ -34,7 +35,7 @@ const hostOf = (url: string) => {
   }
 };
 
-export function JobDrawer({ job, today, onClose, onMove, onUnfit, onUpdate, email, onAddEmail, loadDetails }: Props) {
+export function JobDrawer({ job, today, onClose, onMove, onUnfit, onUpdate, email, salary, onAddEmail, loadDetails }: Props) {
   const supabase = useMemo(() => getSupabase(), []);
   const local = useMemo(() => loadDetails?.(job) ?? null, [loadDetails, job]);
   const [fetchedDescription, setDescription] = useState<string | null>(null);
@@ -313,7 +314,7 @@ export function JobDrawer({ job, today, onClose, onMove, onUnfit, onUpdate, emai
 
         <ContactFinder job={job} />
 
-        <AddEmail job={job} email={email} onAdd={onAddEmail} />
+        <AddEmail job={job} description={description} salary={salary} email={email} onAdd={onAddEmail} />
 
         <section className="jt-drawer-section">
           <h3>Description</h3>

@@ -59,14 +59,15 @@ GitHub Actions (started by Supabase pg_cron at 03:00 IST, or "Run crawl now")
 The **Ready to send** tab drafts an email for every open job with a published address (in the post, or found for the company). You edit, skip or approve. Approved emails go out through Gmail, and the job moves to Applied.
 
 - `src/job-tracker/lib/drafts.ts` builds the drafts in the browser. A row in `application_emails` exists only once you edit, skip or approve one. One draft per address and company, for the best match.
-- A draft starts unticked when something needs your eyes: a general inbox, a likely typo, several addresses, or a post that asks for salary, notice period or a subject line.
+- A draft starts unticked when something needs your eyes: a general inbox, a likely typo, several addresses, or a post that asks for salary or a subject line.
+- Every email says you can join immediately. Your pay (Settings → Salary for application emails) is added only when the post asks for it; a post that states its own offer does not count.
 - `pg_cron` calls the `send-applications` Edge Function every 2 minutes in office hours. `rules.ts` decides: weekdays 9:30 to 18:00 IST, 10 to 20 minutes apart, at most 10 a day, the same address at most once in 7 days.
 - An email that may already have gone out is never retried. A setup problem (expired sign-in, missing resume) switches sending off and leaves the queue alone.
 - Resumes are `public/Abhishek_N_Backend.pdf` and `public/Abhishek_N_Full_Stack.pdf`, read from the live site.
 
 Setup:
 
-1. Run `supabase/migrations/20261213120000_job_application_emails.sql` in the SQL editor, then deploy the site.
+1. Run `supabase/migrations/20261213120000_job_application_emails.sql` and `20261213130000_job_profile_salary.sql` in the SQL editor, then deploy the site.
 2. In [Google Cloud](https://console.cloud.google.com), create a project and enable the **Gmail API**. Under Google Auth Platform, choose External, and under Audience press **Publish app**: while it says Testing, the sign-in expires after 7 days. Then create a client of type **Desktop app** and download its JSON.
 3. Sign in once. Google warns that the app is not verified, because it is your own: Advanced → continue.
    ```bash

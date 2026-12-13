@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { sourceLabel } from "@job-tracker/lib/board";
+import { salaryLine } from "@job-tracker/lib/salary";
 import type { Profile, WatchlistEntry } from "@job-tracker/lib/types";
 
 const ALL_SOURCES = ["infopark", "technopark", "cutshort", "instahyre", "shine", "himalayas", "greenhouse", "lever", "ashby", "careers"];
@@ -32,6 +33,9 @@ const list = (text: string) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
+const numberText = (value: number | null | undefined) => (value ? String(value) : "");
+const toNumber = (text: string) => (Number(text) > 0 ? Number(text) : null);
+
 type Props = {
   profile: Profile;
   onClose: () => void;
@@ -49,6 +53,9 @@ export function ProfileSettings({ profile, onClose, onSave }: Props) {
   const [expMax, setExpMax] = useState(profile.exp_max);
   const [minScore, setMinScore] = useState(profile.min_score);
   const [lookback, setLookback] = useState(profile.lookback_days);
+  const [previousCtc, setPreviousCtc] = useState(numberText(profile.previous_ctc));
+  const [expectedMin, setExpectedMin] = useState(numberText(profile.expected_ctc_min));
+  const [expectedMax, setExpectedMax] = useState(numberText(profile.expected_ctc_max));
   const [sources, setSources] = useState<string[]>(profile.sources);
   const [rows, setRows] = useState<Row[]>(toRows(profile.watchlist));
   const [saving, setSaving] = useState(false);
@@ -56,6 +63,11 @@ export function ProfileSettings({ profile, onClose, onSave }: Props) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
+    const pay = {
+      previous_ctc: toNumber(previousCtc),
+      expected_ctc_min: toNumber(expectedMin),
+      expected_ctc_max: toNumber(expectedMax),
+    };
     const ok = await onSave({
       keywords: list(keywords),
       core_skills: list(core),
@@ -67,6 +79,7 @@ export function ProfileSettings({ profile, onClose, onSave }: Props) {
       exp_max: Math.max(expMin, expMax),
       min_score: minScore,
       lookback_days: lookback,
+      ...pay,
       sources,
       watchlist: fromRows(rows),
     });
@@ -132,6 +145,29 @@ export function ProfileSettings({ profile, onClose, onSave }: Props) {
             Excluded companies <span className="jt-cell-sub">one per line</span>
             <textarea rows={3} value={excluded} onChange={(e) => setExcluded(e.target.value)} />
           </label>
+        </section>
+
+        <section className="jt-drawer-section jt-form">
+          <h3>Salary for application emails</h3>
+          <p className="jt-meta">Added only when a post asks for it. You see it in the draft before anything is sent.</p>
+          <div className="jt-form-row jt-form-row-3">
+            <label>
+              Previous package (LPA)
+              <input type="number" min={0.1} max={999} step="any" value={previousCtc} onChange={(e) => setPreviousCtc(e.target.value)} />
+            </label>
+            <label>
+              Expected from (LPA)
+              <input type="number" min={0.1} max={999} step="any" value={expectedMin} onChange={(e) => setExpectedMin(e.target.value)} />
+            </label>
+            <label>
+              Expected up to (LPA)
+              <input type="number" min={0.1} max={999} step="any" value={expectedMax} onChange={(e) => setExpectedMax(e.target.value)} />
+            </label>
+          </div>
+          <p className="jt-meta">
+            {salaryLine({ previous_ctc: toNumber(previousCtc), expected_ctc_min: toNumber(expectedMin), expected_ctc_max: toNumber(expectedMax) }) ||
+              "The line for the email appears here."}
+          </p>
         </section>
 
         <section className="jt-drawer-section">

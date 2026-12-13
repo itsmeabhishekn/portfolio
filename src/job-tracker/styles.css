@@ -952,6 +952,10 @@
   gap: 0.6rem;
 }
 
+.jt-form-row-3 {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+
 .jt-check {
   display: inline-flex !important;
   align-items: center;

@@ -14,21 +14,24 @@ import type { ApplicationEmail, Job, Resume } from "@job-tracker/lib/types";
 export const DAILY_LIMIT = 10;
 const SAME_ADDRESS_DAYS = 7;
 
-export type Draft = {
+export type Draft = DraftEdit & {
   job: Job;
-  to: string;
-  /** Where the address was published; null if you typed it in. */
-  source: string | null;
-  subject: string;
-  body: string;
-  resume: Resume;
+  /** The draft as first written, to go back to after edits. */
+  original: DraftEdit;
   /** Read these before you send. A draft with any starts unticked. */
   warnings: string[];
   /** Lower-ranked jobs this one email stands in for (same address or company). */
   others: Job[];
 };
 
-export type DraftEdit = Pick<Draft, "to" | "source" | "subject" | "body" | "resume">;
+export type DraftEdit = {
+  to: string;
+  /** Where the address was published; null if you typed it in. */
+  source: string | null;
+  subject: string;
+  body: string;
+  resume: Resume;
+};
 
 const ADDRESS = /^[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}$/i;
 /** Inboxes that do not take applications. */
@@ -129,7 +132,9 @@ export function buildDrafts(
   for (const job of open) {
     const row = savedByJob.get(job.id);
     const description = descriptions.get(job.id) ?? "";
-    const found: Found | null = row ? { to: row.to_email, source: row.email_source, warnings: [] } : addressFor(job, description);
+    const published = addressFor(job, description);
+    const sameAddress = published?.to.toLowerCase() === row?.to_email.toLowerCase();
+    const found: Found | null = row ? { to: row.to_email, source: row.email_source, warnings: [] } : published;
     if (!found) continue;
     const keys = [found.to.toLowerCase(), ...(job.company_id ? [job.company_id] : [])];
     const alreadyMailed = keys.some((key) => busy.has(key));
@@ -141,7 +146,7 @@ export function buildDrafts(
       continue;
     }
 
-    const resume = row?.resume ?? resumeFor(job);
+    const resume = resumeFor(job);
     const warnings = [...found.warnings];
     if (alreadyMailed) warnings.push("This company already has an email from you this week. The same address is not used twice in 7 days.");
     if (GLUED_ENDING.test(found.to)) warnings.unshift("The address looks joined to the next word. Fix it before sending.");
@@ -150,16 +155,24 @@ export function buildDrafts(
     }
     if (!row) warnings.push(...ASKS.filter(([pattern]) => pattern.test(description)).map(([, text]) => text));
     const askedSalary = asksForSalary(description);
-    const { subject, body } = row ?? outreachEmail(job, job.company?.name ?? "your company", resume, askedSalary ? salary : "");
+    const original: DraftEdit = {
+      to: published?.to ?? found.to,
+      source: published ? published.source : found.source,
+      ...outreachEmail(job, job.company?.name ?? "your company", resume, askedSalary ? salary : ""),
+      resume,
+    };
+    const { subject, body } = row ?? original;
+    if (row && published && !sameAddress) warnings.push(`The published address is ${published.to}. This draft goes to a different one.`);
     if (hasSalaryLine(body)) warnings.push("This email states your salary, because the post asks for it. Check the numbers.");
-    else if (askedSalary && !row) warnings.push("The post asks about salary. Add your numbers in Settings, or leave it out.");
+    else if (askedSalary && !row) warnings.push("The post asks about salary. Fill in your salary above, or leave it out.");
     const draft: Draft = {
       job,
       to: found.to,
       source: found.source,
       subject,
       body,
-      resume,
+      resume: row?.resume ?? resume,
+      original,
       warnings,
       others: [],
     };

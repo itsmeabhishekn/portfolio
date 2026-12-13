@@ -583,6 +583,8 @@ export function JobTrackerApp() {
                 loadError={emailError}
                 sending={profile.email_sending}
                 search={filters.search}
+                pay={profile}
+                onSavePay={(pay) => saveProfile({ ...pay }, "Salary saved. Drafts you have not edited now use it.")}
                 onSending={(on) =>
                   void saveProfile(
                     { email_sending: on },

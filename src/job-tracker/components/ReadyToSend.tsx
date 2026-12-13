@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, Pause, Play, Send } from "lucide-react";
 import { DAILY_LIMIT, isAddress, type Draft, type DraftEdit } from "@job-tracker/lib/drafts";
+import { SalaryForm, type Pay } from "@job-tracker/components/SalaryForm";
 import { RESUMES, type ApplicationEmail, type Job, type Resume } from "@job-tracker/lib/types";
 
 type Props = {
@@ -13,6 +14,8 @@ type Props = {
   loadError: string;
   sending: boolean;
   search: string;
+  pay: Pay;
+  onSavePay: (pay: Pay) => Promise<boolean>;
   onSending: (on: boolean) => void;
   onSave: (rows: (DraftEdit & { jobId: string })[], status: "draft" | "skipped" | "queued") => Promise<boolean>;
   onTest: (edit: DraftEdit) => Promise<void>;
@@ -33,7 +36,7 @@ const hostOf = (url: string) => {
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 /** Review drafts, approve them, and watch them go out. */
-export function ReadyToSend({ drafts, emails, jobs, loadError, sending, search, onSending, onSave, onTest, onOpen }: Props) {
+export function ReadyToSend({ drafts, emails, jobs, loadError, sending, search, pay, onSavePay, onSending, onSave, onTest, onOpen }: Props) {
   /** Changes not saved yet, by job id. */
   const [edits, setEdits] = useState<Record<string, Partial<DraftEdit>>>({});
   /** Ticks you changed; otherwise a draft without warnings starts ticked. */
@@ -77,6 +80,17 @@ export function ReadyToSend({ drafts, emails, jobs, loadError, sending, search, 
     if (status === "draft" && (!edits[draft.job.id] || problem(edit))) return;
     await onSave([{ ...(problem(edit) ? draft : edit), jobId: draft.job.id }], status);
   }
+
+  /** Throw away your changes and go back to the draft as first written. */
+  async function reset(draft: Draft) {
+    await onSave([{ ...draft.original, jobId: draft.job.id }], "draft");
+    setEdits((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== draft.job.id)));
+  }
+
+  const isEdited = (draft: Draft) => {
+    const edit = current(draft);
+    return (["to", "subject", "body", "resume"] as const).some((key) => edit[key].trim() !== draft.original[key].trim());
+  };
 
   async function sendChosen() {
     setBusy(true);
@@ -144,6 +158,8 @@ export function ReadyToSend({ drafts, emails, jobs, loadError, sending, search, 
         </button>
       </div>
 
+      <SalaryForm pay={pay} onSave={onSavePay} />
+
       <div className="jt-mail-head">
         <h2>To review ({shown.length})</h2>
         <button type="button" className="jt-btn" disabled={busy || sendable.length === 0} onClick={() => void sendChosen()}>
@@ -172,7 +188,7 @@ export function ReadyToSend({ drafts, emails, jobs, loadError, sending, search, 
                 </button>
                 <span className="jt-meta">
                   {job.company?.name ?? "Unknown company"} · match {job.match_score} · to <strong>{edit.to}</strong>
-                  {draft.source ? (
+                  {draft.source && edit.to === draft.original.to ? (
                     <>
                       {" "}
                       (from{" "}
@@ -231,6 +247,11 @@ export function ReadyToSend({ drafts, emails, jobs, loadError, sending, search, 
                     <a className="jt-btn jt-btn-ghost" href={RESUMES[edit.resume].file} target="_blank" rel="noreferrer">
                       Open resume
                     </a>
+                    {isEdited(draft) ? (
+                      <button type="button" className="jt-btn jt-btn-ghost" disabled={busy} onClick={() => void reset(draft)}>
+                        Reset to original
+                      </button>
+                    ) : null}
                   </div>
                 </details>
               </div>

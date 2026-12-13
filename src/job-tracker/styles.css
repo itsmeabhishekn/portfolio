@@ -952,10 +952,6 @@
   gap: 0.6rem;
 }
 
-.jt-form-row-3 {
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-}
-
 .jt-check {
   display: inline-flex !important;
   align-items: center;
@@ -1270,6 +1266,45 @@
 .jt-unfit-list li.jt-mail-draft {
   flex-wrap: nowrap;
   gap: 0.875rem;
+}
+
+.jt-salary {
+  margin-top: 0.75rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--jt-line);
+  border-radius: 0.75rem;
+  background: var(--jt-card);
+}
+
+.jt-salary > p {
+  margin: 0.15rem 0 0;
+}
+
+.jt-salary-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.jt-salary-fields label {
+  display: grid;
+  flex: 1 1 10rem;
+  max-width: 14rem;
+  gap: 0.3rem;
+  font-size: 0.9375rem;
+}
+
+.jt-salary-fields input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--jt-control);
+  border-radius: 0.55rem;
+  background: var(--jt-card);
+  color: var(--jt-ink);
 }
 
 .jt-mail-draft > input {

@@ -1,5 +1,5 @@
 import { contact, site } from "@/data/portfolio";
-import type { Job } from "@job-tracker/lib/types";
+import type { Job, Resume } from "@job-tracker/lib/types";
 
 /**
  * Helpers for reaching a company without LinkedIn Premium.
@@ -117,7 +117,7 @@ export function contactSearches(companyName: string, domain: string): ContactGro
  * A short cold email, written for HR rather than engineers: plain words, one
  * ask. The resume goes as an attachment (mailto can't add it), so no links to it.
  */
-export function outreachEmail(job: Pick<Job, "title" | "source_url">, companyName: string) {
+export function outreachEmail(job: Pick<Job, "title" | "source_url">, companyName: string, resume: Resume = "backend") {
   const company = tradeName(companyName);
   const subject = `Application for ${job.title}: ${site.name}, 3+ years of experience`;
   const body = [
@@ -125,7 +125,9 @@ export function outreachEmail(job: Pick<Job, "title" | "source_url">, companyNam
     "",
     `I came across the ${job.title} opening at ${company}${job.source_url ? ` (${job.source_url})` : ""} and would like to apply.`,
     "",
-    "I'm a backend developer with 3+ years of experience across three product companies, working mainly with Node.js and NestJS. I've also worked on React and Angular projects. My resume is attached with the details.",
+    resume === "full_stack"
+      ? "I'm a full stack developer with 3+ years of experience across three product companies, working mainly with Node.js, NestJS, React and Angular. My resume is attached with the details."
+      : "I'm a backend developer with 3+ years of experience across three product companies, working mainly with Node.js and NestJS. I've also worked on React and Angular projects. My resume is attached with the details.",
     "",
     "If my profile looks like a fit, I'd be glad to set up a call. If someone else handles this role, I'd appreciate it if you could forward this to them.",
     "",

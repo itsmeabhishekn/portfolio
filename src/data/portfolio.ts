@@ -19,7 +19,7 @@ export const site = {
   location: "Kerala, India",
   availability: "Open to backend roles · On-site or remote",
   url: "https://abhishekn.dev",
-  resumeHref: "/Abhishek_N_SDE.pdf",
+  resumeHref: "/Abhishek_N_Backend.pdf",
 };
 
 /** Hero proof strip. Each figure is from the resume. */

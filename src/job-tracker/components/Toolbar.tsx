@@ -5,13 +5,15 @@ import { Download, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { relativeTime, sourceLabel, type Filters } from "@job-tracker/lib/board";
 import { STATUSES, STATUS_LABELS, type CrawlRun, type JobStatus } from "@job-tracker/lib/types";
 
-export type View = "board" | "table" | "unfit";
+export type View = "board" | "table" | "ready" | "unfit";
 
 type Props = {
   summaryBar: ReactNode;
   view: View;
   onView: (view: View) => void;
   unfitCount: number;
+  /** Drafts waiting for your review. */
+  readyCount: number;
   filters: Filters;
   onFilters: (update: (current: Filters) => Filters) => void;
   sources: string[];
@@ -115,6 +117,9 @@ export function Toolbar(props: Props) {
           <button type="button" aria-pressed={props.view === "table"} onClick={() => props.onView("table")}>
             Table
           </button>
+          <button type="button" aria-pressed={props.view === "ready"} onClick={() => props.onView("ready")}>
+            Ready to send{props.readyCount > 0 ? ` (${props.readyCount})` : ""}
+          </button>
           <button type="button" aria-pressed={props.view === "unfit"} onClick={() => props.onView("unfit")}>
             Not a fit{props.unfitCount > 0 ? ` (${props.unfitCount})` : ""}
           </button>
@@ -130,6 +135,7 @@ export function Toolbar(props: Props) {
         />
         <button
           type="button"
+          hidden={props.view === "ready"}
           className="jt-btn jt-btn-ghost jt-filters-toggle"
           aria-expanded={filtersOpen}
           aria-controls="jt-filters"
@@ -152,7 +158,7 @@ export function Toolbar(props: Props) {
         </div>
       </div>
 
-      <div id="jt-filters" className={`jt-filters ${filtersOpen ? "is-open" : ""}`}>
+      <div id="jt-filters" hidden={props.view === "ready"} className={`jt-filters ${filtersOpen ? "is-open" : ""}`}>
         {props.view === "table" ? (
           <select value={filters.status} onChange={(event) => set("status", event.target.value as JobStatus | "all")} aria-label="Status">
             <option value="all">All statuses</option>

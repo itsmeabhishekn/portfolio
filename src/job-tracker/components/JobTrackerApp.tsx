@@ -16,17 +16,40 @@ import { JobBoard } from "@job-tracker/components/JobBoard";
 import { JobDrawer } from "@job-tracker/components/JobDrawer";
 import { JobTable } from "@job-tracker/components/JobTable";
 import { ProfileSettings } from "@job-tracker/components/ProfileSettings";
+import { ReadyToSend } from "@job-tracker/components/ReadyToSend";
 import { SummaryBar } from "@job-tracker/components/SummaryBar";
 import { Toolbar, type View } from "@job-tracker/components/Toolbar";
 import { UnfitDialog } from "@job-tracker/components/UnfitDialog";
 import { UnfitList } from "@job-tracker/components/UnfitList";
 import { DAILY_APPLY_GOAL, downloadCsv, filterJobs, summarize, type Filters } from "@job-tracker/lib/board";
+import { buildDrafts, type DraftEdit } from "@job-tracker/lib/drafts";
 import { demoJobDetails, demoJobs, demoProfile, demoRuns } from "@job-tracker/lib/demo-data";
-import { JOB_LIST_COLUMNS, type CrawlRun, type Job, type JobStatus, type Profile } from "@job-tracker/lib/types";
+import {
+  APPLICATION_EMAIL_COLUMNS,
+  JOB_LIST_COLUMNS,
+  type ApplicationEmail,
+  type CrawlRun,
+  type Job,
+  type JobStatus,
+  type Profile,
+} from "@job-tracker/lib/types";
 
 const APP_PATH = "/job-tracker/";
 
 type Status = "boot" | "setup" | "guest" | "blocked" | "ready" | "error";
+
+/** Posts that may hold an address: "@", "[at]", "(at)". Postgres regex. */
+const HAS_ADDRESS = "@|[[({] *at *[])}]";
+
+/** The function's own explanation, when it sent one. */
+async function functionError(error: Error, notDeployed: string): Promise<string> {
+  if (error instanceof FunctionsFetchError) return notDeployed;
+  if (error instanceof FunctionsHttpError) {
+    const body = await error.context.json().catch(() => null);
+    if (body?.error) return body.error;
+  }
+  return error.message;
+}
 
 const RUN_COLUMNS =
   "id, trigger, status, requested_at, started_at, finished_at, jobs_found, jobs_new, source_stats, errors, run_url";
@@ -38,6 +61,11 @@ export function JobTrackerApp() {
   const [liveJobs, setJobs] = useState<Job[]>([]);
   const [liveProfile, setProfile] = useState<Profile | null>(null);
   const [liveRuns, setRuns] = useState<CrawlRun[]>([]);
+  const [liveEmails, setEmails] = useState<ApplicationEmail[]>([]);
+  /** Text of the open posts that mention an address, by job id. */
+  const [livePosts, setPosts] = useState<Map<string, string>>(new Map());
+  /** Why the "Ready to send" tab has no data; the board works without it. */
+  const [emailError, setEmailError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<View>("board");
@@ -60,6 +88,8 @@ export function JobTrackerApp() {
   });
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const minScoreSet = useRef(false);
+  /** Email saves run one after another, so an edit cannot land after "Send" and undo it. */
+  const emailSaves = useRef<Promise<unknown>>(Promise.resolve());
 
   // Read-only demo (?demo=1): bundled sample board instead of Supabase.
   const demo = useSyncExternalStore(subscribeDemo, isDemoUrl, () => false);
@@ -70,6 +100,11 @@ export function JobTrackerApp() {
   const jobs = demoBoard?.jobs ?? liveJobs;
   const profile = demoBoard?.profile ?? liveProfile;
   const runs = demoBoard?.runs ?? liveRuns;
+  const emails = useMemo(() => (demo ? [] : liveEmails), [demo, liveEmails]);
+  const posts = useMemo(
+    () => (demoBoard ? new Map(demoBoard.jobs.map((job) => [job.id, demoJobDetails(job).description])) : livePosts),
+    [demoBoard, livePosts],
+  );
   const shownStatus: Status = demo ? "ready" : status;
 
   function startDemo() {
@@ -94,10 +129,18 @@ export function JobTrackerApp() {
   const load = useCallback(
     async (uid: string) => {
       if (!supabase) return;
-      const [jobsResult, profileResult, runsResult] = await Promise.all([
+      const [jobsResult, profileResult, runsResult, emailsResult, postsResult] = await Promise.all([
         supabase.from("jobs").select(JOB_LIST_COLUMNS).eq("user_id", uid).order("first_seen_at", { ascending: false }).limit(2000),
         supabase.from("job_profile").select("*").eq("user_id", uid).maybeSingle(),
         supabase.from("crawl_runs").select(RUN_COLUMNS).eq("user_id", uid).order("requested_at", { ascending: false }).limit(5),
+        supabase.from("application_emails").select(APPLICATION_EMAIL_COLUMNS).eq("user_id", uid).order("updated_at", { ascending: false }).limit(1000),
+        supabase
+          .from("jobs")
+          .select("id, description")
+          .eq("user_id", uid)
+          .in("status", ["new", "shortlisted"])
+          .filter("description", "imatch", HAS_ADDRESS)
+          .limit(500),
       ]);
       const error = jobsResult.error ?? profileResult.error ?? runsResult.error;
       if (error) {
@@ -128,6 +171,9 @@ export function JobTrackerApp() {
       setJobs((jobsResult.data ?? []) as unknown as Job[]);
       setRuns((runsResult.data ?? []) as CrawlRun[]);
       setProfile(nextProfile);
+      setEmails((emailsResult.data ?? []) as ApplicationEmail[]);
+      setPosts(new Map((postsResult.data ?? []).map((row) => [row.id as string, (row.description as string | null) ?? ""])));
+      setEmailError((emailsResult.error ?? postsResult.error)?.message ?? "");
       if (!minScoreSet.current) {
         // Start the score filter at your profile's threshold (40 by default).
         minScoreSet.current = true;
@@ -171,6 +217,11 @@ export function JobTrackerApp() {
     const channel = supabase
       .channel(`job-tracker-${userId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "jobs", filter: `user_id=eq.${userId}` }, () => scheduleReload())
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "application_emails", filter: `user_id=eq.${userId}` },
+        () => scheduleReload(),
+      )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "crawl_runs", filter: `user_id=eq.${userId}` },
@@ -242,7 +293,7 @@ export function JobTrackerApp() {
     else void updateJob(id, { status: next });
   }
 
-  async function saveProfile(patch: Partial<Profile>) {
+  async function saveProfile(patch: Partial<Profile>, done = "Settings saved. They apply from the next crawl.") {
     if (blockedByDemo()) return false;
     if (!supabase || !userId) return false;
     const { data, error } = await supabase.from("job_profile").update(patch).eq("user_id", userId).select("*").single();
@@ -252,8 +303,55 @@ export function JobTrackerApp() {
     }
     setProfile(data as Profile);
     if (patch.min_score !== undefined) setFilters((f) => ({ ...f, minScore: patch.min_score! }));
-    setMessage("Settings saved. They apply from the next crawl.");
+    setMessage(done);
     return true;
+  }
+
+  /** Save drafts as edited, skipped or approved (queued), in the order given. */
+  function saveEmails(rows: (DraftEdit & { jobId: string })[], next: "draft" | "skipped" | "queued") {
+    const save = async () => {
+      if (blockedByDemo() || !supabase || !userId) return false;
+      const { data, error } = await supabase
+        .from("application_emails")
+        .upsert(
+          rows.map(({ jobId, to, source, subject, body, resume }, index) => ({
+            user_id: userId,
+            job_id: jobId,
+            to_email: to.trim(),
+            email_source: source,
+            subject: subject.trim(),
+            body: body.trim(),
+            resume,
+            status: next,
+            // The sender takes the oldest first.
+            queued_at: next === "queued" ? new Date(Date.now() + index).toISOString() : null,
+            error: null,
+          })),
+          { onConflict: "job_id" },
+        )
+        .select(APPLICATION_EMAIL_COLUMNS);
+      if (error) {
+        setMessage(`Could not save the email: ${error.message}`);
+        return false;
+      }
+      const saved = data as ApplicationEmail[];
+      setEmails((current) => [...saved, ...current.filter((row) => !saved.some((s) => s.id === row.id))]);
+      return true;
+    };
+    const result = emailSaves.current.then(save);
+    emailSaves.current = result.catch(() => undefined);
+    return result;
+  }
+
+  async function sendTestEmail({ subject, body, resume }: DraftEdit) {
+    if (blockedByDemo() || !supabase) return;
+    setMessage("Sending a test to your own inbox…");
+    const { data, error } = await supabase.functions.invoke("send-applications", { method: "POST", body: { test: { subject, body, resume } } });
+    setMessage(
+      error
+        ? `Test not sent: ${await functionError(error, "the sender is not deployed yet (README, Application emails).")}`
+        : `Test sent to ${data.sent_to}. Check that it is in the inbox, not in spam, and that the resume opens.`,
+    );
   }
 
   async function runCrawl(days: number) {
@@ -264,15 +362,12 @@ export function JobTrackerApp() {
     const { data, error } = await supabase.functions.invoke("job-crawl-trigger", { method: "POST", body: { days } });
     setBusy(false);
     if (error) {
-      let detail = error.message;
-      if (error instanceof FunctionsFetchError) {
-        detail =
-          "The crawl trigger is not deployed yet (README step 4). Until then, run the crawler locally: cd job-crawler && npm run crawl:local";
-      } else if (error instanceof FunctionsHttpError) {
-        const body = await error.context.json().catch(() => null);
-        if (body?.error) detail = body.error;
-      }
-      setMessage(detail);
+      setMessage(
+        await functionError(
+          error,
+          "The crawl trigger is not deployed yet (README step 4). Until then, run the crawler locally: cd job-crawler && npm run crawl:local",
+        ),
+      );
       return;
     }
     setMessage(data?.run_id ? "Crawl queued. The board updates as jobs arrive." : "Crawl requested.");
@@ -283,23 +378,29 @@ export function JobTrackerApp() {
   const unfitJobs = useMemo(() => jobs.filter((job) => job.status === "not_interested"), [jobs]);
   // Everything still in play; "not a fit" has its own view.
   const openJobs = useMemo(() => jobs.filter((job) => job.status !== "not_interested"), [jobs]);
+  const drafts = useMemo(
+    () => buildDrafts(jobs, posts, emails, { minScore: profile?.min_score ?? 0, today, now }),
+    [jobs, posts, emails, profile?.min_score, today, now],
+  );
   const visible = useMemo(
     () =>
       view === "unfit"
         ? filterJobs(unfitJobs, { ...filters, focus: null }, today, true)
-        : filterJobs(openJobs, filters, today, view === "board"),
-    [openJobs, unfitJobs, filters, today, view],
+        : view === "ready"
+          ? drafts.map((draft) => draft.job)
+          : filterJobs(openJobs, filters, today, view === "board"),
+    [openJobs, unfitJobs, drafts, filters, today, view],
   );
   const hiddenByScore = useMemo(
-    () => (view === "unfit" ? 0 : filterJobs(openJobs, { ...filters, minScore: 0 }, today, view === "board").length - visible.length),
+    () => (view === "unfit" || view === "ready" ? 0 : filterJobs(openJobs, { ...filters, minScore: 0 }, today, view === "board").length - visible.length),
     [openJobs, filters, today, view, visible.length],
   );
   const hiddenByAge = useMemo(
-    () => (view === "unfit" ? 0 : filterJobs(openJobs, { ...filters, postedWithin: null }, today, view === "board").length - visible.length),
+    () => (view === "unfit" || view === "ready" ? 0 : filterJobs(openJobs, { ...filters, postedWithin: null }, today, view === "board").length - visible.length),
     [openJobs, filters, today, view, visible.length],
   );
   const hiddenClosed = useMemo(
-    () => (view === "unfit" ? 0 : filterJobs(openJobs, { ...filters, showClosed: true }, today, view === "board").length - visible.length),
+    () => (view === "unfit" || view === "ready" ? 0 : filterJobs(openJobs, { ...filters, showClosed: true }, today, view === "board").length - visible.length),
     [openJobs, filters, today, view, visible.length],
   );
   const summary = useMemo(() => summarize(jobs, today), [jobs, today]);
@@ -422,7 +523,7 @@ export function JobTrackerApp() {
                   focus={filters.focus}
                   onFocus={(focus) => {
                     // The chips count open jobs, so show them where those are.
-                    if (view === "unfit") setView("board");
+                    if (view === "unfit" || view === "ready") setView("board");
                     setFilters((f) => ({ ...f, focus: f.focus === focus ? null : focus }));
                   }}
                 />
@@ -430,6 +531,7 @@ export function JobTrackerApp() {
               view={view}
               onView={setView}
               unfitCount={unfitJobs.length}
+              readyCount={drafts.length}
               filters={filters}
               onFilters={setFilters}
               sources={[...new Set(jobs.map((job) => job.source))].sort()}
@@ -471,6 +573,24 @@ export function JobTrackerApp() {
                 onMove={moveJob}
                 onOpen={setSelectedId}
               />
+            ) : view === "ready" ? (
+              <ReadyToSend
+                drafts={drafts}
+                emails={emails}
+                jobs={jobs}
+                loadError={emailError}
+                sending={profile.email_sending}
+                search={filters.search}
+                onSending={(on) =>
+                  void saveProfile(
+                    { email_sending: on },
+                    on ? "Sending is on. Approved emails go out on weekdays, 9:30 AM to 6:00 PM." : "Sending is paused. Nothing goes out until you turn it on.",
+                  )
+                }
+                onSave={saveEmails}
+                onTest={sendTestEmail}
+                onOpen={setSelectedId}
+              />
             ) : view === "unfit" ? (
               <UnfitList
                 jobs={visible}
@@ -492,6 +612,8 @@ export function JobTrackerApp() {
                 onMove={(next) => moveJob(selected.id, next)}
                 onUnfit={() => setUnfitId(selected.id)}
                 onUpdate={(patch) => updateJob(selected.id, patch)}
+                email={emails.find((row) => row.job_id === selected.id) ?? null}
+                onAddEmail={(edit) => saveEmails([{ ...edit, jobId: selected.id }], "draft")}
                 loadDetails={demo ? demoJobDetails : undefined}
               />
             ) : null}

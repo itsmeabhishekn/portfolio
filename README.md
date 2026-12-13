@@ -31,6 +31,7 @@ GitHub Actions (started by Supabase pg_cron at 03:00 IST, or "Run crawl now")
    | `SUPABASE_URL` | `https://<project>.supabase.co` |
    | `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API → service_role. Server-side only; never in `NEXT_PUBLIC_*`. |
    | `JOB_TRACKER_USER_ID` | Your user id (Authentication → Users) |
+   | `TAVILY_API_KEY` | Optional. Finds company websites and hiring emails ([app.tavily.com](https://app.tavily.com), 1,000 free searches a month). |
 
    Optional repo *variable* `CRAWL_CONTACT` (e.g. your GitHub profile URL) is added to the crawler's User-Agent.
 4. **"Run crawl now" button.** Create a fine-grained GitHub token: only this repository, permission *Actions: Read and write*. Then:
@@ -51,7 +52,31 @@ GitHub Actions (started by Supabase pg_cron at 03:00 IST, or "Run crawl now")
 2. `job-crawler/src/main.ts` loads your row from `job_profile` and marks the `crawl_runs` row `running`.
 3. All enabled adapters run in parallel. Every request goes through `src/http/polite-fetch.ts`: it checks robots.txt, waits 2 s between requests to the same domain, and sends an honest User-Agent (`job-tracker-bot/1.0`). If robots.txt disallows a URL, or a site answers 403/429, the source (or that company) is skipped and recorded in `crawl_runs.errors`. One failing source never stops the run.
 4. Jobs are filtered (excluded companies, irrelevant titles, other cities), scored, and deduped on `normalised company | title | location`. New jobs are inserted. Known jobs only get crawler-owned fields refreshed, so **your status, notes, applied and follow-up dates are never overwritten**.
-5. Up to 20 new or stale (30+ days) companies are enriched, then the run is closed with per-source counts. The board updates live through Supabase Realtime.
+5. Up to 30 new or stale (30+ days) companies are enriched, best matches first, then the run is closed with per-source counts. The board updates live through Supabase Realtime.
+
+### Application emails
+
+The **Ready to send** tab drafts an email for every open job with a published address (in the post, or found for the company). You edit, skip or approve. Approved emails go out through Gmail, and the job moves to Applied.
+
+- `src/job-tracker/lib/drafts.ts` builds the drafts in the browser. A row in `application_emails` exists only once you edit, skip or approve one. One draft per address and company, for the best match.
+- A draft starts unticked when something needs your eyes: a general inbox, a likely typo, several addresses, or a post that asks for salary, notice period or a subject line.
+- `pg_cron` calls the `send-applications` Edge Function every 2 minutes in office hours. `rules.ts` decides: weekdays 9:30 to 18:00 IST, 10 to 20 minutes apart, at most 10 a day, the same address at most once in 7 days.
+- An email that may already have gone out is never retried. A setup problem (expired sign-in, missing resume) switches sending off and leaves the queue alone.
+- Resumes are `public/Abhishek_N_Backend.pdf` and `public/Abhishek_N_Full_Stack.pdf`, read from the live site.
+
+Setup:
+
+1. Run `supabase/migrations/20261213120000_job_application_emails.sql` in the SQL editor, then deploy the site.
+2. In [Google Cloud](https://console.cloud.google.com), create a project and enable the **Gmail API**. Under Google Auth Platform, choose External, and under Audience press **Publish app**: while it says Testing, the sign-in expires after 7 days. Then create a client of type **Desktop app** and download its JSON.
+3. Sign in once. Google warns that the app is not verified, because it is your own: Advanced → continue.
+   ```bash
+   node scripts/gmail-auth.mjs ~/Downloads/client_secret_XXXX.json
+   npx supabase secrets set --env-file .env.gmail && rm .env.gmail
+   npx supabase functions deploy send-applications --no-verify-jwt
+   ```
+4. On the board, open a draft and press **Send a test to me**. Then turn sending on.
+
+Tests: `node --test supabase/functions/send-applications/rules.test.ts`
 
 ### Not a fit
 
@@ -107,9 +132,9 @@ order by j.status, m.rule_score desc;
 
 ### Enrichment rules
 
-- **Website / careers page:** taken from the job post (Technopark, JSON-LD, ATS, careers page). Otherwise a DuckDuckGo HTML search, accepted only when the domain matches the company name. DuckDuckGo often answers bots with a check page; the crawler then stops searching for that run and notes it in `errors.enrichment`.
+- **Website / careers page:** taken from the job post (Technopark, JSON-LD, ATS, careers page). Otherwise one Tavily web search per company (`TAVILY_API_KEY`), accepted only when the domain matches the company name. Without the key it tries DuckDuckGo, which often answers bots with a check page; the crawler then stops searching for that run and notes it in `errors.enrichment`.
 - **LinkedIn is never fetched.** The company page URL is saved only if it appears on the post or the company's site. The drawer shows LinkedIn and Google *search links* (recruiter, HR, engineering manager) for you to open.
-- **Email:** only addresses printed on the job post, or hiring addresses (careers@, hr@, jobs@, recruit…, talent…) on the company's own domain. Addresses are never guessed. The page an address came from is stored in `contact_email_source`.
+- **Email:** only addresses printed on the job post, or an address on the company's own domain, shown in a search result or on its home, about, careers or contact page: a hiring one (careers@, hr@, jobs@, recruit…, talent…), else the front desk (info@, contact@). Addresses are never guessed. The page an address came from is stored in `contact_email_source`.
 - **Size, industry, HQ:** from the home and about pages when they state them.
 
 ### Sources

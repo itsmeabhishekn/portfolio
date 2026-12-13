@@ -1231,3 +1231,110 @@
     animation: none;
   }
 }
+
+/* "Ready to send" (ReadyToSend.tsx) and the address box in the drawer (AddEmail.tsx) */
+.jt-toolbar [hidden] {
+  display: none;
+}
+
+.jt-mail h2 {
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.jt-mail-bar,
+.jt-mail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+}
+
+.jt-mail-bar {
+  margin-top: 1rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--jt-accent-soft);
+}
+
+.jt-mail-bar p {
+  margin: 0.15rem 0 0;
+}
+
+.jt-unfit-list li.jt-mail-draft {
+  flex-wrap: nowrap;
+  gap: 0.875rem;
+}
+
+.jt-mail-draft > input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--jt-accent);
+}
+
+.jt-mail-draft .jt-meta {
+  overflow-wrap: anywhere;
+}
+
+.jt-mail-warning {
+  margin: 0;
+  color: var(--alert);
+  font-size: 0.9375rem;
+}
+
+.jt-mail-warning svg {
+  display: inline;
+  vertical-align: -0.125em;
+}
+
+.jt-mail-edit {
+  width: 100%;
+  max-width: 46rem;
+}
+
+.jt-mail-edit summary,
+.jt-mail-past summary {
+  min-height: 2.75rem;
+  padding: 0.6rem 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.jt-mail-edit label,
+.jt-add-email {
+  display: grid;
+  gap: 0.3rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.jt-mail-edit label :is(input, textarea, select),
+.jt-add-email textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--jt-control);
+  border-radius: 0.55rem;
+  background: var(--jt-card);
+  color: var(--jt-ink);
+  line-height: 1.5;
+}
+
+.jt-mail-edit .jt-unfit-actions {
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 40rem) {
+  .jt-unfit-list li.jt-mail-draft {
+    flex-wrap: wrap;
+  }
+
+  .jt-mail-draft .jt-unfit-job {
+    flex-basis: calc(100% - 3rem);
+  }
+}

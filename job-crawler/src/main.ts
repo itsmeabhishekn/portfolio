@@ -26,6 +26,7 @@ import {
 } from "./db/store.ts";
 import { DEFAULT_PROFILE } from "./default-profile.ts";
 import { enrichCompany, isSearchBlocked, SEARCH_BLOCKED_MESSAGE } from "./enrich/enrich.ts";
+import { createTavilySearch } from "./enrich/web-search.ts";
 import { createPoliteFetcher } from "./http/polite-fetch.ts";
 import { addDays, istDay } from "./parse/dates.ts";
 import { createLocalEmbedder, EMBEDDING_MODEL } from "./semantic/embedder.ts";
@@ -40,7 +41,8 @@ import type { CrawlContext, Profile, RawJob, SourceAdapter } from "./types.ts";
 const SOURCE_BUDGET_MS = 15 * 60_000;
 const SOURCE_TIMEOUT_MS = 20 * 60_000;
 const SEMANTIC_TIMEOUT_MS = 5 * 60_000;
-const ENRICH_LIMIT = 20;
+/** One web search each, so at most 930 a month of the 1,000 that are free. */
+const ENRICH_LIMIT = 30;
 /** Untouched jobs older than this are deleted from the board. */
 const KEEP_DAYS = 7;
 const MAX_LOOKBACK_DAYS = 60;
@@ -226,13 +228,20 @@ async function main() {
     try {
       const hints = hintsByCompany(jobs);
       const keyById = new Map([...companyIds].map(([k, id]) => [id, k]));
-      const targets = await companiesToEnrich(db, userId, [...companyIds.values()], ENRICH_LIMIT);
+      // Best matches first: those are the companies you will write to.
+      const bestFirst = [...jobs].filter((job) => job.score >= profile.min_score).sort((a, b) => b.score - a.score);
+      const wanted = [...new Set(bestFirst.flatMap((job) => companyIds.get(job.companyKey) ?? []))];
+      const targets = await companiesToEnrich(db, userId, wanted, ENRICH_LIMIT);
+      const searchKey = process.env.TAVILY_API_KEY?.trim();
+      const search = searchKey ? createTavilySearch(searchKey) : undefined;
+      let emails = 0;
       for (const company of targets) {
-        const patch = await enrichCompany(company, hints.get(keyById.get(company.id) ?? "") ?? {}, http, log);
+        const patch = await enrichCompany(company, hints.get(keyById.get(company.id) ?? "") ?? {}, http, log, search);
+        if (patch.public_contact_email) emails += 1;
         await updateCompany(db, company.id, patch);
       }
       if (isSearchBlocked(http)) errors.enrichment = SEARCH_BLOCKED_MESSAGE;
-      log(`enriched ${targets.length} companies`);
+      log(`enriched ${targets.length} companies, ${emails} new contact emails`);
     } catch (error) {
       errors.enrichment = describeError(error);
     }

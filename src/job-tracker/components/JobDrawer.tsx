@@ -3,11 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Building2, ExternalLink, Link2, Mail, ThumbsDown, X } from "lucide-react";
 import { getSupabase } from "@/lib/supabase/client";
+import { AddEmail } from "@job-tracker/components/AddEmail";
 import { ContactFinder } from "@job-tracker/components/ContactFinder";
 import { PostContacts } from "@job-tracker/components/PostContacts";
 import { ScoreChip } from "@job-tracker/components/JobCard";
+import type { DraftEdit } from "@job-tracker/lib/drafts";
 import { shortDate, sourceLabel, unfitReasonLabel } from "@job-tracker/lib/board";
-import { STATUSES, STATUS_LABELS, type Job, type JobDetails, type JobStatus, type StatusChange, type WorkMatch } from "@job-tracker/lib/types";
+import { STATUSES, STATUS_LABELS, type ApplicationEmail, type Job, type JobDetails, type JobStatus, type StatusChange, type WorkMatch } from "@job-tracker/lib/types";
 
 type Props = {
   job: Job;
@@ -17,6 +19,9 @@ type Props = {
   /** Opens the "why is this not a fit" form. */
   onUnfit: () => void;
   onUpdate: (patch: Partial<Pick<Job, "status" | "notes" | "follow_up_date" | "applied_date">>) => Promise<boolean>;
+  /** This job's application email, if you edited, approved or sent one. */
+  email: ApplicationEmail | null;
+  onAddEmail: (edit: DraftEdit) => Promise<boolean>;
   /** Demo mode: supplies these instead of Supabase. */
   loadDetails?: (job: Job) => JobDetails;
 };
@@ -29,7 +34,7 @@ const hostOf = (url: string) => {
   }
 };
 
-export function JobDrawer({ job, today, onClose, onMove, onUnfit, onUpdate, loadDetails }: Props) {
+export function JobDrawer({ job, today, onClose, onMove, onUnfit, onUpdate, email, onAddEmail, loadDetails }: Props) {
   const supabase = useMemo(() => getSupabase(), []);
   const local = useMemo(() => loadDetails?.(job) ?? null, [loadDetails, job]);
   const [fetchedDescription, setDescription] = useState<string | null>(null);
@@ -307,6 +312,8 @@ export function JobDrawer({ job, today, onClose, onMove, onUnfit, onUpdate, load
         <PostContacts job={job} description={description} />
 
         <ContactFinder job={job} />
+
+        <AddEmail job={job} email={email} onAdd={onAddEmail} />
 
         <section className="jt-drawer-section">
           <h3>Description</h3>

@@ -263,10 +263,10 @@ describe("enrichment parsers", () => {
     assert.deepEqual(pickContactEmail(facts.emails, "https://www.acme.in"), { email: "careers@acme.in", source: "https://www.acme.in" });
   });
 
-  it("never picks an address from another domain or a non-hiring inbox", () => {
+  it("never picks an address from another domain or an inbox for something else", () => {
     const emails = [
       { email: "careers@gmail.com", source: "x" },
-      { email: "info@acme.in", source: "x" },
+      { email: "sales@acme.in", source: "x" },
     ];
     assert.equal(pickContactEmail(emails, "https://acme.in"), undefined);
     assert.equal(parseAboutText("<p>We are a team.</p>").size, undefined);

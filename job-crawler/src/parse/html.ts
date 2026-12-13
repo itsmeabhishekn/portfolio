@@ -62,6 +62,11 @@ export function isHiringEmail(email: string): boolean {
   return /^(careers?|hr|jobs?|recruit\w*|talent\w*|hiring|people|hrd|resume|cv)[._-]?\w*@/i.test(email);
 }
 
+/** The company's front desk (info@, contact@ ...). The board asks you before it uses one. */
+export function isGeneralEmail(email: string): boolean {
+  return /^(info|contact|contactus|hello|connect|enquir(y|ies)|inquir(y|ies)|office|mail|reach)@/i.test(email);
+}
+
 export type JobPostingLd = {
   title?: string;
   description?: string;

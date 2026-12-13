@@ -1,6 +1,6 @@
 import * as cheerio from "cheerio";
 import { normalizeCompany } from "../core/dedupe.ts";
-import { absolute, extractEmails, findLinkedinCompany, htmlToText, isHiringEmail, squash } from "../parse/html.ts";
+import { absolute, extractEmails, findLinkedinCompany, htmlToText, isGeneralEmail, isHiringEmail, squash } from "../parse/html.ts";
 
 /** Sites that are never a company's own website. */
 const NOT_COMPANY_SITES =
@@ -52,6 +52,7 @@ export function parseDuckDuckGo(html: string): string[] {
 export type SiteFacts = {
   careersPage?: string;
   aboutPage?: string;
+  contactPage?: string;
   linkedin?: string;
   emails: { email: string; source: string }[];
   size?: string;
@@ -64,6 +65,7 @@ export function parseHomePage(html: string, url: string): SiteFacts {
   const $ = cheerio.load(html);
   let careersPage: string | undefined;
   let aboutPage: string | undefined;
+  let contactPage: string | undefined;
   const origin = new URL(url).origin;
   $("a[href]").each((_, el) => {
     const text = squash($(el).text()).toLowerCase();
@@ -76,11 +78,15 @@ export function parseHomePage(html: string, url: string): SiteFacts {
     if (!aboutPage && abs.startsWith(origin) && (/\babout( us)?\b|\bcompany\b|\bwho we are\b/.test(text) || /\/about/i.test(href))) {
       aboutPage = abs;
     }
+    if (!contactPage && abs.startsWith(origin) && (/\bcontact\b|\bget in touch\b|\breach us\b/.test(text) || /\/contact/i.test(href))) {
+      contactPage = abs;
+    }
   });
   const facts = parseAboutText(html);
   return {
     careersPage,
     aboutPage,
+    contactPage,
     linkedin: findLinkedinCompany(html),
     emails: extractEmails(html).map((email) => ({ email, source: url })),
     ...facts,
@@ -105,7 +111,7 @@ export function parseAboutText(html: string): Pick<SiteFacts, "size" | "industry
   };
 }
 
-/** The best published hiring address on the company's own domain, if any. */
+/** The best published address on the company's own domain: a hiring one, else the front desk. */
 export function pickContactEmail(emails: { email: string; source: string }[], website: string | undefined): { email: string; source: string } | undefined {
   if (!website) return undefined;
   let domain: string;
@@ -118,5 +124,5 @@ export function pickContactEmail(emails: { email: string; source: string }[], we
     const emailDomain = email.split("@")[1] ?? "";
     return emailDomain === domain || emailDomain.endsWith(`.${domain}`) || domain.endsWith(`.${emailDomain}`);
   });
-  return own.find(({ email }) => isHiringEmail(email));
+  return own.find(({ email }) => isHiringEmail(email)) ?? own.find(({ email }) => isGeneralEmail(email));
 }

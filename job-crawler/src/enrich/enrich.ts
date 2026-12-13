@@ -7,8 +7,9 @@ import {
   parseHomePage,
   pickContactEmail,
 } from "./company-site.ts";
-import { extractEmails } from "../parse/html.ts";
+import { extractEmails, isHiringEmail } from "../parse/html.ts";
 import { recruiterSearchLinks, type SearchLink } from "./recruiter-links.ts";
+import type { SearchHit, WebSearch } from "./web-search.ts";
 
 export type CompanyRecord = {
   id: string;
@@ -67,6 +68,15 @@ async function findWebsite(name: string, http: Fetcher): Promise<string | undefi
   return hit ? new URL(hit).origin : undefined;
 }
 
+/** The company's site among the search results, and the addresses shown next to them. */
+export function readSearchHits(hits: SearchHit[], name: string): { website?: string; emails: { email: string; source: string }[] } {
+  const site = hits.find(({ url }) => isCandidateWebsite(url) && domainMatchesCompany(url, name));
+  return {
+    website: site ? new URL(site.url).origin : undefined,
+    emails: hits.flatMap(({ url, text }) => extractEmails(text).map((email) => ({ email, source: url }))),
+  };
+}
+
 /**
  * Website, careers page, LinkedIn page URL, published hiring email, size,
  * industry and HQ for one company. Runs once per company; the result is cached
@@ -77,22 +87,36 @@ export async function enrichCompany(
   hints: CompanyHints,
   http: Fetcher,
   log: (message: string) => void,
+  /** Without it, websites come from DuckDuckGo, which often refuses. */
+  search?: WebSearch,
 ): Promise<CompanyPatch> {
   const patch: CompanyPatch = patchFromHints(row, hints);
   const current = { ...row, ...patch };
 
   let website = current.website ?? undefined;
-  if (!website) {
+  const emails: { email: string; source: string }[] = [];
+  /** False when the search itself broke: leave the company for the next run. */
+  let searched = true;
+  if (search && (!website || !current.public_contact_email)) {
+    try {
+      const found = readSearchHits(await search(`${row.name} careers HR email contact`), row.name);
+      emails.push(...found.emails);
+      if (!website && found.website) website = patch.website = found.website;
+    } catch (error) {
+      searched = false;
+      log(`enrich: search failed for ${row.name}: ${(error as Error).message}`);
+    }
+  } else if (!website) {
     try {
       website = await findWebsite(row.name, http);
       if (website) patch.website = website;
+      searched = !isSearchBlocked(http);
     } catch (error) {
       log(`enrich: search failed for ${row.name}: ${(error as Error).message}`);
     }
   }
 
   if (website) {
-    const emails: { email: string; source: string }[] = [];
     try {
       const home = parseHomePage(await http.text(website), website);
       emails.push(...home.emails);
@@ -115,28 +139,31 @@ export async function enrichCompany(
       if (!current.hq_location && facts.hq) patch.hq_location = facts.hq;
 
       const careersPage = patch.careers_page ?? current.careers_page;
-      if (!current.public_contact_email && !pickContactEmail(emails, website) && careersPage?.startsWith(website)) {
+      for (const page of [careersPage, home.contactPage]) {
+        const best = pickContactEmail(emails, website);
+        if (current.public_contact_email || (best && isHiringEmail(best.email)) || !page?.startsWith(website)) continue;
         try {
-          emails.push(...extractEmails(await http.text(careersPage)).map((email) => ({ email, source: careersPage })));
+          emails.push(...extractEmails(await http.text(page)).map((email) => ({ email, source: page })));
         } catch {
-          // A missing careers page is not worth a log line.
-        }
-      }
-      if (!current.public_contact_email) {
-        const picked = pickContactEmail(emails, website);
-        if (picked) {
-          patch.public_contact_email = picked.email;
-          patch.contact_email_source = picked.source;
+          // A missing page is not worth a log line.
         }
       }
     } catch (error) {
       log(`enrich: ${website} failed for ${row.name}: ${(error as Error).message}`);
+    }
+    // Outside the try: search results can hold an address even if the site refuses us.
+    if (!current.public_contact_email) {
+      const picked = pickContactEmail(emails, website);
+      if (picked) {
+        patch.public_contact_email = picked.email;
+        patch.contact_email_source = picked.source;
+      }
     }
   }
 
   if (!row.recruiter_search_urls || row.recruiter_search_urls.length === 0) {
     patch.recruiter_search_urls = recruiterSearchLinks(row.name);
   }
-  patch.enriched_at = new Date().toISOString();
+  if (searched) patch.enriched_at = new Date().toISOString();
   return patch;
 }

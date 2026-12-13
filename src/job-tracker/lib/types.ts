@@ -138,7 +138,37 @@ export type Profile = {
   sources: string[];
   min_score: number;
   lookback_days: number;
+  /** Master switch for the send-applications function. */
+  email_sending: boolean;
 };
+
+/** Which PDF in public/ goes with an email. The function has the same ids. */
+export const RESUMES = {
+  backend: { label: "Backend resume", file: "/Abhishek_N_Backend.pdf" },
+  full_stack: { label: "Full stack resume", file: "/Abhishek_N_Full_Stack.pdf" },
+} as const;
+
+export type Resume = keyof typeof RESUMES;
+
+/** A row of application_emails. Only the function sets sending, sent and failed. */
+export type ApplicationEmail = {
+  id: string;
+  /** null once the job is deleted. */
+  job_id: string | null;
+  to_email: string;
+  email_source: string | null;
+  subject: string;
+  body: string;
+  resume: Resume;
+  status: "draft" | "skipped" | "queued" | "sending" | "sent" | "failed";
+  queued_at: string | null;
+  sent_at: string | null;
+  error: string | null;
+  updated_at: string;
+};
+
+export const APPLICATION_EMAIL_COLUMNS =
+  "id, job_id, to_email, email_source, subject, body, resume, status, queued_at, sent_at, error, updated_at";
 
 /** A line of the job post and the closest piece of my own work (job_semantic_matches.matches). */
 export type WorkMatch = { asks: string; source: string; evidence: string };

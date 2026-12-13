@@ -290,5 +290,6 @@ export function demoProfile(): Profile {
     sources: ["infopark", "technopark", "cutshort", "instahyre", "shine", "himalayas", "greenhouse", "lever", "ashby", "careers"],
     min_score: 55,
     lookback_days: 6,
+    email_sending: false,
   };
 }

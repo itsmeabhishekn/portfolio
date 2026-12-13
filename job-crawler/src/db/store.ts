@@ -264,7 +264,7 @@ export async function saveSemanticMatches(
   }
 }
 
-/** Companies from this run that were never enriched, or not for 30 days. */
+/** The given companies that were never enriched, or not for 30 days. Keeps the order of `ids`. */
 export async function companiesToEnrich(db: SupabaseClient, userId: string, ids: string[], limit: number): Promise<CompanyRecord[]> {
   if (ids.length === 0) return [];
   const staleBefore = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
@@ -281,7 +281,10 @@ export async function companiesToEnrich(db: SupabaseClient, userId: string, ids:
     ) as CompanyRecord[];
     rows.push(...data);
   }
-  return rows.sort((a, b) => Number(Boolean(a.enriched_at)) - Number(Boolean(b.enriched_at))).slice(0, limit);
+  const order = new Map(ids.map((id, index) => [id, index]));
+  return rows
+    .sort((a, b) => Number(Boolean(a.enriched_at)) - Number(Boolean(b.enriched_at)) || order.get(a.id)! - order.get(b.id)!)
+    .slice(0, limit);
 }
 
 export async function updateCompany(db: SupabaseClient, id: string, patch: CompanyPatch): Promise<void> {

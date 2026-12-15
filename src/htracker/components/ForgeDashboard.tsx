@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import {
   currentWeekDays,
@@ -11,7 +11,6 @@ import {
 import {
   consistencyBoard,
   currentStreak,
-  habitStreak,
   isChecked,
   rangeFill,
   XP_PER_CHECK,
@@ -19,6 +18,7 @@ import {
 import type { Checkin, Habit } from "@htracker/lib/types";
 import type { DashboardView } from "@htracker/lib/view-pref";
 import { QuestManager } from "@htracker/components/QuestManager";
+import { TodayHabits } from "@htracker/components/TodayHabits";
 
 type Props = {
   view: DashboardView;
@@ -173,31 +173,7 @@ export function ForgeDashboard({
                 onDelete={onDelete}
               />
             ) : (
-              <ul className="htr-quests">
-                {habits.map((habit) => {
-                  const on = isChecked(checkins, habit.id, today);
-                  const run = habitStreak(habit.id, checkins, today);
-
-                  return (
-                    <li key={habit.id}>
-                      <button
-                        className={`htr-quest ${on ? "is-on" : ""}`}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => onToggle(habit.id, today)}
-                      >
-                        <span className="htr-mark" aria-hidden="true">
-                          {on ? <Check size={18} strokeWidth={3} className="pop" /> : null}
-                        </span>
-                        <span className="htr-name">{habit.name}</span>
-                        {run > 0 ? (
-                          <span className="htr-streak-chip">{run}-day streak</span>
-                        ) : null}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+              <TodayHabits today={today} habits={habits} checkins={checkins} onToggle={onToggle} />
             )}
 
             <form className="htr-add" onSubmit={onAdd}>

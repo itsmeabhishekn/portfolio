@@ -3,6 +3,7 @@
 import {
   useCallback,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type FormEvent,
@@ -79,9 +80,15 @@ export function HtrackerApp() {
   });
   const loadTasks = taskBoard.load;
 
+  // Ticks are saved one at a time, in the order they were made.
+  const tickQueue = useRef<Promise<void>>(Promise.resolve());
+  const ticksPending = useRef(0);
+  const tickCount = useRef(0);
+
   const load = useCallback(
     async (userId: string) => {
       if (!supabase) return;
+      const ticksAtStart = tickCount.current;
 
       const from = [addDays(today, -41), monthStart(today)].sort()[0];
       const [
@@ -106,6 +113,9 @@ export function HtrackerApp() {
           .select("habit_id", { count: "exact", head: true })
           .eq("user_id", userId),
       ]);
+
+      // These rows may predate a tick made meanwhile; its own reload follows.
+      if (ticksPending.current > 0 || tickCount.current !== ticksAtStart) return;
 
       if (habitError || checkinError || countError) {
         setMessage(
@@ -198,36 +208,44 @@ export function HtrackerApp() {
     await load(session.user.id);
   }
 
-  async function toggle(habitId: string, day: string) {
+  /** Shows the tick at once and saves it in the background, then reloads. */
+  function toggle(habitId: string, day: string) {
     if (blockedByDemo()) return;
     if (!supabase || !session) return;
-    const existing = checkins.find(
-      (row) => row.habit_id === habitId && row.day === day,
-    );
+    const userId = session.user.id;
+    const on = !isChecked(checkins, habitId, day);
 
-    if (existing) {
-      const { error } = await supabase
-        .from("checkins")
-        .delete()
-        .eq("habit_id", habitId)
-        .eq("day", day);
-      if (error) {
-        setMessage(error.message);
-        return;
-      }
-    } else {
-      const { error } = await supabase.from("checkins").insert({
-        habit_id: habitId,
-        day,
-        user_id: session.user.id,
+    const show = (ticked: boolean) => {
+      setCheckins((rows) => {
+        const others = rows.filter((row) => row.habit_id !== habitId || row.day !== day);
+        return ticked
+          ? [...others, { habit_id: habitId, day, user_id: userId, created_at: new Date().toISOString() }]
+          : others;
       });
+      setXp((value) => Math.max(0, value + (ticked ? XP_PER_CHECK : -XP_PER_CHECK)));
+    };
+    show(on);
+
+    tickCount.current += 1;
+    ticksPending.current += 1;
+    tickQueue.current = tickQueue.current.then(async () => {
+      // Already ticked on another device or tab is fine: the row stays as it is.
+      const { error } = on
+        ? await supabase
+            .from("checkins")
+            .upsert(
+              { habit_id: habitId, day, user_id: userId },
+              { onConflict: "habit_id,day", ignoreDuplicates: true },
+            )
+        : await supabase.from("checkins").delete().eq("habit_id", habitId).eq("day", day);
+      ticksPending.current -= 1;
       if (error) {
         setMessage(error.message);
-        return;
+        show(!on);
+      } else if (ticksPending.current === 0) {
+        await load(userId);
       }
-    }
-
-    await load(session.user.id);
+    });
   }
 
   async function reorderHabits(orderedIds: string[]) {
@@ -458,7 +476,7 @@ export function HtrackerApp() {
             message={demo ? "" : message}
             onDraft={setDraft}
             onAdd={(event) => void addHabit(event)}
-            onToggle={(habitId, day) => void toggle(habitId, day)}
+            onToggle={toggle}
             onReorder={(orderedIds) => void reorderHabits(orderedIds)}
             onRename={(habitId, name) => void renameHabit(habitId, name)}
             onDelete={(habitId) => void deleteHabit(habitId)}

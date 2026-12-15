@@ -171,8 +171,8 @@
   align-items: center;
   gap: 1rem;
   width: 100%;
-  min-height: 4rem;
-  padding: 0.5rem;
+  min-height: 3rem;
+  padding: 0.25rem 0.5rem;
   border: 0;
   border-top: 1px solid var(--htr-line);
   background: none;
@@ -1070,6 +1070,11 @@ span.htr-tbody {
   font-size: 1rem;
   font-weight: 500;
   cursor: pointer;
+}
+
+.htr-quests-done {
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
 }
 
 .htr-tdone-toggle:hover {

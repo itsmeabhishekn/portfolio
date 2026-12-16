@@ -1,0 +1,10 @@
+{
+  "imports": {
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2",
+    "@htracker/lib/dates": "../../../src/htracker/lib/dates.ts",
+    "@htracker/lib/load": "../../../src/htracker/lib/load.ts",
+    "@htracker/lib/schedule": "../../../src/htracker/lib/schedule.ts",
+    "@htracker/lib/stats": "../../../src/htracker/lib/stats.ts",
+    "@htracker/lib/types": "../../../src/htracker/lib/types.ts"
+  }
+}

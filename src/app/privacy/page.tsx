@@ -222,6 +222,12 @@ export default function PrivacyPage() {
                 <strong>{app.name}:</strong> {app.where}
               </li>
             ))}
+            <li>
+              If you connect the Habit Logs iPhone widget, its device name and
+              last update time are stored with your habits. It can read daily
+              totals only, shows them through the Claude app on your phone, and
+              you can remove it at any time in Habit Logs.
+            </li>
             <li>All connections to the apps are encrypted with HTTPS.</li>
             <li>
               Access is limited to your own account: every request is checked
@@ -231,7 +237,8 @@ export default function PrivacyPage() {
             <li>
               Your browser keeps a sign-in token and a few display settings
               (such as light or dark theme) in local storage so you stay signed
-              in. We use no advertising or tracking cookies and no analytics.
+              in. Habit Logs also keeps check-ins there until they are saved.
+              We use no advertising or tracking cookies and no analytics.
             </li>
           </ul>
           <p>

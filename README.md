@@ -6,6 +6,17 @@ Next.js static export served from S3 + CloudFront (`npm run deploy:s3`). Private
 - `/job-tracker/` – job application board with a daily crawler (Supabase + GitHub Actions), described below
 - `/squat/` – separate Vite app with its own API (`squat/`, `squat-api/`)
 
+## Habit widget (iPhone)
+
+A Home and Lock Screen widget that runs in the Claude app (iOS 26.4 or later). Its source is in `ios-widget/`, and it is published as a private Claude artifact. It shows the day's numbers and never signs in: it asks for a code, and you approve that code at `/htracker/`.
+
+1. Run `supabase/migrations/20261216110000_htracker_widget_devices.sql` in the SQL editor.
+2. Deploy the function before adding the widget: iOS refuses a widget whose requests fail. It has no secrets to set. Deploy it again after changing the rules in `src/htracker/lib/` that it shares with the site (`stats.ts`, `schedule.ts`, `dates.ts`, `load.ts`).
+   ```bash
+   npx supabase functions deploy habit-widget --no-verify-jwt
+   ```
+3. Deploy the site, add the widget from the Claude app, and tap Connect on it.
+
 ## Job tracker
 
 Every morning at 03:00 IST a crawler looks for new jobs that fit the search profile, scores them, adds company details, and puts them on a Kanban board at `/job-tracker/`.

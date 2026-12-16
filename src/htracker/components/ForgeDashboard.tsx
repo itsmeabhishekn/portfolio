@@ -12,8 +12,7 @@ import {
 import {
   consistencyBoard,
   currentStreak,
-  isChecked,
-  isOpen,
+  dayCounts,
   rangeFill,
   statusOf,
   XP_PER_CHECK,
@@ -109,11 +108,7 @@ export function ForgeDashboard({
   const [editing, setEditing] = useState(false);
   const canEdit = habits.length + paused.length > 0;
   const isEditing = editing && canEdit;
-  const doneToday = habits.filter((habit) =>
-    isChecked(checkins, habit.id, today),
-  ).length;
-  const openToday = habits.filter((habit) => isOpen(habit, checkins, today)).length;
-  const closedToday = habits.filter((habit) => statusOf(checkins, habit.id, today)).length;
+  const counts = dayCounts(habits, checkins, today);
   const [settingsId, setSettingsId] = useState<string | null>(null);
   const settingsHabit = habits.find((habit) => habit.id === settingsId);
 
@@ -171,7 +166,7 @@ export function ForgeDashboard({
                 <p>
                   {isEditing
                     ? "Tap a name for its settings"
-                    : `${doneToday} of ${openToday + closedToday} done, +${XP_PER_CHECK} XP each`}
+                    : `${counts.done} of ${counts.total} done, +${XP_PER_CHECK} XP each`}
                 </p>
                 {canEdit ? (
                   <button

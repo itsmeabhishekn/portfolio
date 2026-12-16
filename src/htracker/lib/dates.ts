@@ -18,16 +18,6 @@ export function habitDay(date = new Date()): string {
   return date.getHours() < HABIT_DAY_ENDS_AT ? addDays(day, -1) : day;
 }
 
-/** Re-checks the clock, so an open page moves on when the day does. */
-export function subscribeClock(onChange: () => void): () => void {
-  const timer = window.setInterval(onChange, 30_000);
-  document.addEventListener("visibilitychange", onChange);
-  return () => {
-    window.clearInterval(timer);
-    document.removeEventListener("visibilitychange", onChange);
-  };
-}
-
 export function addDays(day: string, delta: number): string {
   const [year, month, date] = day.split("-").map(Number);
   const next = new Date(year, month - 1, date + delta);

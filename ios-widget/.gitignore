@@ -1,0 +1,7 @@
+# Written by the widget checker, or only used by it
+kept/
+index.html
+preview.json
+review.json
+sheet-*.png
+start.js

@@ -10,7 +10,6 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from "react";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppHeader, HeaderProgress } from "@/components/AppHeader";
 import { DemoBanner } from "@/components/DemoBanner";
 import { JOB_HUNT_CHALLENGE } from "@/data/apps";
@@ -18,11 +17,14 @@ import { DEMO_READ_ONLY_NOTICE, isDemoUrl, setDemoUrl, subscribeDemo } from "@/l
 import { signInWithGoogle, useAuthSession } from "@/lib/supabase/auth";
 import { getSupabase } from "@/lib/supabase/client";
 import { isConfigured } from "@/lib/supabase/config";
+import { DevicesButton } from "@htracker/components/DevicesButton";
 import { DueTasksPanel } from "@htracker/components/DueTasksPanel";
 import { ForgeDashboard } from "@htracker/components/ForgeDashboard";
 import { TaskBoard } from "@htracker/components/TaskBoard";
 import { ViewSwitch } from "@htracker/components/ViewSwitch";
-import { addDays, dayKey, habitDay, subscribeClock } from "@htracker/lib/dates";
+import { subscribeClock } from "@htracker/lib/clock";
+import { readConnectCode, subscribeConnectCode } from "@htracker/lib/connect-code";
+import { addDays, dayKey, habitDay } from "@htracker/lib/dates";
 import { demoHabitBoard } from "@htracker/lib/demo-data";
 import {
   doneDelta,
@@ -34,7 +36,7 @@ import {
   subscribeOutbox,
   withMark,
 } from "@htracker/lib/outbox";
-import { DEFAULT_SETTINGS } from "@htracker/lib/schedule";
+import { fetchBoard } from "@htracker/lib/load";
 import { snooze } from "@htracker/lib/snooze";
 import {
   isOpen,
@@ -54,29 +56,6 @@ const APP_PATH = "/htracker/";
 const RETRY_MS = 15_000;
 
 type Status = "boot" | "setup" | "guest" | "blocked" | "ready" | "error";
-
-/** Enough history for a year-long streak. */
-const HISTORY_DAYS = 372;
-/** Supabase returns at most this many rows per request. */
-const PAGE_ROWS = 1000;
-
-async function fetchCheckins(supabase: SupabaseClient, userId: string, today: string) {
-  const rows: Checkin[] = [];
-  for (;;) {
-    const { data, error } = await supabase
-      .from("checkins")
-      .select("*")
-      .eq("user_id", userId)
-      .gte("day", addDays(today, -HISTORY_DAYS))
-      .lte("day", today)
-      .order("day")
-      .order("habit_id")
-      .range(rows.length, rows.length + PAGE_ROWS - 1);
-    if (error) return { data: rows, error };
-    rows.push(...(data as Checkin[]).map((row) => ({ ...row, day: String(row.day).slice(0, 10) })));
-    if (data.length < PAGE_ROWS) return { data: rows, error: null };
-  }
-}
 
 export function HtrackerApp() {
   const supabase = useMemo(() => getSupabase(), []);
@@ -148,6 +127,10 @@ export function HtrackerApp() {
   });
   const loadTasks = taskBoard.load;
 
+  // A widget sent the owner here to approve it (see DevicesButton). Reading it
+  // before signing in is what keeps the code across the trip to Google.
+  const connectCode = useSyncExternalStore(subscribeConnectCode, readConnectCode, () => "");
+
   const flushing = useRef(false);
   const savedCount = useRef(0);
   const loadError = useRef("");
@@ -157,30 +140,13 @@ export function HtrackerApp() {
       if (!supabase) return;
       const savedAtStart = savedCount.current;
 
-      const [
-        { data: habitRows, error: habitError },
-        { data: checkinRows, error: checkinError },
-        { count, error: countError },
-      ] = await Promise.all([
-        supabase
-          .from("habits")
-          .select("*")
-          .eq("user_id", userId)
-          .order("sort_order", { ascending: true }),
-        fetchCheckins(supabase, userId, today),
-        supabase
-          .from("checkins")
-          .select("habit_id", { count: "exact", head: true })
-          .eq("user_id", userId)
-          .eq("status", "done"),
-      ]);
+      const loaded = await fetchBoard(supabase, userId, today);
 
       // These rows may predate a check-in saved meanwhile; its own reload follows.
       if (savedCount.current !== savedAtStart) return;
 
-      if (habitError || checkinError || countError) {
-        loadError.current =
-          habitError?.message || checkinError?.message || countError?.message || "Could not load.";
+      if (loaded.error) {
+        loadError.current = loaded.error;
         setMessage(loadError.current);
         // A board that is already up stays usable when only a refresh fails.
         setStatus((cur) => (cur === "ready" ? cur : "error"));
@@ -188,11 +154,10 @@ export function HtrackerApp() {
       }
 
       setMessage((cur) => (cur === loadError.current ? "" : cur));
-      const rows = (habitRows ?? []).map((row) => ({ ...DEFAULT_SETTINGS, ...row }) as Habit);
-      setHabits(rows.filter((habit) => !habit.archived));
-      setPaused(rows.filter((habit) => habit.archived));
-      setCheckins(checkinRows);
-      setXp((count ?? 0) * XP_PER_CHECK);
+      setHabits(loaded.habits);
+      setPaused(loaded.paused);
+      setCheckins(loaded.checkins);
+      setXp(loaded.xp);
       setStatus("ready");
     },
     [supabase, today],
@@ -483,15 +448,18 @@ export function HtrackerApp() {
                 taskBadge={tasksDue}
               />
               {/* The demo banner already has Exit demo. */}
-              {demo ? null : (
-                <button
-                  className="app-tool is-plain app-tool-end"
-                  type="button"
-                  title={`Signed in as ${session?.user.email}`}
-                  onClick={() => void signOut()}
-                >
-                  Sign out
-                </button>
+              {demo || !supabase || !ownerId ? null : (
+                <>
+                  <DevicesButton supabase={supabase} userId={ownerId} />
+                  <button
+                    className="app-tool is-plain"
+                    type="button"
+                    title={`Signed in as ${session?.user.email}`}
+                    onClick={() => void signOut()}
+                  >
+                    Sign out
+                  </button>
+                </>
               )}
             </>
           ) : null
@@ -516,7 +484,11 @@ export function HtrackerApp() {
         {shownStatus === "guest" ? (
           <section className="htr-gate">
             <h2>Sign in</h2>
-            <p>Sign in with the Google account on the allowlist.</p>
+            <p>
+              {connectCode
+                ? "Sign in to connect your device. You’ll be asked to approve it next."
+                : "Sign in with the Google account on the allowlist."}
+            </p>
             <div className="htr-gate-actions">
               <button className="htr-btn" type="button" onClick={() => void signIn()} disabled={busy}>
                 Continue with Google

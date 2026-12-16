@@ -280,3 +280,29 @@ export function consistencyBoard(habits: Habit[], checkins: Checkin[], days: str
         Number(b.possible > 0) - Number(a.possible > 0) || b.ratio - a.ratio || b.done - a.done,
     );
 }
+
+/** Habits done today, out of those today asks for or already closed. */
+export function dayCounts(habits: Habit[], checkins: Checkin[], today: string) {
+  const left = habits.filter((habit) => isOpen(habit, checkins, today)).length;
+  const closed = habits.filter((habit) => statusOf(checkins, habit.id, today)).length;
+  const done = habits.filter((habit) => isChecked(checkins, habit.id, today)).length;
+  return { done, left, total: left + closed };
+}
+
+/** Everything the iPhone widget shows (ios-widget/). Numbers only, so no habit name leaves the site. */
+export function daySummary(habits: Habit[], checkins: Checkin[], today: string, xp: number) {
+  const level = levelFromXp(xp);
+  return {
+    ...dayCounts(habits, checkins, today),
+    atRisk: atRiskNotes(habits, checkins, today).size,
+    level: level.level,
+    xp: level.into,
+    xpGoal: level.need,
+    perfectDays: currentStreak(habits, checkins, today),
+    day: today,
+    /** Share done on each of the last 28 days, today at the end. */
+    history: Array.from({ length: 28 }, (_, i) =>
+      Number(rangeFill(habits, checkins, [addDays(today, i - 27)]).toFixed(2)),
+    ),
+  };
+}

@@ -773,6 +773,84 @@
   margin: 0;
 }
 
+/* Devices: approve a code, connected list */
+.htr-devices {
+  line-height: 1.5;
+}
+
+.htr-devices[open] {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.htr-devices p {
+  margin: 0;
+}
+
+.htr-request,
+.htr-connect {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.htr-code {
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.htr-devices .htr-manage {
+  margin: 0;
+}
+
+.htr-devices .htr-manage-row {
+  flex-wrap: wrap;
+}
+
+.htr-device {
+  flex: 1;
+  min-width: 9rem;
+}
+
+.htr-device .htr-manage-name {
+  display: block;
+}
+
+.htr-connect h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.htr-connect ol {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0;
+  padding-left: 1.375rem;
+  list-style: decimal;
+}
+
+.htr-connect form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.htr-connect input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  padding: 0 0.75rem;
+  border: 1px solid var(--htr-control);
+  border-radius: 0.625rem;
+  background: var(--htr-card);
+  color: var(--htr-ink);
+  font: inherit;
+  text-transform: uppercase;
+}
+
 .htr-field {
   display: grid;
   gap: 0.5rem;

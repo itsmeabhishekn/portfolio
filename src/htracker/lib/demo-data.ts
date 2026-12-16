@@ -1,16 +1,17 @@
 import { seededRandom } from "@/lib/demo";
 import { addDays, monthStart } from "@htracker/lib/dates";
-import type { Checkin, Habit } from "@htracker/lib/types";
+import { DEFAULT_SETTINGS } from "@htracker/lib/schedule";
+import type { Checkin, Habit, HabitSettings } from "@htracker/lib/types";
 
 const DEMO_USER = "demo-user";
 
-/** Name and how often the sample user actually does it. */
-const HABITS: Array<[name: string, hitRate: number]> = [
-  ["Deep work · 2 hours", 0.9],
+/** Name, how often the sample user actually does it, and any settings. */
+const HABITS: Array<[name: string, hitRate: number, settings?: Partial<HabitSettings>]> = [
+  ["Deep work · 2 hours", 0.9, { slot: "day" }],
   ["Gym session", 0.78],
-  ["Read 20 pages", 0.72],
-  ["One DSA problem", 0.66],
-  ["Sleep by 11:30", 0.6],
+  ["Read 20 pages", 0.72, { slot: "bed", smallest: "One page" }],
+  ["One DSA problem", 0.66, { slot: "waking" }],
+  ["Sleep by 11:30", 0.6, { slot: "bed" }],
   ["No sugar", 0.55],
 ];
 
@@ -26,7 +27,9 @@ export function demoHabitBoard(today: string): { habits: Habit[]; checkins: Chec
   const random = seededRandom(4_711);
   const created = addDays(today, -120);
 
-  const habits: Habit[] = HABITS.map(([name], index) => ({
+  const habits: Habit[] = HABITS.map(([name, , settings], index) => ({
+    ...DEFAULT_SETTINGS,
+    ...settings,
     id: `demo-habit-${index + 1}`,
     user_id: DEMO_USER,
     name,
@@ -49,7 +52,7 @@ export function demoHabitBoard(today: string): { habits: Habit[]; checkins: Chec
             ? true // the last four days were perfect: a live streak of 4
             : random() < rate;
       if (done) {
-        checkins.push({ habit_id: habit.id, day, user_id: DEMO_USER, created_at: `${day}T07:00:00.000Z` });
+        checkins.push({ habit_id: habit.id, day, user_id: DEMO_USER, status: "done", created_at: `${day}T07:00:00.000Z` });
       }
     });
   }

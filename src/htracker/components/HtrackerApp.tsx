@@ -2,12 +2,15 @@
 
 import {
   useCallback,
+  useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type FormEvent,
 } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppHeader, HeaderProgress } from "@/components/AppHeader";
 import { DemoBanner } from "@/components/DemoBanner";
 import { JOB_HUNT_CHALLENGE } from "@/data/apps";
@@ -19,34 +22,82 @@ import { DueTasksPanel } from "@htracker/components/DueTasksPanel";
 import { ForgeDashboard } from "@htracker/components/ForgeDashboard";
 import { TaskBoard } from "@htracker/components/TaskBoard";
 import { ViewSwitch } from "@htracker/components/ViewSwitch";
-import { addDays, dayKey, monthStart } from "@htracker/lib/dates";
+import { addDays, dayKey, habitDay, subscribeClock } from "@htracker/lib/dates";
 import { demoHabitBoard } from "@htracker/lib/demo-data";
-import { isChecked, levelFromXp, rankForLevel, XP_PER_CHECK } from "@htracker/lib/stats";
-import type { Checkin, Habit } from "@htracker/lib/types";
+import {
+  doneDelta,
+  isRetryable,
+  NO_MARKS,
+  queueMark,
+  readOutbox,
+  settleMark,
+  subscribeOutbox,
+  withMark,
+} from "@htracker/lib/outbox";
+import { DEFAULT_SETTINGS } from "@htracker/lib/schedule";
+import { snooze } from "@htracker/lib/snooze";
+import {
+  isOpen,
+  levelFromXp,
+  rankForLevel,
+  STALLED_DAYS,
+  statusOf,
+  XP_PER_CHECK,
+} from "@htracker/lib/stats";
+import type { Checkin, CheckinStatus, Habit, HabitSettings } from "@htracker/lib/types";
 import { dueSummary } from "@htracker/lib/tasks";
 import { useTasks } from "@htracker/lib/useTasks";
 import { readView, saveView, subscribeView } from "@htracker/lib/view-pref";
 
 const APP_PATH = "/htracker/";
+/** How often waiting check-ins are tried again while the page is open. */
+const RETRY_MS = 15_000;
 
 type Status = "boot" | "setup" | "guest" | "blocked" | "ready" | "error";
+
+/** Enough history for a year-long streak. */
+const HISTORY_DAYS = 372;
+/** Supabase returns at most this many rows per request. */
+const PAGE_ROWS = 1000;
+
+async function fetchCheckins(supabase: SupabaseClient, userId: string, today: string) {
+  const rows: Checkin[] = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .from("checkins")
+      .select("*")
+      .eq("user_id", userId)
+      .gte("day", addDays(today, -HISTORY_DAYS))
+      .lte("day", today)
+      .order("day")
+      .order("habit_id")
+      .range(rows.length, rows.length + PAGE_ROWS - 1);
+    if (error) return { data: rows, error };
+    rows.push(...(data as Checkin[]).map((row) => ({ ...row, day: String(row.day).slice(0, 10) })));
+    if (data.length < PAGE_ROWS) return { data: rows, error: null };
+  }
+}
 
 export function HtrackerApp() {
   const supabase = useMemo(() => getSupabase(), []);
   const [status, setStatus] = useState<Status>(isConfigured ? "boot" : "setup");
   const [habits, setHabits] = useState<Habit[]>([]);
+  const [paused, setPaused] = useState<Habit[]>([]);
+  // As saved in Supabase; check-ins still waiting to be sent are laid over them.
   const [checkins, setCheckins] = useState<Checkin[]>([]);
   const [xp, setXp] = useState(0);
   const [message, setMessage] = useState("");
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const today = dayKey();
-
   // Read-only demo (?demo=1): sample data instead of Supabase, writes refused.
   const demo = useSyncExternalStore(subscribeDemo, isDemoUrl, () => false);
+  // Habits follow the owner's day, which ends at noon. The demo, like tasks, is
+  // on the calendar day.
+  const calendarDay = useSyncExternalStore(subscribeClock, dayKey, dayKey);
+  const ownDay = useSyncExternalStore(subscribeClock, habitDay, habitDay);
+  const today = demo ? calendarDay : ownDay;
   const demoBoard = useMemo(() => (demo ? demoHabitBoard(today) : null), [demo, today]);
-  const view = demoBoard ?? { habits, checkins, xp };
   const shownStatus: Status = demo ? "ready" : status;
 
   function startDemo() {
@@ -68,29 +119,44 @@ export function HtrackerApp() {
 
   const [ownerId, setOwnerId] = useState<string | null>(null);
 
+  const pending = useSyncExternalStore(
+    subscribeOutbox,
+    () => readOutbox(ownerId),
+    () => NO_MARKS,
+  );
+  const [syncStalled, setSyncStalled] = useState(false);
+  const board = useMemo(() => {
+    let rows = checkins;
+    let total = xp;
+    for (const row of pending) {
+      total += doneDelta(rows, row) * XP_PER_CHECK;
+      rows = withMark(rows, ownerId ?? "", row);
+    }
+    return { habits, checkins: rows, xp: Math.max(0, total) };
+  }, [checkins, habits, ownerId, pending, xp]);
+  const view = demoBoard ?? board;
+
   // Last view (Habits or Tasks) is remembered per browser.
   const dashView = useSyncExternalStore(subscribeView, readView, () => "habits" as const);
   const taskBoard = useTasks({
     supabase,
     userId: ownerId,
     demo,
-    today,
+    today: calendarDay,
     guard: blockedByDemo,
     report: setMessage,
   });
   const loadTasks = taskBoard.load;
 
-  // Ticks are saved one at a time, in the order they were made.
-  const tickQueue = useRef<Promise<void>>(Promise.resolve());
-  const ticksPending = useRef(0);
-  const tickCount = useRef(0);
+  const flushing = useRef(false);
+  const savedCount = useRef(0);
+  const loadError = useRef("");
 
   const load = useCallback(
     async (userId: string) => {
       if (!supabase) return;
-      const ticksAtStart = tickCount.current;
+      const savedAtStart = savedCount.current;
 
-      const from = [addDays(today, -41), monthStart(today)].sort()[0];
       const [
         { data: habitRows, error: habitError },
         { data: checkinRows, error: checkinError },
@@ -100,41 +166,32 @@ export function HtrackerApp() {
           .from("habits")
           .select("*")
           .eq("user_id", userId)
-          .eq("archived", false)
           .order("sort_order", { ascending: true }),
-        supabase
-          .from("checkins")
-          .select("*")
-          .eq("user_id", userId)
-          .gte("day", from)
-          .lte("day", today),
+        fetchCheckins(supabase, userId, today),
         supabase
           .from("checkins")
           .select("habit_id", { count: "exact", head: true })
-          .eq("user_id", userId),
+          .eq("user_id", userId)
+          .eq("status", "done"),
       ]);
 
-      // These rows may predate a tick made meanwhile; its own reload follows.
-      if (ticksPending.current > 0 || tickCount.current !== ticksAtStart) return;
+      // These rows may predate a check-in saved meanwhile; its own reload follows.
+      if (savedCount.current !== savedAtStart) return;
 
       if (habitError || checkinError || countError) {
-        setMessage(
-          habitError?.message ??
-            checkinError?.message ??
-            countError?.message ??
-            "Could not load.",
-        );
-        setStatus("error");
+        loadError.current =
+          habitError?.message || checkinError?.message || countError?.message || "Could not load.";
+        setMessage(loadError.current);
+        // A board that is already up stays usable when only a refresh fails.
+        setStatus((cur) => (cur === "ready" ? cur : "error"));
         return;
       }
 
-      setHabits((habitRows ?? []) as Habit[]);
-      setCheckins(
-        ((checkinRows ?? []) as Checkin[]).map((row) => ({
-          ...row,
-          day: String(row.day).slice(0, 10),
-        })),
-      );
+      setMessage((cur) => (cur === loadError.current ? "" : cur));
+      const rows = (habitRows ?? []).map((row) => ({ ...DEFAULT_SETTINGS, ...row }) as Habit);
+      setHabits(rows.filter((habit) => !habit.archived));
+      setPaused(rows.filter((habit) => habit.archived));
+      setCheckins(checkinRows);
       setXp((count ?? 0) * XP_PER_CHECK);
       setStatus("ready");
     },
@@ -149,6 +206,7 @@ export function HtrackerApp() {
       if (event.kind === "guest") {
         setOwnerId(null);
         setHabits([]);
+        setPaused([]);
         setCheckins([]);
         setXp(0);
         setStatus("guest");
@@ -197,7 +255,7 @@ export function HtrackerApp() {
     const { error } = await supabase.from("habits").insert({
       user_id: session.user.id,
       name,
-      sort_order: habits.reduce((max, habit) => Math.max(max, habit.sort_order + 1), 0),
+      sort_order: [...habits, ...paused].reduce((max, habit) => Math.max(max, habit.sort_order + 1), 0),
     });
     setBusy(false);
     if (error) {
@@ -208,44 +266,101 @@ export function HtrackerApp() {
     await load(session.user.id);
   }
 
-  /** Shows the tick at once and saves it in the background, then reloads. */
-  function toggle(habitId: string, day: string) {
+  /** Shows the change at once, keeps it on this device, and saves it in the background. */
+  function mark(habitId: string, day: string, status: CheckinStatus | null) {
+    if (blockedByDemo()) return;
+    if (!ownerId) return;
+    queueMark(ownerId, { habitId, day, status });
+    void flush(ownerId);
+  }
+
+  /**
+   * Sends waiting check-ins one at a time, oldest first, then reloads. Stops at
+   * the first one the network refuses; the effect below tries again later.
+   */
+  async function flush(userId: string) {
+    if (!supabase || flushing.current) return;
+    flushing.current = true;
+    let saved = false;
+    try {
+      for (let next = readOutbox(userId)[0]; next; next = readOutbox(userId)[0]) {
+        // Without this user's session the write would fail, or a delete quietly do nothing.
+        const { data } = await supabase.auth.getSession();
+        if (data.session?.user.id !== userId) {
+          setSyncStalled(true);
+          break;
+        }
+
+        const sent = next;
+        const table = supabase.from("checkins");
+        const { error, status } = sent.status
+          ? await table.upsert(
+              { habit_id: sent.habitId, day: sent.day, user_id: userId, status: sent.status },
+              { onConflict: "habit_id,day" },
+            )
+          : await table.delete().eq("habit_id", sent.habitId).eq("day", sent.day);
+
+        if (error && isRetryable(status)) {
+          setSyncStalled(true);
+          break;
+        }
+        setSyncStalled(false);
+        if (error) {
+          // Refused for good, so waiting will not help: undo it and say why.
+          settleMark(userId, sent);
+          setMessage(`A check-in was not saved: ${error.message}`);
+          continue;
+        }
+        saved = true;
+        savedCount.current += 1;
+        setCheckins((rows) => withMark(rows, userId, sent));
+        settleMark(userId, sent);
+      }
+    } finally {
+      flushing.current = false;
+    }
+    if (saved) await load(userId);
+  }
+
+  const retry = useEffectEvent(() => {
+    if (ownerId && !demo) void flush(ownerId);
+  });
+  const hasPending = !demo && pending.length > 0;
+
+  useEffect(() => {
+    if (!hasPending) return;
+    // Covers check-ins left over from an earlier visit.
+    retry();
+    const timer = window.setInterval(() => retry(), RETRY_MS);
+    const onBack = () => retry();
+    window.addEventListener("online", onBack);
+    document.addEventListener("visibilitychange", onBack);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", onBack);
+      document.removeEventListener("visibilitychange", onBack);
+    };
+  }, [hasPending]);
+
+  /** Takes a habit off the board without losing its history, or puts it back. */
+  async function pauseHabit(habitId: string, archived: boolean) {
     if (blockedByDemo()) return;
     if (!supabase || !session) return;
-    const userId = session.user.id;
-    const on = !isChecked(checkins, habitId, day);
 
-    const show = (ticked: boolean) => {
-      setCheckins((rows) => {
-        const others = rows.filter((row) => row.habit_id !== habitId || row.day !== day);
-        return ticked
-          ? [...others, { habit_id: habitId, day, user_id: userId, created_at: new Date().toISOString() }]
-          : others;
-      });
-      setXp((value) => Math.max(0, value + (ticked ? XP_PER_CHECK : -XP_PER_CHECK)));
-    };
-    show(on);
-
-    tickCount.current += 1;
-    ticksPending.current += 1;
-    tickQueue.current = tickQueue.current.then(async () => {
-      // Already ticked on another device or tab is fine: the row stays as it is.
-      const { error } = on
-        ? await supabase
-            .from("checkins")
-            .upsert(
-              { habit_id: habitId, day, user_id: userId },
-              { onConflict: "habit_id,day", ignoreDuplicates: true },
-            )
-        : await supabase.from("checkins").delete().eq("habit_id", habitId).eq("day", day);
-      ticksPending.current -= 1;
-      if (error) {
-        setMessage(error.message);
-        show(!on);
-      } else if (ticksPending.current === 0) {
-        await load(userId);
-      }
-    });
+    setBusy(true);
+    const { error } = await supabase
+      .from("habits")
+      .update({ archived })
+      .eq("id", habitId)
+      .eq("user_id", session.user.id);
+    setBusy(false);
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+    // Back for a fresh start: no "not done in a week" prompt on day one.
+    if (!archived) snooze(habitId, addDays(today, STALLED_DAYS));
+    await load(session.user.id);
   }
 
   async function reorderHabits(orderedIds: string[]) {
@@ -283,26 +398,23 @@ export function HtrackerApp() {
     }
   }
 
-  async function renameHabit(habitId: string, name: string) {
-    if (blockedByDemo()) return;
-    if (!supabase || !session) return;
-    const trimmed = name.trim();
-    if (!trimmed) return;
+  /** Resolves to what went wrong, or null once saved. */
+  async function saveHabit(habitId: string, settings: HabitSettings): Promise<string | null> {
+    if (demo) return DEMO_READ_ONLY_NOTICE;
+    if (!supabase || !session) return "Sign in again to save.";
 
     setBusy(true);
     const { error } = await supabase
       .from("habits")
-      .update({ name: trimmed })
+      .update(settings)
       .eq("id", habitId)
       .eq("user_id", session.user.id);
     setBusy(false);
-    if (error) {
-      setMessage(error.message);
-      return;
-    }
-    setHabits((rows) =>
-      rows.map((row) => (row.id === habitId ? { ...row, name: trimmed } : row)),
-    );
+    if (error) return error.message;
+    // A changed habit gets a fresh start before it is questioned again.
+    snooze(habitId, addDays(today, STALLED_DAYS));
+    setHabits((rows) => rows.map((row) => (row.id === habitId ? { ...row, ...settings } : row)));
+    return null;
   }
 
   async function deleteHabit(habitId: string) {
@@ -325,8 +437,8 @@ export function HtrackerApp() {
 
   const boardShown = shownStatus === "ready" && Boolean(demo || session?.user.email);
 
-  const habitsLeft = view.habits.filter((habit) => !isChecked(view.checkins, habit.id, today)).length;
-  const tasksDue = dueSummary(taskBoard.tasks, today);
+  const habitsLeft = view.habits.filter((habit) => isOpen(habit, view.checkins, today)).length;
+  const tasksDue = dueSummary(taskBoard.tasks, calendarDay);
   const level = levelFromXp(view.xp);
   const title = !boardShown
     ? "Habit Logs"
@@ -338,7 +450,12 @@ export function HtrackerApp() {
         ? "Add your first habit"
         : habitsLeft > 0
           ? `${habitsLeft} habit${habitsLeft === 1 ? "" : "s"} left today`
-          : "All habits done today";
+          : view.habits.every((habit) => {
+              const status = statusOf(view.checkins, habit.id, today);
+              return status === "done" || (status === null && !isOpen(habit, view.checkins, today));
+            })
+            ? "All habits done today"
+            : "Nothing left for today";
 
   return (
     <>
@@ -448,7 +565,7 @@ export function HtrackerApp() {
             tasksView={
               taskBoard.loaded ? (
                 <TaskBoard
-                  today={today}
+                  today={calendarDay}
                   lists={taskBoard.lists}
                   tasks={taskBoard.tasks}
                   actions={taskBoard.actions}
@@ -460,7 +577,7 @@ export function HtrackerApp() {
             duePanel={
               taskBoard.loaded ? (
                 <DueTasksPanel
-                  today={today}
+                  today={calendarDay}
                   lists={taskBoard.lists}
                   tasks={taskBoard.tasks}
                   actions={taskBoard.actions}
@@ -469,16 +586,20 @@ export function HtrackerApp() {
               ) : null
             }
             today={today}
+            calendarDay={calendarDay}
             habits={view.habits}
+            paused={demo ? [] : paused}
+            waiting={!demo && syncStalled ? pending.length : 0}
             checkins={view.checkins}
             draft={draft}
             busy={busy}
             message={demo ? "" : message}
             onDraft={setDraft}
             onAdd={(event) => void addHabit(event)}
-            onToggle={toggle}
+            onMark={mark}
+            onPause={(habitId, archived) => void pauseHabit(habitId, archived)}
             onReorder={(orderedIds) => void reorderHabits(orderedIds)}
-            onRename={(habitId, name) => void renameHabit(habitId, name)}
+            onSave={saveHabit}
             onDelete={(habitId) => void deleteHabit(habitId)}
           />
         ) : null}

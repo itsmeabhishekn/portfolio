@@ -11,6 +11,18 @@ create table if not exists public.habits (
   name text not null,
   sort_order int not null default 0,
   archived boolean not null default false,
+  -- Schedule and settings. Existing databases get these from
+  -- 20261216100000_htracker_habit_schedule.sql, which explains them.
+  days smallint[],
+  per_week smallint,
+  slot text not null default 'any'
+    constraint habits_slot_check check (slot in ('waking', 'day', 'bed', 'any')),
+  smallest text not null default '',
+  constraint habits_schedule_check check (
+    (days is null or per_week is null)
+    and (days is null or (cardinality(days) between 1 and 6 and days <@ array[1,2,3,4,5,6,7]::smallint[]))
+    and (per_week is null or per_week between 1 and 6)
+  ),
   created_at timestamptz not null default now()
 );
 
@@ -18,6 +30,9 @@ create table if not exists public.checkins (
   habit_id uuid not null references public.habits (id) on delete cascade,
   day date not null,
   user_id uuid not null references auth.users (id) on delete cascade,
+  -- Existing databases get this from 20261216090000_htracker_checkin_status.sql.
+  status text not null default 'done'
+    constraint checkins_status_check check (status in ('done', 'slipped', 'skipped')),
   created_at timestamptz not null default now(),
   primary key (habit_id, day)
 );

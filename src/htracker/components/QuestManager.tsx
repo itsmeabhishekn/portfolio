@@ -1,23 +1,17 @@
 "use client";
 
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  GripVertical,
-  Pencil,
-  Trash2,
-  X,
-} from "lucide-react";
-import { useState, type DragEvent, type FormEvent } from "react";
+import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
+import { useState, type DragEvent } from "react";
+import { scheduleLabel, SLOTS } from "@htracker/lib/schedule";
 import type { Habit } from "@htracker/lib/types";
 
 type Props = {
   habits: Habit[];
+  paused: Habit[];
   busy: boolean;
   onReorder: (orderedIds: string[]) => void;
-  onRename: (habitId: string, name: string) => void;
-  onDelete: (habitId: string) => void;
+  onOpen: (habitId: string) => void;
+  onPause: (habitId: string, archived: boolean) => void;
 };
 
 function move<T>(list: T[], from: number, to: number) {
@@ -29,14 +23,12 @@ function move<T>(list: T[], from: number, to: number) {
 
 export function QuestManager({
   habits,
+  paused,
   busy,
   onReorder,
-  onRename,
-  onDelete,
+  onOpen,
+  onPause,
 }: Props) {
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editName, setEditName] = useState("");
-  const [confirmId, setConfirmId] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
 
@@ -46,19 +38,6 @@ export function QuestManager({
     const to = index + delta;
     if (to < 0 || to >= ids.length) return;
     onReorder(move(ids, index, to));
-  }
-
-  function startEdit(habit: Habit) {
-    setConfirmId(null);
-    setEditingId(habit.id);
-    setEditName(habit.name);
-  }
-
-  function submitEdit(event: FormEvent, habit: Habit) {
-    event.preventDefault();
-    const name = editName.trim();
-    if (name && name !== habit.name) onRename(habit.id, name);
-    setEditingId(null);
   }
 
   function handleDrop(event: DragEvent, targetId: string) {
@@ -71,19 +50,15 @@ export function QuestManager({
     onReorder(move(ids, from, to));
   }
 
-  if (habits.length === 0) return null;
-
   return (
+    <>
     <ul className="htr-manage">
       {habits.map((habit, index) => {
-        const editing = editingId === habit.id;
-        const confirming = confirmId === habit.id;
-
         return (
           <li
             key={habit.id}
             className={`htr-manage-row ${dragId === habit.id ? "is-dragging" : ""} ${overId === habit.id && dragId !== habit.id ? "is-over" : ""}`}
-            draggable={!editing && !busy}
+            draggable={!busy}
             onDragStart={(event) => {
               setDragId(habit.id);
               event.dataTransfer.effectAllowed = "move";
@@ -104,111 +79,65 @@ export function QuestManager({
           >
             <GripVertical className="htr-ico htr-grip" aria-hidden="true" />
 
-            {editing ? (
-              <form
-                className="htr-manage-edit"
-                onSubmit={(event) => submitEdit(event, habit)}
+            <button
+              className="htr-manage-open"
+              type="button"
+              onClick={() => onOpen(habit.id)}
+              aria-label={`Settings for ${habit.name}`}
+            >
+              <span className="htr-manage-name">{habit.name}</span>
+              <span className="htr-sched">
+                {scheduleLabel(habit)}
+                {habit.slot === "any"
+                  ? ""
+                  : `, ${SLOTS.find((row) => row.slot === habit.slot)?.label.toLowerCase()}`}
+              </span>
+            </button>
+            <div className="htr-manage-actions">
+              <button
+                className="htr-icon-btn"
+                type="button"
+                disabled={busy || index === 0}
+                onClick={() => shift(index, -1)}
+                aria-label={`Move ${habit.name} up`}
               >
-                <input
-                  value={editName}
-                  onChange={(event) => setEditName(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape") setEditingId(null);
-                  }}
-                  maxLength={40}
-                  aria-label={`Rename ${habit.name}`}
-                  autoFocus
-                />
-                <button
-                  className="htr-icon-btn"
-                  type="submit"
-                  disabled={busy || !editName.trim()}
-                  aria-label="Save name"
-                >
-                  <Check className="htr-ico" aria-hidden="true" />
-                </button>
-                <button
-                  className="htr-icon-btn"
-                  type="button"
-                  onClick={() => setEditingId(null)}
-                  aria-label="Cancel edit"
-                >
-                  <X className="htr-ico" aria-hidden="true" />
-                </button>
-              </form>
-            ) : confirming ? (
-              <div className="htr-manage-confirm">
-                <span>Delete “{habit.name}” and its history?</span>
-                <button
-                  className="htr-icon-btn is-danger"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setConfirmId(null);
-                    onDelete(habit.id);
-                  }}
-                  aria-label={`Confirm delete ${habit.name}`}
-                >
-                  <Check className="htr-ico" aria-hidden="true" />
-                </button>
-                <button
-                  className="htr-icon-btn"
-                  type="button"
-                  onClick={() => setConfirmId(null)}
-                  aria-label="Cancel delete"
-                >
-                  <X className="htr-ico" aria-hidden="true" />
-                </button>
-              </div>
-            ) : (
-              <>
-                <span className="htr-manage-name">{habit.name}</span>
-                <div className="htr-manage-actions">
-                  <button
-                    className="htr-icon-btn"
-                    type="button"
-                    disabled={busy || index === 0}
-                    onClick={() => shift(index, -1)}
-                    aria-label={`Move ${habit.name} up`}
-                  >
-                    <ArrowUp className="htr-ico" aria-hidden="true" />
-                  </button>
-                  <button
-                    className="htr-icon-btn"
-                    type="button"
-                    disabled={busy || index === habits.length - 1}
-                    onClick={() => shift(index, 1)}
-                    aria-label={`Move ${habit.name} down`}
-                  >
-                    <ArrowDown className="htr-ico" aria-hidden="true" />
-                  </button>
-                  <button
-                    className="htr-icon-btn"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => startEdit(habit)}
-                    aria-label={`Edit ${habit.name}`}
-                  >
-                    <Pencil className="htr-ico" aria-hidden="true" />
-                  </button>
-                  <button
-                    className="htr-icon-btn is-danger"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setEditingId(null);
-                      setConfirmId(habit.id);
-                    }}
-                    aria-label={`Delete ${habit.name}`}
-                  >
-                    <Trash2 className="htr-ico" aria-hidden="true" />
-                  </button>
-                </div>
-              </>
-            )}
+                <ArrowUp className="htr-ico" aria-hidden="true" />
+              </button>
+              <button
+                className="htr-icon-btn"
+                type="button"
+                disabled={busy || index === habits.length - 1}
+                onClick={() => shift(index, 1)}
+                aria-label={`Move ${habit.name} down`}
+              >
+                <ArrowDown className="htr-ico" aria-hidden="true" />
+              </button>
+            </div>
           </li>
         );
       })}
     </ul>
+    {paused.length > 0 ? (
+      <section className="htr-paused">
+        <h3>Paused</h3>
+        <ul className="htr-manage">
+          {paused.map((habit) => (
+            <li key={habit.id} className="htr-manage-row">
+              <span className="htr-manage-name">{habit.name}</span>
+              <button
+                className="htr-act"
+                type="button"
+                disabled={busy}
+                onClick={() => onPause(habit.id, false)}
+                aria-label={`Resume ${habit.name}`}
+              >
+                Resume
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ) : null}
+    </>
   );
 }

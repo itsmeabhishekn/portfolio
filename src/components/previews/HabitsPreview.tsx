@@ -21,7 +21,7 @@ export function HabitsPreview() {
     setCheckins((rows) =>
       isChecked(rows, habitId, DAY)
         ? rows.filter((row) => row.habit_id !== habitId || row.day !== DAY)
-        : [...rows, { habit_id: habitId, day: DAY, user_id: "demo-user", created_at: `${DAY}T07:00:00.000Z` }],
+        : [...rows, { habit_id: habitId, day: DAY, user_id: "demo-user", status: "done", created_at: `${DAY}T07:00:00.000Z` }],
     );
   }
 
@@ -30,7 +30,7 @@ export function HabitsPreview() {
       {habits.map((habit) => (
         <TickRow key={habit.id} tone="habits" on={isChecked(checkins, habit.id, DAY)} onToggle={() => toggle(habit.id)}>
           <span className="min-w-0 flex-1 font-medium">{habit.name}</span>
-          <span className="flex-none tabular-nums text-muted">{habitStreak(habit.id, checkins, DAY)} days</span>
+          <span className="flex-none tabular-nums text-muted">{habitStreak(habit, checkins, DAY)} days</span>
         </TickRow>
       ))}
       <div className="flex items-center gap-3 border-t border-line pt-3 text-[0.9375rem]">

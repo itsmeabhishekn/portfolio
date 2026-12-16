@@ -14,6 +14,8 @@
   --htr-control: var(--border-strong);
   --htr-accent: var(--habits-strong);
   --htr-soft: var(--habits-soft);
+  --htr-warn: light-dark(#7a4a00, #f5c26b);
+  --htr-warn-soft: light-dark(#fdeecb, #43341a);
   min-height: 100vh;
   min-height: 100dvh;
   overflow-x: clip;
@@ -444,42 +446,11 @@
   font-weight: 600;
 }
 
-.htr-manage-actions,
-.htr-manage-edit,
-.htr-manage-confirm {
+.htr-manage-actions {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 0.25rem;
-}
-
-.htr-manage-edit,
-.htr-manage-confirm {
-  flex: 1;
-  min-width: 0;
-}
-
-.htr-manage-confirm span {
-  flex: 1;
-  min-width: 0;
-  font-size: 1rem;
-  color: var(--htr-muted);
-}
-
-.htr-manage-edit input {
-  flex: 1;
-  min-width: 0;
-  min-height: 2.25rem;
-  padding: 0 0.6rem;
-  border: 1px solid var(--htr-line);
-  border-radius: 0.6rem;
-  background: var(--htr-card);
-  color: var(--htr-ink);
-  font: inherit;
-  font-size: 16px;
-}
-
-.htr-manage-edit input:focus {
-  border-color: var(--htr-accent);
 }
 
 .htr-icon-btn {
@@ -582,6 +553,337 @@
     height: auto;
     min-width: 0;
     aspect-ratio: 1;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Closing a habit without doing it, at-risk chips, stalled prompt, offline note
+   --------------------------------------------------------------------------- */
+.htr-quest-row {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--htr-line);
+}
+
+.htr-quest-row .htr-quest {
+  flex: 1;
+  min-width: 0;
+  border-top: 0;
+}
+
+.htr-quest-row .htr-icon-btn {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.htr-quest.is-closed .htr-mark {
+  border-color: transparent;
+  background: var(--elevated);
+  color: var(--htr-muted);
+}
+
+.htr-risk {
+  padding: 0.15rem 0.625rem;
+  border-radius: 999px;
+  background: var(--htr-warn-soft);
+  color: var(--htr-warn);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.htr-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.625rem;
+  padding: 0.25rem 0.5rem 0.875rem 3.375rem;
+}
+
+.htr-choices p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--htr-muted);
+  font-size: 1rem;
+}
+
+.htr-act {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--htr-control);
+  border-radius: 0.625rem;
+  background: var(--htr-card);
+  color: var(--htr-ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.htr-act:hover:not(:disabled) {
+  background: var(--elevated);
+}
+
+.htr-act:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.htr-stalled,
+.htr-waiting {
+  margin: 0.75rem 0 0;
+  padding: 0.875rem 1rem;
+  border-radius: 0.875rem;
+  background: var(--elevated);
+}
+
+.htr-stalled p {
+  margin: 0 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.htr-stalled strong {
+  font-weight: 600;
+}
+
+.htr-stalled-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.htr-paused h3 {
+  margin: 1.5rem 0 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.htr-cell.is-slipped,
+.htr-cell.is-skipped {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-color: transparent;
+  background: var(--elevated);
+  color: var(--htr-muted);
+}
+
+.htr-cell svg {
+  width: 62%;
+  height: 62%;
+  stroke-width: 3;
+}
+
+.htr-slot {
+  margin: 1.25rem 0 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.htr-slot + .htr-quests {
+  margin-top: 0.375rem;
+}
+
+.htr-smallest,
+.htr-sched {
+  display: block;
+  color: var(--htr-muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.htr-board .htr-sched {
+  font-size: 0.875rem;
+}
+
+.htr-manage-open {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  align-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.htr-manage-open:hover .htr-manage-name {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* An off day of a habit with set days: can still be ticked, never a miss. */
+.htr-cell.is-off:not(:disabled) {
+  border-color: var(--htr-line);
+}
+
+.htr-act.is-danger {
+  color: var(--alert);
+}
+
+/* Habit settings: centred, or a bottom sheet on phones */
+.htr-dialog {
+  box-sizing: border-box;
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1.25rem 1.5rem 1.5rem;
+  overflow-y: auto;
+  border: 1px solid var(--htr-line);
+  border-radius: 1.25rem;
+  background: var(--htr-card);
+  color: var(--htr-ink);
+}
+
+.htr-dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.htr-dialog form {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.htr-dialog header,
+.htr-dialog footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.htr-dialog header {
+  justify-content: space-between;
+}
+
+.htr-dialog h2 {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.htr-dialog footer > :is(p, span) {
+  flex: 1;
+  margin: 0;
+}
+
+.htr-field {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.htr-field > legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+}
+
+.htr-field > :is(span, legend) {
+  font-weight: 500;
+}
+
+.htr-field > input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--htr-control);
+  border-radius: 0.625rem;
+  background: var(--htr-card);
+  color: var(--htr-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.htr-field p,
+.htr-problem {
+  margin: 0;
+  color: var(--htr-muted);
+}
+
+.htr-dialog .htr-problem {
+  color: var(--alert);
+}
+
+.htr-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.htr-pill {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  padding: 0 0.75rem;
+  border: 1px solid var(--htr-control);
+  border-radius: 0.625rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.htr-pill input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.htr-pill:has(:checked) {
+  border-color: var(--htr-accent);
+  background: var(--htr-accent);
+  color: var(--on-strong);
+}
+
+.htr-pill:has(:focus-visible) {
+  outline: 2px solid var(--htr-accent);
+  outline-offset: 2px;
+}
+
+.htr-days .htr-pill {
+  flex: 1;
+  padding: 0 0.25rem;
+}
+
+@media (max-width: 480px) {
+  .htr-dialog {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    border-radius: 1.25rem 1.25rem 0 0;
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  }
+
+  .htr-quest:has(.htr-risk, .htr-streak-chip) {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 1rem;
+    padding-block: 0.5rem;
+  }
+
+  .htr-quest:has(.htr-risk, .htr-streak-chip) .htr-mark {
+    grid-row: span 2;
+  }
+
+  .htr-quest .htr-risk {
+    justify-self: start;
+  }
+
+  .htr-manage-row .htr-manage-name {
+    white-space: normal;
+    line-height: 1.25;
   }
 }
 

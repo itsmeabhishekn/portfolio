@@ -51,6 +51,8 @@ export function useTasks({
 }) {
   const [board, setBoard] = useState<Board>(EMPTY);
   const boardRef = useRef<Board>(EMPTY);
+  /** The account loaded last, so a slow answer for an earlier one is dropped. */
+  const loadingFor = useRef("");
 
   const commit = useCallback((next: Board) => {
     boardRef.current = next;
@@ -60,11 +62,13 @@ export function useTasks({
   const load = useCallback(
     async (owner: string) => {
       if (!supabase) return;
+      loadingFor.current = owner;
       const [{ data: listRows, error: listError }, { data: taskRows, error: taskError }] =
         await Promise.all([
           supabase.from("task_lists").select("*").eq("user_id", owner).order("sort_order"),
           supabase.from("tasks").select("*").eq("user_id", owner),
         ]);
+      if (loadingFor.current !== owner) return;
       if (listError || taskError) {
         report(listError?.message ?? taskError?.message ?? "Could not load tasks.");
         return;
@@ -92,7 +96,7 @@ export function useTasks({
         ...t,
         due: t.due ? String(t.due).slice(0, 10) : null,
       }));
-      commit({ owner, lists, tasks });
+      if (loadingFor.current === owner) commit({ owner, lists, tasks });
     },
     [commit, report, supabase],
   );

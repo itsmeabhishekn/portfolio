@@ -2,8 +2,9 @@ export const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 export const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
 /**
- * The one Google account allowed into the private apps (habit tracker, job
- * tracker). Supabase RLS enforces it too; this only picks the screen to show.
+ * The one Google account allowed into the job tracker. Supabase RLS enforces it
+ * too; this only picks the screen to show. The habit tracker takes every account
+ * on its allowlist and asks Supabase instead.
  */
 export const allowedEmail = (
   process.env.NEXT_PUBLIC_HTRACKER_ALLOWED_EMAIL ?? ""

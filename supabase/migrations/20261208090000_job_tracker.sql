@@ -1,5 +1,7 @@
 -- Job tracker: companies, jobs, status history, crawl runs and the editable
--- search profile. Safe to run more than once.
+-- search profile. Safe to run more than once, but run
+-- 20261217090000_htracker_more_accounts.sql again after it: this file puts back
+-- an access check that lets every Habit Logs account into the job tracker.
 --
 -- Apply with `npx supabase db push`, or paste into the Supabase SQL editor.
 -- Access reuses the htracker allowlist: a row in public.htracker_allowlist

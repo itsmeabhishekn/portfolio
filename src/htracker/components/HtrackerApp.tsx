@@ -131,6 +131,8 @@ export function HtrackerApp() {
   const flushing = useRef(false);
   const savedCount = useRef(0);
   const loadError = useRef("");
+  /** Whose board this is, for answers that arrive after the account changed. */
+  const activeUser = useRef<string | null>(null);
 
   const load = useCallback(
     async (userId: string) => {
@@ -139,6 +141,7 @@ export function HtrackerApp() {
 
       const loaded = await fetchBoard(supabase, userId, today);
 
+      if (activeUser.current !== userId) return;
       // These rows may predate a check-in saved meanwhile; its own reload follows.
       if (savedCount.current !== savedAtStart) return;
 
@@ -160,29 +163,57 @@ export function HtrackerApp() {
     [supabase, today],
   );
 
+  function clearBoard() {
+    setOwnerId(null);
+    setHabits([]);
+    setPaused([]);
+    setCheckins([]);
+    setXp(0);
+    setMessage("");
+    setSyncStalled(false);
+  }
+
+  /** Opens the account's own board if it is on the allowlist (RLS enforces it too). */
+  async function enter(userId: string) {
+    if (!supabase) return;
+    if (activeUser.current !== userId) {
+      if (activeUser.current) {
+        clearBoard();
+        setStatus("boot");
+      }
+      activeUser.current = userId;
+    }
+
+    const { data: allowed, error } = await supabase.rpc("htracker_is_allowed");
+    if (activeUser.current !== userId) return;
+    if (error) {
+      setMessage(error.message);
+      setStatus((cur) => (cur === "ready" ? cur : "error"));
+      return;
+    }
+    if (allowed !== true) {
+      clearBoard();
+      setStatus("blocked");
+      return;
+    }
+    setOwnerId(userId);
+    void load(userId);
+    void loadTasks(userId);
+  }
+
   // The session is shared with the other apps on this site (see lib/supabase/auth).
   const session = useAuthSession({
     supabase,
     enabled: !demo,
+    anyAccount: true,
     onChange(event) {
       if (event.kind === "guest") {
-        setOwnerId(null);
-        setHabits([]);
-        setPaused([]);
-        setCheckins([]);
-        setXp(0);
+        activeUser.current = null;
+        clearBoard();
         setStatus("guest");
         return;
       }
-      if (event.kind === "blocked") {
-        setOwnerId(null);
-        setStatus("blocked");
-        return;
-      }
-      const uid = event.session.user.id;
-      setOwnerId(uid);
-      void load(uid);
-      void loadTasks(uid);
+      void enter(event.session.user.id);
     },
   });
 
@@ -484,7 +515,7 @@ export function HtrackerApp() {
             <p>
               {connectCode
                 ? "Sign in to connect your device. You’ll be asked to approve it next."
-                : "Sign in with the Google account on the allowlist."}
+                : "Accounts are invite-only. Sign in with the Google account that was added for you."}
             </p>
             <div className="htr-gate-actions">
               <button className="htr-btn" type="button" onClick={() => void signIn()} disabled={busy}>
@@ -501,7 +532,7 @@ export function HtrackerApp() {
           <section className="htr-gate">
             <h2>This account is not allowed</h2>
             <p>
-              Signed in as {session?.user.email}. Add that address to the allowlist,
+              Signed in as {session?.user.email}. Ask for that address to be added,
               or switch Google accounts.
             </p>
             <button className="htr-btn htr-btn-ghost" type="button" onClick={() => void signOut()}>

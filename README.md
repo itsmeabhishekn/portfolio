@@ -6,6 +6,16 @@ Next.js static export served from S3 + CloudFront (`npm run deploy:s3`). Private
 - `/job-tracker/` – job application board with a daily crawler (Supabase + GitHub Actions), described below
 - `/squat/` – separate Vite app with its own API (`squat/`, `squat-api/`)
 
+## Habit tracker accounts
+
+Each account on the allowlist gets its own private board: nobody sees another account's habits, tasks or devices. Run `supabase/migrations/20261217090000_htracker_more_accounts.sql` once, then add people in the SQL editor (no redeploy needed):
+
+```sql
+insert into public.htracker_allowlist (email) values ('name@gmail.com');
+```
+
+They don't get the job tracker, which can send email from your Gmail. That needs `job_tracker = true` on their row, and `NEXT_PUBLIC_HTRACKER_ALLOWED_EMAIL` still names the one account its page opens for.
+
 ## Habit widget (iPhone)
 
 A Home and Lock Screen widget that runs in the Claude app (iOS 26.4 or later). Its source is in `ios-widget/`, and it is published as a private Claude artifact. It shows the day's numbers and never signs in: it asks for a code, and you approve that code at `/htracker/`.
@@ -34,7 +44,7 @@ GitHub Actions (started by Supabase pg_cron at 03:00 IST, or "Run crawl now")
 
 ### Setup (once)
 
-1. **Database.** Apply the `job_*` files in `supabase/migrations/`, starting with `20261208090000_job_tracker.sql` (`npx supabase db push`, or paste it into the SQL editor). It reuses `htracker_allowlist`: your Google email must be in it (see `src/htracker/schema.sql`). Optional demo rows: `supabase/seed/job_tracker_demo.sql`.
+1. **Database.** Apply the `job_*` files in `supabase/migrations/`, starting with `20261208090000_job_tracker.sql` (`npx supabase db push`, or paste it into the SQL editor). It reuses `htracker_allowlist`: your Google email must be in it, with `job_tracker = true` (see `src/htracker/schema.sql`). Optional demo rows: `supabase/seed/job_tracker_demo.sql`.
 2. **Auth redirect.** Supabase → Authentication → URL Configuration → Redirect URLs: add `https://abhishekn.dev/job-tracker/` (and `http://localhost:3000/job-tracker/` for dev).
 3. **GitHub secrets** (repo → Settings → Secrets and variables → Actions):
    | Secret | Value |

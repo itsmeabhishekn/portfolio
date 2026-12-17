@@ -21,10 +21,13 @@ export type AuthEvent =
 export function useAuthSession({
   supabase,
   enabled,
+  anyAccount = false,
   onChange,
 }: {
   supabase: SupabaseClient | null;
   enabled: boolean;
+  /** Report every signed-in account as allowed; the app checks access itself. */
+  anyAccount?: boolean;
   onChange: (event: AuthEvent) => void;
 }): Session | null {
   const [session, setSession] = useState<Session | null>(null);
@@ -37,11 +40,11 @@ export function useAuthSession({
     } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next);
       if (!next) report({ kind: "guest" });
-      else if (!isAllowedEmail(next.user.email)) report({ kind: "blocked", session: next });
+      else if (!anyAccount && !isAllowedEmail(next.user.email)) report({ kind: "blocked", session: next });
       else report({ kind: "allowed", session: next });
     });
     return () => subscription.unsubscribe();
-  }, [enabled, supabase]);
+  }, [anyAccount, enabled, supabase]);
 
   return session;
 }

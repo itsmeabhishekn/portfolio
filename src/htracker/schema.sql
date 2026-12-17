@@ -80,6 +80,7 @@ with check (auth.uid() = user_id and public.htracker_is_allowed());
 grant select, insert, update, delete on public.habits to authenticated;
 grant select, insert, update, delete on public.checkins to authenticated;
 
+-- More accounts: supabase/migrations/20261217090000_htracker_more_accounts.sql.
 -- Replace with the Gmail you will click in "Sign in with Google".
 insert into public.htracker_allowlist (email)
 values ('YOUR_GOOGLE_EMAIL@gmail.com')

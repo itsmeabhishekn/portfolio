@@ -24,7 +24,7 @@ import { TaskBoard } from "@htracker/components/TaskBoard";
 import { ViewSwitch } from "@htracker/components/ViewSwitch";
 import { subscribeClock } from "@htracker/lib/clock";
 import { readConnectCode, subscribeConnectCode } from "@htracker/lib/connect-code";
-import { addDays, dayKey, habitDay } from "@htracker/lib/dates";
+import { addDays, dayKey } from "@htracker/lib/dates";
 import { demoHabitBoard } from "@htracker/lib/demo-data";
 import {
   doneDelta,
@@ -71,11 +71,8 @@ export function HtrackerApp() {
 
   // Read-only demo (?demo=1): sample data instead of Supabase, writes refused.
   const demo = useSyncExternalStore(subscribeDemo, isDemoUrl, () => false);
-  // Habits follow the owner's day, which ends at noon. The demo, like tasks, is
-  // on the calendar day.
-  const calendarDay = useSyncExternalStore(subscribeClock, dayKey, dayKey);
-  const ownDay = useSyncExternalStore(subscribeClock, habitDay, habitDay);
-  const today = demo ? calendarDay : ownDay;
+  // Moves on at midnight, also while the page stays open.
+  const today = useSyncExternalStore(subscribeClock, dayKey, dayKey);
   const demoBoard = useMemo(() => (demo ? demoHabitBoard(today) : null), [demo, today]);
   const shownStatus: Status = demo ? "ready" : status;
 
@@ -121,7 +118,7 @@ export function HtrackerApp() {
     supabase,
     userId: ownerId,
     demo,
-    today: calendarDay,
+    today,
     guard: blockedByDemo,
     report: setMessage,
   });
@@ -403,7 +400,7 @@ export function HtrackerApp() {
   const boardShown = shownStatus === "ready" && Boolean(demo || session?.user.email);
 
   const habitsLeft = view.habits.filter((habit) => isOpen(habit, view.checkins, today)).length;
-  const tasksDue = dueSummary(taskBoard.tasks, calendarDay);
+  const tasksDue = dueSummary(taskBoard.tasks, today);
   const level = levelFromXp(view.xp);
   const title = !boardShown
     ? "Habit Logs"
@@ -537,7 +534,7 @@ export function HtrackerApp() {
             tasksView={
               taskBoard.loaded ? (
                 <TaskBoard
-                  today={calendarDay}
+                  today={today}
                   lists={taskBoard.lists}
                   tasks={taskBoard.tasks}
                   actions={taskBoard.actions}
@@ -549,7 +546,7 @@ export function HtrackerApp() {
             duePanel={
               taskBoard.loaded ? (
                 <DueTasksPanel
-                  today={calendarDay}
+                  today={today}
                   lists={taskBoard.lists}
                   tasks={taskBoard.tasks}
                   actions={taskBoard.actions}
@@ -558,7 +555,6 @@ export function HtrackerApp() {
               ) : null
             }
             today={today}
-            calendarDay={calendarDay}
             habits={view.habits}
             paused={demo ? [] : paused}
             waiting={!demo && syncStalled ? pending.length : 0}

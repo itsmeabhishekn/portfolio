@@ -6,18 +6,6 @@ export function dayKey(date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-/**
- * The hour a habit day ends, local time. At noon, a day that starts in the
- * evening and runs past midnight stays one day: until then it is still "today".
- */
-export const HABIT_DAY_ENDS_AT = 12;
-
-/** The habit day `date` falls in. Tasks use the calendar day (dayKey) instead. */
-export function habitDay(date = new Date()): string {
-  const day = dayKey(date);
-  return date.getHours() < HABIT_DAY_ENDS_AT ? addDays(day, -1) : day;
-}
-
 export function addDays(day: string, delta: number): string {
   const [year, month, date] = day.split("-").map(Number);
   const next = new Date(year, month - 1, date + delta);

@@ -17,7 +17,7 @@
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 
 import { createClient } from "@supabase/supabase-js";
-import { habitDay } from "@htracker/lib/dates";
+import { dayKey } from "@htracker/lib/dates";
 import { fetchBoard } from "@htracker/lib/load";
 import { daySummary } from "@htracker/lib/stats";
 
@@ -102,10 +102,10 @@ async function summary(secret: string, rawOffset: number) {
   }
 
   // The day rules read local time and this runs in UTC, so times are moved by
-  // the device's offset: its noon is noon here.
+  // the device's offset: its midnight is midnight here.
   const offset = Number.isInteger(rawOffset) && Math.abs(rawOffset) <= 14 * 60 ? rawOffset : 0;
   const local = (time: number) => new Date(time + offset * 60_000);
-  const today = habitDay(local(Date.now()));
+  const today = dayKey(local(Date.now()));
 
   const board = await fetchBoard(db, device.user_id, today);
   if (board.error) throw new Error(board.error);

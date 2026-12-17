@@ -18,6 +18,7 @@ const dayOf = (when, zone) => {
   return dayAt(p.year, p.month, p.day);
 };
 const sayDay = (day, locale, options) => formatOf(locale, { ...options, timeZone: "UTC" }).format(new Date(day * DAY));
+const midnights = (now, n = 3) => Array.from({ length: n }, (_, i) => { const d = new Date(now); return { at: new Date(d.getFullYear(), d.getMonth(), d.getDate() + i + 1).getTime() + 1000, state: {} }; });
 const count = (n, one, many = one + "s") => n + " " + (+n === 1 ? one : many);
 
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" };
@@ -28,11 +29,9 @@ const system = ({ ground, well, ink, gray, accent }) => {
     root: { containerBackground: { linear: [ground, ground] }, tint: accent, color: ink, design: "rounded", lineGap: 3, padding: 4, ...FULL } }; };
 const { t, pill, ink, ground, second, round, root } = system({ ground: P("#74DCA6", "#0F3D2A"), ink: P("#0B2A1C", "#F2F5F3"), gray: P("#0B2A1CC4", "#F2F5F3B3"), accent: ACCENT });
 
-// The tracker's day ends at noon, so before noon it is still yesterday there.
-const habitDay = (now, zone) => dayOf(now - DAY / 2, zone);
 const waiting = ctx => !ctx.state.data && ctx.state.code && ctx.now < ctx.state.codeUntil;
-// Numbers of an earlier habit day say nothing about today.
-const fresh = ctx => ctx.state.data && dayOf(ctx.state.data.day, ctx.timeZone) === habitDay(ctx.now, ctx.timeZone);
+// Numbers of an earlier day say nothing about today.
+const fresh = ctx => ctx.state.data && dayOf(ctx.state.data.day, ctx.timeZone) === dayOf(ctx.now, ctx.timeZone);
 
 async function read(ctx) {
   const offset = -new Date(ctx.now).getTimezoneOffset();
@@ -101,7 +100,7 @@ function dayView(ctx) {
       VStack({ align: "leading", spacing: 4, width: 150 }, HStack({ spacing: 0, width: 150 }, t(alert, 15, "semibold", { maxWidth: "infinity", frameAlign: "leading" }), refresh()), tiles(marks, 150, 50, say))),
     gap(), HStack({ spacing: 8, maxWidth: "infinity" }, second(level + ", " + d.xp + " of " + d.xpGoal + " XP", 13, { maxWidth: "infinity", frameAlign: "leading" }), second(perfect, 13)));
 
-  const today = habitDay(ctx.now, ctx.timeZone), last = dayOf(d.day, ctx.timeZone);
+  const today = dayOf(ctx.now, ctx.timeZone), last = dayOf(d.day, ctx.timeZone);
   // Share of each day's habits that was done, oldest first, today at the end.
   const days = n => Array.from({ length: n }, (_, i) => { const day = today - (n - 1 - i), at = d.history.length - 1 - (last - day); return { day, v: day > last ? 0 : d.history[at] ?? 0 }; });
   const week = (w, h) => HStack({ spacing: 0, width: w }, days(7).map(({ day, v }, i) => VStack({ spacing: 4, width: w / 7 },
@@ -143,11 +142,9 @@ widget = {
     },
     async refresh(ctx) { await widget.load(ctx); },
   },
-  // The habit day turns at noon, and a code runs out.
+  // The day turns at midnight, and a code runs out.
   timeline(ctx) {
-    const noon = new Date(ctx.now); noon.setHours(12, 0, 1, 0);
-    if (noon.getTime() <= ctx.now) noon.setDate(noon.getDate() + 1);
-    const times = [noon.getTime()];
+    const times = midnights(ctx.now, 1).map(entry => entry.at);
     if (waiting(ctx)) times.push(ctx.state.codeUntil + 1000);
     return times.sort((a, b) => a - b).map(at => ({ at, state: {} }));
   },

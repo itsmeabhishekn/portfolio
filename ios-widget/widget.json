@@ -1,31 +1,33 @@
-{"skill": "c088a724.af6f2619", "harness": "1.1", 
-  "name": "Habits left",
-  "prompt": "An iOS widget for my habit tracker that does not log in: I approve the device on the tracker. It shows only numbers: habits done and left today, how many are at risk, level, XP and perfect days. Read only.",
-  "look": {
-    "level": 3,
-    "style": "Tick tiles",
-    "idea": "How many habits are left today",
-    "hero": "one tile per habit due today, filled when done",
-    "archetype": "tiles",
-    "palette": "mint, deep green",
-    "type": "rounded, count 34 to 48 bold"
+{
+ "skill": "a2283bac.97670531",
+ "harness": "1.1",
+ "name": "Habits left",
+ "prompt": "An iOS widget for my habit tracker that does not log in: I approve the device on the tracker. It shows only numbers: habits done and left today, how many are at risk, level, XP and perfect days. Read only.",
+ "look": {
+  "level": 3,
+  "style": "Tick tiles",
+  "idea": "How many habits are left today",
+  "hero": "one tile per habit due today, filled when done",
+  "archetype": "tiles",
+  "palette": "mint, deep green",
+  "type": "rounded, count 34 to 48 bold"
+ },
+ "hosts": [
+  "edgjmuuiivyqcrtajvtf.supabase.co"
+ ],
+ "location": false,
+ "settings": [],
+ "connector": null,
+ "updates": [
+  {
+   "kind": "poll",
+   "origin": "inferred",
+   "minutes": 30
   },
-  "hosts": [
-    "edgjmuuiivyqcrtajvtf.supabase.co"
-  ],
-  "location": false,
-  "settings": [],
-  "connector": null,
-  "updates": [
-    {
-      "kind": "poll",
-      "origin": "inferred",
-      "minutes": 30
-    },
-    {
-      "kind": "clock",
-      "origin": "inferred",
-      "every": 1440
-    }
-  ]
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 1440
+  }
+ ]
 }

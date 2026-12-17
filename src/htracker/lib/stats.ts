@@ -1,4 +1,4 @@
-import { addDays, currentWeekDays, habitDay, lastSevenDays, weekMonday } from "@htracker/lib/dates";
+import { addDays, currentWeekDays, dayKey, lastSevenDays, weekMonday } from "@htracker/lib/dates";
 import { isoWeekday, isScheduled } from "@htracker/lib/schedule";
 import type { Checkin, CheckinStatus, Habit } from "@htracker/lib/types";
 
@@ -57,7 +57,7 @@ export function isChecked(checkins: Checkin[], habitId: string, day: string) {
   return statusOf(checkins, habitId, day) === "done";
 }
 
-const addedOn = (habit: Habit) => habitDay(new Date(habit.created_at));
+const addedOn = (habit: Habit) => dayKey(new Date(habit.created_at));
 
 /** Days done in the Monday to Sunday week that holds `day`. */
 export function doneInWeek(habit: Habit, checkins: Checkin[], day: string) {

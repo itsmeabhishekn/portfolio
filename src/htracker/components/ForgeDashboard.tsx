@@ -7,7 +7,6 @@ import {
   elapsedDays,
   monthLabel,
   monthWeekBands,
-  parseDay,
 } from "@htracker/lib/dates";
 import {
   consistencyBoard,
@@ -30,9 +29,7 @@ type Props = {
   tasksView: ReactNode;
   /** Rail panel on the habits view listing tasks due today. */
   duePanel: ReactNode;
-  /** The habit day, which can lag the calendar day until noon. */
   today: string;
-  calendarDay: string;
   habits: Habit[];
   paused: Habit[];
   /** Check-ins kept on this device because the last save did not get through. */
@@ -77,7 +74,6 @@ export function ForgeDashboard({
   tasksView,
   duePanel,
   today,
-  calendarDay,
   habits,
   paused,
   waiting,
@@ -180,18 +176,6 @@ export function ForgeDashboard({
                 ) : null}
               </div>
             </div>
-
-            {today !== calendarDay ? (
-              <p className="htr-meta">
-                Still{" "}
-                {parseDay(today).toLocaleDateString("en-IN", {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "long",
-                })}
-                , until noon.
-              </p>
-            ) : null}
 
             {waiting > 0 ? (
               <p className="htr-waiting" role="status">

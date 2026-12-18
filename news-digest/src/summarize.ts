@@ -208,9 +208,9 @@ export function capSections(items: DigestItem[], rejected: Rejected[]): DigestIt
 }
 
 /** Scores the backup digest must reach without an AI judge. */
-export const PLAIN_MIN_SCORE = 9;
+export const PLAIN_MIN_SCORE = 12;
 const PLAIN_BIG_OUTLETS = 3;
-const PLAIN_BIG_POINTS = 500;
+const PLAIN_BIG_POINTS = 1000;
 
 /**
  * The digest without AI: stricter keyword scores, fewer stories, each with

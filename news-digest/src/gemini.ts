@@ -3,6 +3,9 @@ import { describeError } from "./http.ts";
 /** Stable free-tier Flash model. Override with the GEMINI_MODEL repo variable. */
 export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 
+/** Reply length limit, in tokens. Thinking counts toward it. */
+export const MAX_OUTPUT_TOKENS = 32_768;
+
 export type GeminiConfig = {
   apiKey: string;
   model?: string;
@@ -48,12 +51,13 @@ export async function geminiJson(config: GeminiConfig, system: string, prompt: s
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts: [{ text: prompt }] }],
-    generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
+    // Judging ~50 stories is a long reply, and thinking counts toward the limit: leave plenty of room.
+    generationConfig: { responseMimeType: "application/json", temperature: 0.4, maxOutputTokens: MAX_OUTPUT_TOKENS },
   });
 
   for (let attempt = 1; ; attempt += 1) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), config.timeoutMs ?? 120_000);
+    const timer = setTimeout(() => controller.abort(), config.timeoutMs ?? 300_000);
     let res: globalThis.Response;
     try {
       res = await doFetch(url, {
@@ -90,6 +94,10 @@ export async function geminiJson(config: GeminiConfig, system: string, prompt: s
       .map((part) => part.text)
       .join("");
     if (!text) throw new GeminiError(`empty reply (finishReason ${candidate?.finishReason ?? "none"})`);
+    // A reply cut off at the length limit is half a JSON object: say so, rather than "not valid JSON".
+    if (candidate?.finishReason === "MAX_TOKENS") {
+      throw new GeminiError(`reply cut off at the output limit after ${text.length} characters`);
+    }
     return extractJson(text);
   }
 }

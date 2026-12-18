@@ -359,6 +359,11 @@ describe("gemini", () => {
     assert.equal(new Headers(calls[0]!.headers).get("x-goog-api-key"), "k");
   });
 
+  it("says when a reply was cut off at the length limit", async () => {
+    const cut = reply({ candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ text: '{"field": [{"id": "f1"' }] } }] });
+    await assert.rejects(geminiJson({ apiKey: "k", fetchImpl: (async () => cut) as typeof fetch }, "s", "p"), /cut off at the output limit/);
+  });
+
   it("reports a blocked prompt", async () => {
     await assert.rejects(
       geminiJson({ apiKey: "k", fetchImpl: (async () => reply({ promptFeedback: { blockReason: "SAFETY" } })) as typeof fetch }, "s", "p"),

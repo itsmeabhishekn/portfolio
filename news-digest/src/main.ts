@@ -73,16 +73,21 @@ async function main() {
   if (!apiKey) {
     log("GEMINI_API_KEY is not set: saving the keyword-only digest.");
   } else if (field.length || talk.length) {
+    const started = Date.now();
+    const seconds = () => Math.round((Date.now() - started) / 1000);
     try {
       const reply = await geminiJson({ apiKey, model }, DIGEST_SYSTEM, digestPrompt(day, field, talk, radar.newModels, market));
       const judged = applyDigestReply(field, talk, radar.newModels.length, reply);
       const kept = (s: string) => judged.items.filter((i) => i.section === s).length;
-      log(`${model} kept ${kept("field")} field, ${kept("ai")} AI and ${kept("talk")} talk stories; left out ${judged.rejected.length}`);
+      log(`${model} kept ${kept("field")} field, ${kept("ai")} AI and ${kept("talk")} talk stories in ${seconds()} s; left out ${judged.rejected.length}`);
       for (const [i, line] of judged.modelLines) radar.newModels[i]!.line = line;
       digest = { day, tldr: judged.tldr, aiModel: model, items: judged.items, radar, rejected: judged.rejected };
+      report.push({ name: `Gemini ${model} (${seconds()} s)`, count: judged.written });
     } catch (error) {
       // Never lose the day over the AI step: the keyword-only digest is saved instead.
-      log(`Gemini failed, saving the keyword-only digest: ${describeError(error)}`);
+      log(`Gemini failed after ${seconds()} s, saving the keyword-only digest: ${describeError(error)}`);
+      // Saved with the digest, so the reason can be read from the database, not only the Actions log.
+      report.push({ name: `Gemini ${model} (${seconds()} s)`, count: 0, error: describeError(error) });
     }
   }
 

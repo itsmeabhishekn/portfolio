@@ -1,6 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 import { clip, plainText } from "../text.ts";
-import type { Article } from "../types.ts";
+import type { Article, FeedKind } from "../types.ts";
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -44,7 +44,7 @@ function isoDate(value: string): string | null {
 }
 
 /** RSS 2.0, RSS 1.0 (RDF) or Atom, as articles. Bad entries are skipped. */
-export function parseFeed(xml: string, source: string): Article[] {
+export function parseFeed(xml: string, source: string, kind: FeedKind = "field"): Article[] {
   const doc = parser.parse(xml) as Node;
   const rss = doc.rss as Node | undefined;
   const rdf = doc["rdf:RDF"] as Node | undefined;
@@ -61,6 +61,7 @@ export function parseFeed(xml: string, source: string): Article[] {
         title,
         url,
         source,
+        kind,
         publishedAt: isoDate(text(raw.pubDate) || text(raw["dc:date"])),
         excerpt: clip(plainText(text(raw.description) || text(raw["content:encoded"])), 700),
       });
@@ -74,6 +75,7 @@ export function parseFeed(xml: string, source: string): Article[] {
         title,
         url,
         source,
+        kind,
         publishedAt: isoDate(text(raw.published) || text(raw.updated)),
         excerpt: clip(plainText(text(raw.summary) || text(raw.content)), 700),
       });

@@ -1,18 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { extractJson, geminiJson, GeminiError } from "../src/gemini.ts";
-import { dedupe, defaultTag, looksEnglish, pick, scoreArticle } from "../src/rank.ts";
+import { bigStories, dedupe, defaultTag, looksEnglish, pick, publisher, sameEvent, scoreArticle } from "../src/rank.ts";
 import { parseFeed } from "../src/sources/feed.ts";
-import { isPrerelease } from "../src/sources/index.ts";
+import { isMainRelease, isPrerelease } from "../src/sources/index.ts";
+import { coinPrices, modelRadar, splitName, trendingModels, type OpenRouterModel } from "../src/sources/radar.ts";
 import { itemRows } from "../src/store.ts";
-import { applyDigestReply, plainItem, plainTldr } from "../src/summarize.ts";
+import { applyDigestReply, LIMITS, plainDigest, plainItem } from "../src/summarize.ts";
 import { clip, normaliseUrl, plainText } from "../src/text.ts";
-import type { Article } from "../src/types.ts";
+import type { Article, BigStory, Radar } from "../src/types.ts";
 
 const article = (over: Partial<Article>): Article => ({
   title: "Something happened",
   url: `https://example.com/${Math.random()}`,
   source: "InfoQ",
+  kind: "field",
   publishedAt: "2026-12-18T01:00:00Z",
   excerpt: "",
   ...over,
@@ -44,6 +46,11 @@ describe("feeds", () => {
     assert.equal(entry!.title, "v1.2.3");
     assert.equal(entry!.url, "https://a.example/v1.2.3");
     assert.equal(entry!.excerpt, "Fix");
+  });
+
+  it("keeps the project's own releases, not its sub-packages", () => {
+    for (const t of ["v22.12.0", "TypeScript 7.1", "2026-12-17, Version 26.15.1 'Lithium' (LTS), @RafaelGSS"]) assert.ok(isMainRelease(t), t);
+    for (const t of ["vscode-typescript/v1.1.0", "@next/swc 16.1.0", "Weekly notes"]) assert.ok(!isMainRelease(t), t);
   });
 
   it("refuses something that is not a feed", () => {
@@ -116,50 +123,220 @@ describe("ranking", () => {
     assert.equal(chosen.filter((s) => s.isRelease).length, 2);
   });
 
+  it("counts loose words like API only in a backend setting", () => {
+    assert.equal(scoreArticle(article({ title: "ML Kit Decisions API brings fast decisions to Android" })).score, 0);
+    assert.ok(scoreArticle(article({ title: "Designing an API gateway for Node.js services" })).score > 10);
+  });
+
+  it("pushes frontend and mobile stories down", () => {
+    const mobile = scoreArticle(article({ title: "Kotlin coroutines on Android with GraphQL" }));
+    const backend = scoreArticle(article({ title: "GraphQL federation on the server" }));
+    assert.ok(mobile.score < backend.score);
+  });
+
+  it("scores model launches as AI news", () => {
+    const launch = scoreArticle(article({ title: "DeepSeek V4.1 Flash beats GPT-6 on benchmarks" }));
+    assert.ok(launch.score >= 9);
+    assert.equal(defaultTag(launch), "AI");
+  });
+
+  it("keeps general news out of the field shortlist, and Node.js alpha posts out entirely", () => {
+    const chosen = pick([
+      article({ title: "Kafka 5.0 released", source: "Hacker News", points: 200 }),
+      article({ title: "Kafka-themed game tops charts", source: "IGN", kind: "general" }),
+      article({ title: "Node.js 27.0.0-alpha.0.4.0 (Alpha)", source: "Node.js Blog" }),
+    ]);
+    assert.deepEqual(chosen.map((s) => s.title), ["Kafka 5.0 released"]);
+  });
+
   it("skips posts that are clearly not in English", () => {
     assert.ok(!looksEnglish(article({ title: "Proxy-Diagnostik direkt in Claude", excerpt: "Ein Server mit Node.js und für die Praxis" })));
     assert.ok(looksEnglish(article({ title: "How we cut Kafka latency", excerpt: "This is the story of the migration" })));
   });
 });
 
-describe("AI reply", () => {
-  const stories = [
+describe("AI judging", () => {
+  const field = [
     scoreArticle(article({ title: "Kafka 5.0 drops ZooKeeper", excerpt: "KRaft only." })),
     scoreArticle(article({ title: "NestJS v12.7.3", isRelease: true, excerpt: "Bug fixes." })),
+    scoreArticle(article({ title: "Mistral 5 Flash released", excerpt: "A new model." })),
+    scoreArticle(article({ title: "TanStack Start 1.0 ships", excerpt: "A React framework." })),
+  ];
+  const talk: BigStory[] = [
+    { ...scoreArticle(article({ title: "GTA 6 delayed to 2027", source: "IGN", kind: "general" })), outlets: ["IGN", "Polygon"] },
+    { ...scoreArticle(article({ title: "A celebrity bought a phone", source: "The Verge", kind: "general" })), outlets: ["The Verge", "Wired"] },
   ];
 
-  it("applies a good reply and checks every field", () => {
-    const { tldr, items, written } = applyDigestReply(stories, {
+  it("keeps only solid and big stories, and records why the rest were left out", () => {
+    const judged = applyDigestReply(field, talk, 1, {
       tldr: "Kafka finished its move to KRaft.",
-      items: [
+      field: [
         {
-          id: "s1",
+          id: "f1",
+          verdict: "solid",
+          section: "field",
           summary: "Kafka 5.0 removes ZooKeeper.",
           why_it_matters: "Fewer moving parts.",
           interview_angle: "I'd mention KRaft simplifies ops.",
           tag: "Not a tag",
           terms: [{ term: "KRaft", explanation: "Kafka's built-in consensus." }, { term: "" }, "junk"],
         },
-        { id: "s2", summary: "Patch release.", tag: "AI" },
+        { id: "f2", verdict: "solid", summary: "Patch release.", tag: "AI" },
+        { id: "f3", verdict: "solid", section: "ai", summary: "Mistral shipped Flash.", tag: "AI" },
+        { id: "f4", verdict: "borderline", reason: "Frontend framework" },
       ],
+      talk: [
+        { id: "t1", verdict: "big", summary: "Rockstar delayed GTA 6.", why_it_matters: "Everyone was waiting.", tag: "Gaming" },
+        { id: "t2", verdict: "skip", reason: "Not news" },
+      ],
+      models: [{ id: "m1", line: "A small fast model." }],
     });
-    assert.equal(written, 2);
-    assert.equal(tldr, "Kafka finished its move to KRaft.");
-    assert.equal(items[0]!.tag, "Engineering"); // bad tag: falls back to the ranking's tag
-    assert.deepEqual(items[0]!.terms, [{ term: "KRaft", explanation: "Kafka's built-in consensus." }]);
-    assert.equal(items[1]!.tag, "Release"); // a release stays a release
+    assert.equal(judged.written, 4);
+    assert.deepEqual(
+      judged.items.map((i) => [i.section, i.title]),
+      [
+        ["field", "Kafka 5.0 drops ZooKeeper"],
+        ["field", "NestJS v12.7.3"],
+        ["ai", "Mistral 5 Flash released"],
+        ["talk", "GTA 6 delayed to 2027"],
+      ],
+    );
+    assert.equal(judged.items[0]!.tag, "Engineering"); // bad tag: falls back to the ranking's tag
+    assert.deepEqual(judged.items[0]!.terms, [{ term: "KRaft", explanation: "Kafka's built-in consensus." }]);
+    assert.equal(judged.items[1]!.tag, "Release"); // a release stays a release, and stays in the field
+    assert.equal(judged.items[3]!.tag, "Gaming");
+    assert.deepEqual(
+      judged.rejected.map((r) => [r.title, r.verdict, r.reason]),
+      [
+        ["TanStack Start 1.0 ships", "borderline", "Frontend framework"],
+        ["A celebrity bought a phone", "skip", "Not news"],
+      ],
+    );
+    assert.equal(judged.modelLines.get(0), "A small fast model.");
   });
 
-  it("keeps the no-AI version of a story the reply leaves out", () => {
-    const { items, written, tldr } = applyDigestReply(stories, { items: [{ id: "s9", summary: "Wrong id" }] });
-    assert.equal(written, 0);
-    assert.equal(items[0]!.summary, "KRaft only.");
-    assert.equal(tldr, plainTldr(stories));
+  it("leaves out stories the reply skips or passes without a summary", () => {
+    const judged = applyDigestReply(field, [], 0, { field: [{ id: "f1", verdict: "solid" }, { id: "f9", verdict: "solid", summary: "Wrong id" }] });
+    assert.equal(judged.items.length, 0);
+    assert.equal(judged.rejected.length, 4);
+    assert.match(judged.tldr, /quiet day/);
+  });
+
+  it("caps each section and records the overflow", () => {
+    const many = Array.from({ length: LIMITS.talk + 2 }, (_, i) => ({
+      ...scoreArticle(article({ title: `Big story number ${i} about ${["chips", "games", "phones", "courts", "markets", "outages", "laws"][i]}` })),
+      outlets: ["A", "B"],
+    }));
+    const judged = applyDigestReply([], many, 0, { talk: many.map((_, i) => ({ id: `t${i + 1}`, verdict: "big", summary: "Yes." })) });
+    assert.equal(judged.items.length, LIMITS.talk);
+    assert.equal(judged.rejected.filter((r) => r.verdict === "over limit").length, 2);
+  });
+
+  it("without AI, keeps only high keyword scores and very widely covered stories", () => {
+    const strong = scoreArticle(article({ title: "Kafka and Redis outage post-mortem", source: "Hacker News", points: 400 }));
+    const weak = scoreArticle(article({ title: "Weekly notes", excerpt: "some docker" }));
+    const wide: BigStory = { ...scoreArticle(article({ title: "Chip ban", kind: "general" })), outlets: ["A", "B", "C"] };
+    const narrow: BigStory = { ...scoreArticle(article({ title: "Phone case", kind: "general" })), outlets: ["A", "B"] };
+    const { items, rejected } = plainDigest([strong, weak], [wide, narrow]);
+    assert.deepEqual(items.map((i) => [i.section, i.title]), [["field", strong.title], ["talk", "Chip ban"]]);
+    assert.deepEqual(rejected.map((r) => r.title), ["Weekly notes", "Phone case"]);
   });
 
   it("finds JSON inside a code fence", () => {
     assert.deepEqual(extractJson('Here:\n```json\n{"a": 1}\n```'), { a: 1 });
     assert.throws(() => extractJson("no json here"), GeminiError);
+  });
+});
+
+describe("big stories", () => {
+  it("counts publishers by site, not by feed", () => {
+    assert.equal(publisher(article({ url: "https://www.techcrunch.com/2026/12/x" })), "techcrunch.com");
+    assert.equal(publisher(article({ url: "https://news.ycombinator.com/item?id=1" })), null);
+  });
+
+  it("matches two outlets' headlines about the same event", () => {
+    assert.ok(sameEvent("Rockstar delays GTA 6 to 2027", "GTA 6 delayed again, now 2027"));
+    assert.ok(!sameEvent("Apple launches iPhone 19", "Nvidia earnings beat estimates"));
+  });
+
+  it("needs two publishers or a very popular post, and skips stories already shortlisted", () => {
+    const gta = [
+      article({ title: "Rockstar delays GTA 6 to 2027", url: "https://ign.com/gta", source: "IGN", kind: "general" }),
+      article({ title: "GTA 6 delayed again, now 2027", url: "https://polygon.com/gta", source: "Polygon", kind: "general" }),
+    ];
+    const twoFeedsOneSite = [
+      article({ title: "Startup raises seed round", url: "https://techcrunch.com/a", source: "TechCrunch", kind: "general" }),
+      article({ title: "Startup raises seed round", url: "https://techcrunch.com/a", source: "TechCrunch AI", kind: "ai" }),
+    ];
+    const popular = article({ title: "A law passed", url: "https://law.example/x", source: "Hacker News", points: 900 });
+    const shortlisted = article({ title: "Kafka 5.0 drops ZooKeeper", url: "https://kafka.example", source: "Hacker News", points: 900 });
+    const stories = bigStories([...gta, ...twoFeedsOneSite, popular, shortlisted], [scoreArticle(shortlisted)]);
+    assert.deepEqual(stories.map((s) => s.title), ["Rockstar delays GTA 6 to 2027", "A law passed"]);
+    assert.deepEqual(stories[0]!.outlets, ["IGN", "Polygon"]);
+  });
+});
+
+describe("radar", () => {
+  const now = new Date("2026-12-18T12:00:00Z");
+  const hoursAgo = (h: number) => Math.floor((now.getTime() - h * 3_600_000) / 1000);
+  const model = (id: string, name: string, created: number, intelligence: number | null, coding: number | null = null): OpenRouterModel => ({
+    id,
+    name,
+    created,
+    description: "First sentence. Second sentence.",
+    context_length: 1_000_000,
+    pricing: { prompt: "0.00000008", completion: "0.00000024" },
+    benchmarks: { artificial_analysis: { intelligence_index: intelligence, coding_agent_index: coding } },
+  });
+  const all = [
+    model("lab/top", "Lab: Top Model", hoursAgo(500), 65, 58),
+    model("lab/top:batch", "Lab: Top Model (batch)", hoursAgo(500), 65, 58),
+    model("lab/second", "Lab: Second", hoursAgo(400), 60, 59),
+    model("other/fresh", "Other: Fresh 1", hoursAgo(10), 40),
+    model("other/old", "Other: Old", hoursAgo(60), 30),
+  ];
+
+  it("lists models from the last 48 hours with price, rank and first sentence", () => {
+    const radar = modelRadar(all, now, null);
+    assert.deepEqual(radar.newModels.map((m) => m.id), ["other/fresh"]);
+    const fresh = radar.newModels[0]!;
+    assert.equal(fresh.maker, "Other");
+    assert.equal(fresh.priceIn, 0.08);
+    assert.equal(fresh.priceOut, 0.24);
+    assert.equal(fresh.rank, 3);
+    assert.equal(fresh.line, "First sentence.");
+    assert.equal(radar.rankedCount, 4);
+  });
+
+  it("counts a model's variants once and tracks movement since the last digest", () => {
+    const previous: Pick<Radar, "leaderboard" | "coding"> = {
+      leaderboard: [{ id: "lab/second", name: "Second", maker: "Lab", score: 60, rank: 1, change: null, isNew: false, url: "" }],
+      coding: [],
+    };
+    const radar = modelRadar(all, now, previous);
+    assert.deepEqual(radar.leaderboard.map((e) => [e.name, e.rank, e.change, e.isNew]), [
+      ["Top Model", 1, null, true],
+      ["Second", 2, -1, false],
+      ["Fresh 1", 3, null, true],
+      ["Old", 4, null, true],
+    ]);
+    assert.deepEqual(radar.coding.map((e) => e.name), ["Second", "Top Model"]);
+  });
+
+  it("splits maker and name, and drops listing suffixes", () => {
+    assert.deepEqual(splitName("Anthropic: Claude Fable 5.2 (batch)"), { maker: "Anthropic", name: "Claude Fable 5.2" });
+    assert.deepEqual(splitName("Plain"), { maker: "", name: "Plain" });
+  });
+
+  it("skips quantised copies of trending models", () => {
+    const trending = trendingModels([{ id: "qwen/Qwen4" }, { id: "unsloth/Qwen4-GGUF" }, { id: "x/Qwen4-Uncensored" }, { id: "deepseek/V4" }]);
+    assert.deepEqual(trending.map((t) => t.id), ["qwen/Qwen4", "deepseek/V4"]);
+  });
+
+  it("reads coin prices and rounds the daily change", () => {
+    assert.deepEqual(coinPrices({ bitcoin: { usd: 44000, inr: 4_060_000, usd_24h_change: -2.98644 } }), [
+      { coin: "Bitcoin", symbol: "BTC", usd: 44000, inr: 4_060_000, change24h: -2.99 },
+    ]);
   });
 });
 
@@ -200,10 +377,12 @@ describe("gemini", () => {
 });
 
 describe("store rows", () => {
-  it("numbers stories from 1 and sends nulls for missing numbers", () => {
-    const item = plainItem(scoreArticle(article({ title: "Kafka 5.0", excerpt: "x" })));
-    const [row] = itemRows({ day: "2026-12-18", tldr: "t", aiModel: null, items: [item] });
+  it("numbers stories from 1 and sends the section and nulls for missing numbers", () => {
+    const item = plainItem(scoreArticle(article({ title: "Kafka 5.0", excerpt: "x" })), "field");
+    const radar: Radar = { newModels: [], leaderboard: [], coding: [], rankedCount: 0, trending: [], market: [] };
+    const [row] = itemRows({ day: "2026-12-18", tldr: "t", aiModel: null, items: [item], radar, rejected: [] });
     assert.equal(row!.rank, 1);
+    assert.equal(row!.section, "field");
     assert.equal(row!.points, null);
     assert.equal(row!.tag, "Engineering");
   });

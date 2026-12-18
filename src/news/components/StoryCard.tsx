@@ -25,7 +25,7 @@ export function StoryCard({ item }: { item: NewsItem }) {
 
       {item.why_it_matters ? (
         <p className="news-why">
-          <strong>Why it matters.</strong> {item.why_it_matters}
+          <strong>{item.section === "talk" ? "Why people are talking." : "Why it matters."}</strong> {item.why_it_matters}
         </p>
       ) : null}
 

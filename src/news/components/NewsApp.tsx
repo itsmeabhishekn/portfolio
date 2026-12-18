@@ -4,19 +4,26 @@ import { CalendarDays, ChevronLeft, ChevronRight, Rss } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { getSupabase } from "@/lib/supabase/client";
-import { dateFromUrl, loadDays, loadItems, longDate, setDateInUrl } from "@news/lib/data";
-import { NEWS_TAGS, type DigestDay, type NewsItem, type NewsTag } from "@news/lib/types";
+import { dateFromUrl, loadDays, loadDetails, loadItems, longDate, setDateInUrl } from "@news/lib/data";
+import type { DayDetails, DigestDay, NewsItem, NewsSection } from "@news/lib/types";
 import { DayCalendar } from "@news/components/DayCalendar";
+import { LeftOut, RadarPanels, Ticker } from "@news/components/RadarPanels";
 import { StoryCard } from "@news/components/StoryCard";
 
 type DaysState = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; days: DigestDay[] };
-/** Stories for one day. Anything for a different day than the one shown counts as still loading. */
-type ItemsState =
+/** One day's stories and radar. Anything for a different day than the one shown counts as still loading. */
+type DayState =
   | { kind: "error"; day: string; message: string }
-  | { kind: "ready"; day: string; items: NewsItem[] }
+  | ({ kind: "ready"; day: string; items: NewsItem[] } & DayDetails)
   | null;
 
 const ARCHIVE_PAGE = 14;
+
+const SECTIONS: { id: NewsSection; title: string; anchor: string; empty: string }[] = [
+  { id: "field", title: "Your field", anchor: "field", empty: "Nothing in backend, cloud or security was strong enough today." },
+  { id: "ai", title: "AI radar", anchor: "ai", empty: "No AI story was strong enough today. The model data below is still current." },
+  { id: "talk", title: "Talk of the day", anchor: "talk", empty: "No big story everyone is talking about today." },
+];
 
 export function NewsApp() {
   const supabase = getSupabase();
@@ -24,8 +31,7 @@ export function NewsApp() {
     supabase ? { kind: "loading" } : { kind: "error", message: "The news feed isn't set up on this copy of the site." },
   );
   const [requested, setRequested] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState<ItemsState>(null);
-  const [tag, setTag] = useState<NewsTag | "All">("All");
+  const [loaded, setLoaded] = useState<DayState>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [archiveShown, setArchiveShown] = useState(ARCHIVE_PAGE);
 
@@ -60,8 +66,8 @@ export function NewsApp() {
     if (!supabase || !digest) return;
     let cancelled = false;
     const day = digest.day;
-    loadItems(supabase, day)
-      .then((stories) => !cancelled && setLoaded({ kind: "ready", day, items: stories }))
+    Promise.all([loadItems(supabase, day), loadDetails(supabase, day)])
+      .then(([items, details]) => !cancelled && setLoaded({ kind: "ready", day, items, ...details }))
       .catch((error: Error) => !cancelled && setLoaded({ kind: "error", day, message: error.message }));
     return () => {
       cancelled = true;
@@ -72,21 +78,21 @@ export function NewsApp() {
     (day: string) => {
       setRequested(day);
       setDateInUrl(day === newest ? null : day);
-      setTag("All");
       setCalendarOpen(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
     },
     [newest],
   );
 
-  const items = loaded && loaded.day === digest?.day ? loaded : null;
-  const shown = useMemo(() => (items?.kind === "ready" ? items.items : []), [items]);
-  const counts = useMemo(() => {
-    const byTag = new Map<NewsTag, number>();
-    for (const item of shown) byTag.set(item.tag, (byTag.get(item.tag) ?? 0) + 1);
-    return byTag;
-  }, [shown]);
-  const filtered = tag === "All" ? shown : shown.filter((item) => item.tag === tag);
+  const dayState = loaded && loaded.day === digest?.day ? loaded : null;
+  const ready = dayState?.kind === "ready" ? dayState : null;
+  const bySection = useMemo(() => {
+    const map = new Map<NewsSection, NewsItem[]>(SECTIONS.map((s) => [s.id, []]));
+    for (const item of ready?.items ?? []) map.get(item.section)?.push(item);
+    return map;
+  }, [ready]);
+  // Digests from before sections existed have no radar; show their sections only if they have stories.
+  const sections = SECTIONS.filter((s) => (bySection.get(s.id)?.length ?? 0) > 0 || ready?.radar);
 
   return (
     <>
@@ -151,39 +157,57 @@ export function NewsApp() {
                   <section className="news-tldr" aria-labelledby="news-tldr-title">
                     <h2 id="news-tldr-title">The day in brief</h2>
                     <p>{digest.tldr}</p>
+                    {ready?.radar ? <Ticker market={ready.radar.market} /> : null}
                     <p className="news-byline">
-                      {digest.item_count} stories.{" "}
+                      {digest.item_count} {digest.item_count === 1 ? "story" : "stories"}.{" "}
                       {digest.ai_model
-                        ? `Ranked for backend work, summarised by ${digest.ai_model}.`
-                        : "Ranked for backend work. No AI summaries this day: each story shows its source's own excerpt."}
+                        ? `Picked and summarised by ${digest.ai_model}: only stories it judged solid.`
+                        : "No AI judging this day: picked by keyword score, each with its source's own excerpt."}
                     </p>
                   </section>
 
-                  {!items ? (
+                  {!dayState ? (
                     <p className="news-status" role="status">
                       Loading stories…
                     </p>
-                  ) : items.kind === "error" ? (
+                  ) : dayState.kind === "error" ? (
                     <p className="news-status" role="alert">
-                      Couldn&apos;t load the stories: {items.message}
+                      Couldn&apos;t load the stories: {dayState.message}
                     </p>
                   ) : (
                     <>
-                      <div className="news-filters" role="group" aria-label="Filter by topic">
-                        <button type="button" aria-pressed={tag === "All"} onClick={() => setTag("All")}>
-                          All <span>{shown.length}</span>
-                        </button>
-                        {NEWS_TAGS.filter((t) => counts.has(t)).map((t) => (
-                          <button key={t} type="button" aria-pressed={tag === t} onClick={() => setTag(t)}>
-                            {t} <span>{counts.get(t)}</span>
-                          </button>
-                        ))}
-                      </div>
-                      <div className="news-list">
-                        {filtered.map((item) => (
-                          <StoryCard key={item.id} item={item} />
-                        ))}
-                      </div>
+                      {sections.length > 1 ? (
+                        <nav className="news-jump" aria-label="Sections">
+                          {sections.map((s) => (
+                            <a key={s.id} href={`#${s.anchor}`}>
+                              {s.title} <span>{bySection.get(s.id)?.length ?? 0}</span>
+                            </a>
+                          ))}
+                        </nav>
+                      ) : null}
+
+                      {sections.map((s) => {
+                        const stories = bySection.get(s.id) ?? [];
+                        return (
+                          <section key={s.id} id={s.anchor} className="news-section" aria-labelledby={`news-${s.anchor}-title`}>
+                            <h2 id={`news-${s.anchor}-title`} className="news-section-title">
+                              {s.title}
+                            </h2>
+                            {stories.length ? (
+                              <div className="news-list">
+                                {stories.map((item) => (
+                                  <StoryCard key={item.id} item={item} />
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="news-empty">{s.empty}</p>
+                            )}
+                            {s.id === "ai" && ready?.radar ? <RadarPanels radar={ready.radar} /> : null}
+                          </section>
+                        );
+                      })}
+
+                      {ready ? <LeftOut rejected={ready.rejected} /> : null}
                     </>
                   )}
                 </>

@@ -92,3 +92,18 @@ export function sameVersion(a: string, b: string): boolean {
   for (const v of versions(b)) if (va.has(v)) return true;
   return false;
 }
+
+/** Title words with plurals and tenses folded ("delays", "delayed" -> "delay"), for matching two outlets' headlines. */
+export function stemmedWords(title: string): Set<string> {
+  const out = new Set<string>();
+  for (const w of titleWords(title)) {
+    if (w.length < 3 && !/\d/.test(w)) continue;
+    out.add(w.length > 4 ? w.replace(/(ing|ed|es|s)$/, "") : w);
+  }
+  return out;
+}
+
+/** Calendar day in India, YYYY-MM-DD. The digest is "today" for its reader. */
+export function istDay(now = new Date()): string {
+  return new Date(now.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+}

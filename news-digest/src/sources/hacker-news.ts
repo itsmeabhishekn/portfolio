@@ -30,6 +30,7 @@ export async function hackerNews(http: Fetcher, since: Date): Promise<Article[]>
       // Ask HN and Show HN posts without a link point at the discussion.
       url: hit.url || commentsUrl,
       source: "Hacker News",
+      kind: "field",
       publishedAt: hit.created_at,
       excerpt: clip(plainText(hit.story_text ?? ""), 500),
       points: hit.points ?? 0,

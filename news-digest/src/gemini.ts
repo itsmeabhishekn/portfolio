@@ -48,12 +48,21 @@ export async function geminiJson(config: GeminiConfig, system: string, prompt: s
   const doFetch = config.fetchImpl ?? fetch;
   const sleep = config.sleep ?? defaultSleep;
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const body = JSON.stringify({
-    systemInstruction: { parts: [{ text: system }] },
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    // Judging ~50 stories is a long reply, and thinking counts toward the limit: leave plenty of room.
-    generationConfig: { responseMimeType: "application/json", temperature: 0.4, maxOutputTokens: MAX_OUTPUT_TOKENS },
-  });
+  // Low thinking: judging headlines needs little, and full thinking took over 7 minutes.
+  // A model that refuses the setting gets the request again without it.
+  let lowThinking = true;
+  const body = () =>
+    JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      // Judging ~50 stories is a long reply, and thinking counts toward the limit: leave plenty of room.
+      generationConfig: {
+        responseMimeType: "application/json",
+        temperature: 0.4,
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
+        ...(lowThinking ? { thinkingConfig: { thinkingLevel: "LOW" } } : {}),
+      },
+    });
 
   for (let attempt = 1; ; attempt += 1) {
     const controller = new AbortController();
@@ -63,7 +72,7 @@ export async function geminiJson(config: GeminiConfig, system: string, prompt: s
       res = await doFetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": config.apiKey },
-        body,
+        body: body(),
         signal: controller.signal,
       });
     } catch (error) {
@@ -83,6 +92,11 @@ export async function geminiJson(config: GeminiConfig, system: string, prompt: s
     if (!res.ok) {
       // Error bodies carry a reason but never the key; keep the first line short.
       const detail = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 300);
+      if (res.status === 400 && lowThinking && /thinking/i.test(detail)) {
+        lowThinking = false;
+        attempt -= 1; // not the model's fault: this retry is free
+        continue;
+      }
       throw new GeminiError(`HTTP ${res.status} from ${model}: ${detail}`);
     }
 

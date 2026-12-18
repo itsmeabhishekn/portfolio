@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { extractJson, geminiJson, GeminiError } from "../src/gemini.ts";
+import { extractJson, geminiJson, geminiJsonWithFallback, GeminiError } from "../src/gemini.ts";
 import { bigStories, dedupe, defaultTag, looksEnglish, pick, publisher, sameEvent, scoreArticle } from "../src/rank.ts";
 import { parseFeed } from "../src/sources/feed.ts";
 import { isMainRelease, isPrerelease } from "../src/sources/index.ts";
@@ -401,6 +401,42 @@ describe("gemini", () => {
       /HTTP 400/,
     );
     assert.equal(n, 1);
+  });
+
+  const byModel = (answers: Record<string, () => Response>, asked: string[]) =>
+    (async (url: string) => {
+      const model = /models\/([^:]+):/.exec(url)![1]!;
+      asked.push(model);
+      return answers[model]!();
+    }) as unknown as typeof fetch;
+  const ok = () => reply({ candidates: [{ content: { parts: [{ text: '{"ok": true}' }] } }] });
+
+  it("moves to the next model when the first is overloaded", async () => {
+    const asked: string[] = [];
+    const busy: string[] = [];
+    const result = await geminiJsonWithFallback(
+      { apiKey: "k", sleep: async () => {}, fetchImpl: byModel({ a: () => reply({ error: "high demand" }, 503), b: ok }, asked) },
+      ["a", "b"],
+      "s",
+      "p",
+      (from) => busy.push(from),
+    );
+    assert.deepEqual(result, { model: "b", reply: { ok: true } });
+    assert.deepEqual(asked, ["a", "a", "b"]); // one retry on the busy model first
+    assert.deepEqual(busy, ["a"]);
+  });
+
+  it("does not switch models over a bad reply, and throws when every model is busy", async () => {
+    const asked: string[] = [];
+    await assert.rejects(
+      geminiJsonWithFallback({ apiKey: "k", sleep: async () => {}, fetchImpl: byModel({ a: () => reply({ error: "bad" }, 400), b: ok }, asked) }, ["a", "b"], "s", "p"),
+      /HTTP 400/,
+    );
+    assert.deepEqual(asked, ["a"]);
+    await assert.rejects(
+      geminiJsonWithFallback({ apiKey: "k", sleep: async () => {}, fetchImpl: byModel({ a: () => reply({}, 429), b: () => reply({}, 503) }, []) }, ["a", "b"], "s", "p"),
+      (error: unknown) => error instanceof GeminiError && error.status === 503,
+    );
   });
 });
 

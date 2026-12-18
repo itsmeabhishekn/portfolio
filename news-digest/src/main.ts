@@ -7,12 +7,12 @@
  *   npm run digest        (needs SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY; GEMINI_API_KEY optional)
  *   npm run digest:dry    (prints the digest; no writes; GEMINI_API_KEY optional)
  */
-import { DEFAULT_GEMINI_MODEL, geminiJson } from "./gemini.ts";
+import { DEFAULT_GEMINI_MODEL, FALLBACK_GEMINI_MODELS, geminiJsonWithFallback } from "./gemini.ts";
 import { createFetcher, describeError } from "./http.ts";
 import { bigStories, pick } from "./rank.ts";
 import { collect, type SourceReport } from "./sources/index.ts";
 import { fetchCoins, fetchOpenRouter, fetchTrending, modelRadar } from "./sources/radar.ts";
-import { createServiceClient, digestExists, previousRadar, saveDigest } from "./store.ts";
+import { createServiceClient, previousRadar, savedDigest, saveDigest } from "./store.ts";
 import { applyDigestReply, DIGEST_SYSTEM, digestPrompt, plainDigest, plainTldr } from "./summarize.ts";
 import { istDay } from "./text.ts";
 import type { Digest, Radar } from "./types.ts";
@@ -41,8 +41,10 @@ async function main() {
 
   const db = dryRun ? null : createServiceClient(required("SUPABASE_URL"), required("SUPABASE_SERVICE_ROLE_KEY"));
 
-  if (db && process.env.SKIP_IF_EXISTS === "1" && (await digestExists(db, day))) {
-    log(`Digest for ${day} already saved; nothing to do.`);
+  // The backup run only steps in when the morning run left no Gemini-judged digest.
+  const saved = db ? await savedDigest(db, day) : "none";
+  if (process.env.SKIP_IF_EXISTS === "1" && saved === "judged") {
+    log(`Gemini-judged digest for ${day} already saved; nothing to do.`);
     return;
   }
 
@@ -75,28 +77,48 @@ async function main() {
   } else if (field.length || talk.length) {
     const started = Date.now();
     const seconds = () => Math.round((Date.now() - started) / 1000);
+    const models = [model, ...FALLBACK_GEMINI_MODELS.filter((m) => m !== model)];
+    let used = model;
     try {
-      const reply = await geminiJson({ apiKey, model }, DIGEST_SYSTEM, digestPrompt(day, field, talk, radar.newModels, market));
+      const answer = await geminiJsonWithFallback(
+        { apiKey },
+        models,
+        DIGEST_SYSTEM,
+        digestPrompt(day, field, talk, radar.newModels, market),
+        (from, error) => {
+          log(`${from} is busy after ${seconds()} s (${describeError(error)}); trying the next model`);
+          report.push({ name: `Gemini ${from} (${seconds()} s)`, count: 0, error: describeError(error) });
+        },
+      );
+      used = answer.model;
+      const reply = answer.reply;
       const judged = applyDigestReply(field, talk, radar.newModels.length, reply);
       const kept = (s: string) => judged.items.filter((i) => i.section === s).length;
-      log(`${model} kept ${kept("field")} field, ${kept("ai")} AI and ${kept("talk")} talk stories in ${seconds()} s; left out ${judged.rejected.length}`);
+      log(`${used} kept ${kept("field")} field, ${kept("ai")} AI and ${kept("talk")} talk stories in ${seconds()} s; left out ${judged.rejected.length}`);
       for (const [i, line] of judged.modelLines) radar.newModels[i]!.line = line;
-      digest = { day, tldr: judged.tldr, aiModel: model, items: judged.items, radar, rejected: judged.rejected };
-      report.push({ name: `Gemini ${model} (${seconds()} s)`, count: judged.written });
+      digest = { day, tldr: judged.tldr, aiModel: used, items: judged.items, radar, rejected: judged.rejected };
+      report.push({ name: `Gemini ${used} (${seconds()} s)`, count: judged.written });
     } catch (error) {
       // Never lose the day over the AI step: the keyword-only digest is saved instead.
-      log(`Gemini failed after ${seconds()} s, saving the keyword-only digest: ${describeError(error)}`);
+      log(`Gemini failed after ${seconds()} s: ${describeError(error)}`);
       // Saved with the digest, so the reason can be read from the database, not only the Actions log.
-      report.push({ name: `Gemini ${model} (${seconds()} s)`, count: 0, error: describeError(error) });
+      report.push({ name: `Gemini ${used} (${seconds()} s)`, count: 0, error: describeError(error) });
     }
+  }
+
+  // A keyword-only digest never replaces one Gemini already judged today.
+  if (db && !digest.aiModel && saved === "judged") {
+    log(`Keeping the Gemini-judged digest already saved for ${day}; the keyword-only one is not saved.`);
+    process.exitCode = 1; // still shows the run as failed, so the error is noticed
+    return;
   }
 
   if (!db) {
     console.log(JSON.stringify(digest, null, 2));
     return;
   }
-  const saved = await saveDigest(db, digest, report);
-  log(`Saved ${saved} stories for ${day}`);
+  const count = await saveDigest(db, digest, report);
+  log(`Saved ${count} stories for ${day}`);
 }
 
 function required(name: string): string {

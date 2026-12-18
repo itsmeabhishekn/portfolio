@@ -7,10 +7,14 @@ export function createServiceClient(url: string, serviceKey: string): SupabaseCl
   return createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-export async function digestExists(db: SupabaseClient, day: string): Promise<boolean> {
-  const { data, error } = await db.from("news_digests").select("day").eq("day", day).maybeSingle();
+/** What is already saved for `day`: nothing, a keyword-only digest, or one judged by Gemini. */
+export type SavedDigest = "none" | "plain" | "judged";
+
+export async function savedDigest(db: SupabaseClient, day: string): Promise<SavedDigest> {
+  const { data, error } = await db.from("news_digests").select("ai_model").eq("day", day).maybeSingle();
   if (error) throw new Error(`check digest: ${error.message}`);
-  return Boolean(data);
+  if (!data) return "none";
+  return data.ai_model ? "judged" : "plain";
 }
 
 /** The newest radar before `day`, for leaderboard movement. */

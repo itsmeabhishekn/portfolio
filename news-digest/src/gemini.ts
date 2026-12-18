@@ -3,6 +3,12 @@ import { describeError } from "./http.ts";
 /** Stable free-tier Flash model. Override with the GEMINI_MODEL repo variable. */
 export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 
+/**
+ * Tried in turn when the model before is overloaded ("high demand") or rate
+ * limited. Both are stable and free of charge on Google's pricing page.
+ */
+export const FALLBACK_GEMINI_MODELS = ["gemini-3.6-flash"];
+
 /** Reply length limit, in tokens. Thinking counts toward it. */
 export const MAX_OUTPUT_TOKENS = 32_768;
 
@@ -14,7 +20,42 @@ export type GeminiConfig = {
   timeoutMs?: number;
 };
 
-export class GeminiError extends Error {}
+export class GeminiError extends Error {
+  constructor(
+    message: string,
+    /** HTTP status, when the API answered with an error. */
+    readonly status?: number,
+  ) {
+    super(message);
+  }
+
+  /** Busy or rate limited: another model may well answer. */
+  get overloaded(): boolean {
+    return this.status === 429 || this.status === 503;
+  }
+}
+
+/**
+ * The first model in `models` that answers. Moves on only when a model is
+ * overloaded; any other error (a bad reply, a blocked prompt) is thrown.
+ */
+export async function geminiJsonWithFallback(
+  config: Omit<GeminiConfig, "model">,
+  models: string[],
+  system: string,
+  prompt: string,
+  onFallback: (from: string, error: GeminiError) => void = () => {},
+): Promise<{ model: string; reply: unknown }> {
+  for (let i = 0; ; i += 1) {
+    const model = models[i]!;
+    try {
+      return { model, reply: await geminiJson({ ...config, model }, system, prompt) };
+    } catch (error) {
+      if (!(error instanceof GeminiError) || !error.overloaded || i === models.length - 1) throw error;
+      onFallback(model, error);
+    }
+  }
+}
 
 type Part = { text?: string; thought?: boolean };
 type Response = {
@@ -97,7 +138,7 @@ export async function geminiJson(config: GeminiConfig, system: string, prompt: s
         attempt -= 1; // not the model's fault: this retry is free
         continue;
       }
-      throw new GeminiError(`HTTP ${res.status} from ${model}: ${detail}`);
+      throw new GeminiError(`HTTP ${res.status} from ${model}: ${detail}`, res.status);
     }
 
     const data = (await res.json()) as Response;

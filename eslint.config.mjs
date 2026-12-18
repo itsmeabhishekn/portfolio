@@ -15,6 +15,7 @@ const eslintConfig = defineConfig([
     "squat/**",
     "squat-api/**",
     "job-crawler/**",
+    "news-digest/**",
     "supabase/functions/**",
   ]),
 ]);

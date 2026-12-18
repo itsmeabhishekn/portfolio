@@ -31,6 +31,7 @@ export function Footer() {
         <span className="flex-1 bg-[var(--jobs-mark)]" />
         <span className="flex-1 bg-[var(--habits-mark)]" />
         <span className="flex-1 bg-[var(--squat-mark)]" />
+        <span className="flex-1 bg-[var(--news-mark)]" />
       </div>
     </footer>
   );

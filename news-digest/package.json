@@ -1,0 +1,26 @@
+{
+  "name": "news-digest",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Daily tech news digest for the public /news/ page. Writes to Supabase with the service role key.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "digest": "tsx src/main.ts",
+    "digest:dry": "DRY_RUN=1 tsx src/main.ts",
+    "digest:local": "node --env-file=.env --import tsx src/main.ts",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
+    "fast-xml-parser": "^5.12.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}

@@ -4,12 +4,14 @@ import { sideApps, type SideApp } from "@/data/apps";
 import { demoJobs } from "@job-tracker/lib/demo-data";
 import { HabitsPreview } from "@/components/previews/HabitsPreview";
 import { JobsPreview } from "@/components/previews/JobsPreview";
+import { NewsPreview } from "@/components/previews/NewsPreview";
 import { SquatPreview } from "@/components/previews/SquatPreview";
 
 const FIELD: Record<SideApp["id"], string> = {
   "job-tracker": "var(--jobs)",
   htracker: "var(--habits)",
   squat: "var(--squat)",
+  news: "var(--news)",
 };
 
 /** Picked at build time, so the home page doesn't ship the whole sample board. */
@@ -28,6 +30,7 @@ const newJobs = demoJobs("2026-12-12")
 function Preview({ id }: { id: SideApp["id"] }) {
   if (id === "job-tracker") return <JobsPreview jobs={newJobs} />;
   if (id === "htracker") return <HabitsPreview />;
+  if (id === "news") return <NewsPreview />;
   return <SquatPreview />;
 }
 
@@ -52,7 +55,8 @@ export function AppBlocks() {
         <section
           key={app.id}
           aria-labelledby={`app-${app.id}`}
-          className="flex min-w-0 flex-col px-[clamp(1rem,2.5vw,2rem)] pt-7"
+          // Tech news is public and reads wider: it takes a whole row under the other three.
+          className={`flex min-w-0 flex-col px-[clamp(1rem,2.5vw,2rem)] pt-7 ${app.open ? "lg:col-span-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-x-[clamp(1rem,2.5vw,2rem)]" : ""}`}
           style={{ background: FIELD[app.id], color: "var(--on-field)" }}
         >
           <div className="on-color">
@@ -61,13 +65,22 @@ export function AppBlocks() {
             </h2>
             <p className="mt-1 max-w-[36ch]">{app.description}</p>
             <div className="mb-4 mt-1 flex flex-wrap gap-x-6">
-              <AppLink app={app} href={app.demoHref} className="inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">
-                Try the demo
-                <ArrowRight className="arrow size-4.5" aria-hidden="true" />
-              </AppLink>
-              <AppLink app={app} href={app.href} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">
-                Sign in
-              </AppLink>
+              {app.open ? (
+                <AppLink app={app} href={app.href} className="inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">
+                  Read today&apos;s digest
+                  <ArrowRight className="arrow size-4.5" aria-hidden="true" />
+                </AppLink>
+              ) : (
+                <>
+                  <AppLink app={app} href={app.demoHref} className="inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">
+                    Try the demo
+                    <ArrowRight className="arrow size-4.5" aria-hidden="true" />
+                  </AppLink>
+                  <AppLink app={app} href={app.href} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">
+                    Sign in
+                  </AppLink>
+                </>
+              )}
             </div>
           </div>
           <div className="grid flex-1">

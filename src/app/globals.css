@@ -33,10 +33,14 @@
   --squat: light-dark(#ffa66b, #7a3512);
   --squat-strong: light-dark(#b8420b, #ffb585);
   --squat-soft: light-dark(#ffe6d6, #4c2c1b);
+  --news: light-dark(#c9b0ff, #45297e);
+  --news-strong: light-dark(#6131d6, #cdb6ff);
+  --news-soft: light-dark(#eee6ff, #32264c);
   /* Small swatches, which need more punch than a field in the dark. */
   --jobs-mark: light-dark(#8db4ff, #9dbdff);
   --habits-mark: light-dark(#74dca6, #7fe0ad);
   --squat-mark: light-dark(#ffa66b, #ffb585);
+  --news-mark: light-dark(#c9b0ff, #cdb6ff);
   --alert: light-dark(#b4231a, #ff9d92);
   --alert-soft: light-dark(#fde7e4, #4a2320);
   --on-field: light-dark(#16181d, #ffffff);

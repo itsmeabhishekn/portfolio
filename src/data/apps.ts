@@ -9,7 +9,7 @@ import type { Challenge } from "@/lib/challenge";
  * into out/squat/). Those need a full page load rather than a Next.js <Link>.
  */
 export type SideApp = {
-  id: "squat" | "htracker" | "job-tracker";
+  id: "squat" | "htracker" | "job-tracker" | "news";
   name: string;
   tagline: string;
   description: string;
@@ -17,6 +17,8 @@ export type SideApp = {
   /** Opens the read-only demo with sample data. No account needed. */
   demoHref: string;
   spa?: boolean;
+  /** Open to everyone: no demo and no sign-in, just a link to read it. */
+  open?: boolean;
 };
 
 export const APPS_HUB_PATH = "/apps/";
@@ -61,5 +63,15 @@ export const sideApps: SideApp[] = [
     // Squat's demo is enforced by the API: POST /auth/demo issues a read-only token.
     demoHref: "/squat/login?demo=1",
     spa: true,
+  },
+  {
+    id: "news",
+    name: "Tech news",
+    tagline: "Daily digest",
+    description:
+      "The day's backend, cloud and AI news, ranked and summarised every morning.",
+    href: "/news/",
+    demoHref: "/news/",
+    open: true,
   },
 ];

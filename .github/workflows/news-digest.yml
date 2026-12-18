@@ -1,0 +1,62 @@
+# Daily tech news digest for the public /news/ page. Writes to Supabase with the
+# service role key.
+#
+# Started three ways:
+#   1. Supabase pg_cron sends a workflow_dispatch at 07:00 IST, and a backup at
+#      09:30 IST that does nothing if today's digest is already saved
+#      (supabase/migrations/20261218090000_news_digest.sql).
+#   2. "Run workflow" in the Actions tab, to rebuild today's digest.
+#   3. GitHub's own schedule below, as a last resort, since it can start hours
+#      late. It also does nothing if today's digest is already saved.
+#
+# GEMINI_API_KEY (repo secret) is optional: without it, or if Gemini fails, the
+# digest is saved with each source's own excerpt instead of AI summaries.
+name: news-digest
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+    inputs:
+      skip_if_exists:
+        description: "1 = do nothing if today's digest is already saved (empty: rebuild it)"
+        required: false
+        default: ""
+
+# Its own group: never waits for, or cancels, the job crawl.
+concurrency:
+  group: news-digest
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: news-digest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: news-digest/package-lock.json
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: Build and save the digest
+        run: npm run digest
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Optional repo variable to change models without a code change.
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          SKIP_IF_EXISTS: ${{ github.event_name == 'schedule' && '1' || inputs.skip_if_exists }}

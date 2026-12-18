@@ -16,6 +16,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
+      url: `${url.replace(/\/$/, "")}/news/`,
+      lastModified: new Date(),
+      changeFrequency: "daily",
+      priority: 0.6,
+    },
+    {
       url: `${url.replace(/\/$/, "")}/privacy/`,
       lastModified: new Date(),
       changeFrequency: "yearly",

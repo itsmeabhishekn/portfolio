@@ -8,7 +8,7 @@ import { APPS_HUB_PATH } from "@/data/apps";
 
 export const metadata: Metadata = {
   title: "Apps",
-  description: "Side apps: Squat, Habit Logs and the job tracker.",
+  description: "Side apps: Squat, Habit Logs, the job tracker and a daily tech news digest.",
   robots: { index: false, follow: false },
   alternates: { canonical: APPS_HUB_PATH },
 };

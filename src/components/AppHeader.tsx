@@ -11,6 +11,7 @@ const TAB_LABEL: Record<SideApp["id"], string> = {
   "job-tracker": "Jobs",
   htracker: "Habits",
   squat: "Squat",
+  news: "News",
 };
 
 /**

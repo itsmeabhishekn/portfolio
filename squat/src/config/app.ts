@@ -18,4 +18,5 @@ export const TOUCH_TARGET_PX = 44;
 export const OTHER_APPS = [
   { label: "Jobs", href: "/job-tracker/" },
   { label: "Habits", href: "/htracker/" },
+  { label: "News", href: "/news/" },
 ] as const;

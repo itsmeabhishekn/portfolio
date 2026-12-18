@@ -1,5 +1,5 @@
 import { canonicalSkill, extractSkills, mentionsSkill } from "../parse/skills.ts";
-import { canonicalPlace, locationInfo } from "../parse/location.ts";
+import { AUSTRALIAN_PLACES, canonicalPlace, locationInfo } from "../parse/location.ts";
 import type { Profile, RawJob, WorkMode } from "../types.ts";
 import { normalizeCompany } from "./dedupe.ts";
 
@@ -46,7 +46,11 @@ export function isRelevantTitle(title: string, profile: Profile): boolean {
   return matchesKeyword(title, profile.keywords) !== null || GENERIC_ENGINEERING.test(title);
 }
 
-/** Strict location check for big boards: one of your places, or remote that includes India. */
+/** Does the profile list a place in Australia? Then remote roles open to Australia fit too. */
+export const wantsAustralia = (profile: Pick<Profile, "locations">) =>
+  profile.locations.some((place) => AUSTRALIAN_PLACES.has(canonicalPlace(place)));
+
+/** Strict location check for big boards: one of your places, or remote that includes India (or Australia, if listed). */
 export function fitsProfileLocation(
   location: string | null | undefined,
   workMode: WorkMode | undefined,
@@ -55,6 +59,7 @@ export function fitsProfileLocation(
   const info = locationInfo(location, workMode);
   const wanted = new Set(profile.locations.map(canonicalPlace));
   if (info.places.some((place) => wanted.has(place))) return true;
+  if (profile.remote_ok && info.remoteAustralia && wantsAustralia(profile)) return true;
   return profile.remote_ok && info.remote && !info.remoteAbroadOnly;
 }
 

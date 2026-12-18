@@ -1,6 +1,7 @@
 import { isClosed, isUndecided } from "@job-tracker/lib/board";
 import { outreachEmail } from "@job-tracker/lib/contacts";
 import { extractContacts } from "@job-tracker/lib/extract-contacts";
+import { isInAustralia } from "@job-tracker/lib/australia";
 import { asksForSalary, hasSalaryLine } from "@job-tracker/lib/salary";
 import type { ApplicationEmail, Job, Resume } from "@job-tracker/lib/types";
 
@@ -164,7 +165,9 @@ export function buildDrafts(
     const { subject, body } = row ?? original;
     if (row && published && !sameAddress) warnings.push(`The published address is ${published.to}. This draft goes to a different one.`);
     if (hasSalaryLine(body)) warnings.push("This email states your salary, because the post asks for it. Check the numbers.");
-    else if (askedSalary && !row) warnings.push("The post asks about salary. Fill in your salary above, or leave it out.");
+    else if (askedSalary && !row && isInAustralia(job.location)) {
+      warnings.push("The post asks about salary. Your saved numbers are in LPA, so add an AUD figure by hand if you want to.");
+    } else if (askedSalary && !row) warnings.push("The post asks about salary. Fill in your salary above, or leave it out.");
     const draft: Draft = {
       job,
       to: found.to,

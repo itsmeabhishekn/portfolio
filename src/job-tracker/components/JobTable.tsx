@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ScoreChip } from "@job-tracker/components/JobCard";
+import { isInAustralia, WORK_RIGHTS_NOTE } from "@job-tracker/lib/australia";
 import { shortDate, sortJobs, sourceLabel, type SortKey } from "@job-tracker/lib/board";
 import { STATUSES, STATUS_LABELS, type Job, type JobStatus } from "@job-tracker/lib/types";
 
@@ -63,8 +64,10 @@ export function JobTable({ jobs, latestRunId, today, onMove, onOpen }: Props) {
         <tbody>
           {rows.map((job) => {
             const latest = Boolean(latestRunId && job.first_seen_run_id === latestRunId);
+            const australia = isInAustralia(job.location);
+            const className = [latest && "is-latest", australia && "is-australia"].filter(Boolean).join(" ");
             return (
-              <tr key={job.id} className={latest ? "is-latest" : undefined}>
+              <tr key={job.id} className={className || undefined} title={australia ? WORK_RIGHTS_NOTE : undefined}>
                 <td>
                   <ScoreChip score={job.match_score} />
                 </td>

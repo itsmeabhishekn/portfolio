@@ -8,25 +8,64 @@ export const SAME_ADDRESS_DAYS = 7;
 /** A send that never reported back. It may have gone out, so it is never retried. */
 export const STUCK_MINUTES = 10;
 
-const IST_OFFSET_MS = 5.5 * 3_600_000;
+/**
+ * Each email goes out in office hours where the job is: Sydney time for jobs in
+ * Australia, India time for the rest. Weekdays, 09:30 to 18:00 local time.
+ */
+export type Region = "india" | "australia";
+export const REGIONS: Record<Region, { timeZone: string; label: string }> = {
+  india: { timeZone: "Asia/Kolkata", label: "India" },
+  // Daylight saving (AEDT/AEST) comes from the time zone database.
+  australia: { timeZone: "Australia/Sydney", label: "Sydney" },
+};
 const OPENS_AT = 9 * 60 + 30;
 const CLOSES_AT = 18 * 60;
 
-/** The clock in India, readable through the getUTC* methods. */
-const inIndia = (at: Date) => new Date(at.getTime() + IST_OFFSET_MS);
+// Mirrors src/job-tracker/lib/australia.ts, which gives these jobs their glow.
+const AU_WORDS =
+  /\b(australia|australian|new south wales|nsw|sydney|melbourne|brisbane|canberra|adelaide|hobart|gold coast|parramatta|macquarie park|north ryde|chatswood|barangaroo|gosford|central coast|lake macquarie|maitland|hunter valley)\b/i;
+const AU_CODES = /\b(AU|AUS|ANZ)\b/;
+const NOT_NSW = /\b(upon|under|uk|united kingdom|england|tyne|ireland|south africa)\b/i;
 
-/** Midnight in India, as a real instant. */
-export function startOfIstDay(at: Date): Date {
-  const local = inIndia(at);
-  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - IST_OFFSET_MS);
+/** Where the job is, from its location. No location means India. */
+export function regionOf(location: string | null | undefined): Region {
+  if (!location) return "india";
+  const australia =
+    AU_WORDS.test(location) || AU_CODES.test(location) || (/\bnewcastle\b/i.test(location) && !NOT_NSW.test(location));
+  return australia ? "australia" : "india";
 }
 
-/** Monday to Friday, 09:30 to 18:00 IST. */
-export function isOfficeTime(at: Date): boolean {
-  const local = inIndia(at);
-  const day = local.getUTCDay();
-  const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
-  return day >= 1 && day <= 5 && minutes >= OPENS_AT && minutes < CLOSES_AT;
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
+/** The date, weekday (1 = Monday) and minutes past midnight in a region. */
+export function localTime(at: Date, region: Region): { date: string; weekday: number; minutes: number } {
+  const { timeZone } = REGIONS[region];
+  let clock = clocks.get(timeZone);
+  if (!clock) {
+    clock = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+    clocks.set(timeZone, clock);
+  }
+  const part = Object.fromEntries(clock.formatToParts(at).map(({ type, value }) => [type, value]));
+  return {
+    date: `${part.year}-${part.month}-${part.day}`,
+    weekday: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(part.weekday) + 1,
+    minutes: Number(part.hour) * 60 + Number(part.minute),
+  };
+}
+
+/** Monday to Friday, 09:30 to 18:00, local time in the region. */
+export function isOfficeTime(at: Date, region: Region = "india"): boolean {
+  const { weekday, minutes } = localTime(at, region);
+  return weekday >= 1 && weekday <= 5 && minutes >= OPENS_AT && minutes < CLOSES_AT;
 }
 
 /** 10 to 20 minutes, picked from the last email's id so every check agrees. */
@@ -36,11 +75,19 @@ export function gapMinutes(lastId: string): number {
   return MIN_GAP_MINUTES + (hash % (MAX_GAP_MINUTES - MIN_GAP_MINUTES + 1));
 }
 
-/** Why nothing may be sent now, or null. `lastAttempts`: newest first, failures included. */
-export function holdReason(now: Date, lastAttempts: { id: string; at: string }[]): string | null {
-  if (!isOfficeTime(now)) return "outside office hours";
-  const today = startOfIstDay(now).getTime();
-  if (lastAttempts.filter(({ at }) => Date.parse(at) >= today).length >= DAILY_LIMIT) return "daily limit reached";
+export type Attempt = { id: string; at: string; region: Region };
+
+/**
+ * Why an email for `region` may not be sent now, or null. `lastAttempts`:
+ * newest first, failures included, both regions. The gap is shared: one Gmail
+ * account sends them all. The daily limit counts per region, per local day.
+ */
+export function holdReason(now: Date, region: Region, lastAttempts: Attempt[]): string | null {
+  const label = REGIONS[region].label;
+  if (!isOfficeTime(now, region)) return `outside office hours (${label})`;
+  const today = localTime(now, region).date;
+  const sentToday = lastAttempts.filter((a) => a.region === region && localTime(new Date(a.at), region).date === today);
+  if (sentToday.length >= DAILY_LIMIT) return `daily limit reached (${label})`;
   const last = lastAttempts[0];
   if (last && now.getTime() - Date.parse(last.at) < gapMinutes(last.id) * 60_000) return "waiting between emails";
   return null;

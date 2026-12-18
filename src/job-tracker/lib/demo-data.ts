@@ -90,7 +90,7 @@ const ROWS: Row[] = [
     description: "Payments reconciliation service: ingest bank files, match transactions, raise exceptions. Idempotency and audit trails matter more than raw throughput here.\n\nWhat we look for:\n• Experience with payment gateways and third-party integrations\n• MongoDB in production, including replication and read performance\n• Authentication and authorisation with JWT\n• Scheduled jobs and notifications",
   },
   {
-    key: "harbor", title: "Software Engineer II, Payments API", location: "Remote, India", mode: "remote", exp: "3-6 years", salary: "₹22-30 LPA",
+    key: "harbor", title: "Software Engineer II, Payments API", location: "Sydney, NSW", mode: "hybrid", exp: "3-6 years", salary: "A$130-150k",
     source: "greenhouse", score: 84, status: "shortlisted", seen: 3, posted: 5, deadlineIn: 6,
     skills: ["Node.js", "PostgreSQL", "Redis", "Kafka", "REST"],
     reasons: ["Skills: Node.js, PostgreSQL, Redis, Kafka, REST (5/5) +35", "Title matches API +10", "Remote (India) +30", "Experience 3-6 yrs fits +9"],

@@ -1,7 +1,7 @@
 import { canonicalPlace, locationInfo } from "../parse/location.ts";
 import { canonicalSkill, extractSkills } from "../parse/skills.ts";
 import type { Profile, RawJob } from "../types.ts";
-import { matchesKeyword } from "./relevance.ts";
+import { matchesKeyword, wantsAustralia } from "./relevance.ts";
 
 export type ScoreResult = {
   score: number;
@@ -83,6 +83,7 @@ export function scoreLocation(job: Pick<RawJob, "location" | "workMode">, profil
 
   if (hit) return { points: full, reason: `Location: ${titleCase(hit)} +${full}` };
   if (info.remote && profile.remote_ok) {
+    if (info.remoteAustralia && wantsAustralia(profile)) return { points: full, reason: `Remote in Australia +${full}` };
     if (info.remoteAbroadOnly) return { points: 10, reason: "Remote, but for another region +10" };
     return { points: full, reason: `Remote +${full}` };
   }

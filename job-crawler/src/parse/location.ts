@@ -23,6 +23,11 @@ const PLACES: [string, RegExp][] = [
   ["ahmedabad", /\bahmedabad\b/i],
   ["kolkata", /\bkolkata\b/i],
   ["jaipur", /\bjaipur\b/i],
+  // Sydney and the Newcastle (NSW) area, where you have full work rights.
+  ["sydney", /\b(sydney|parramatta|macquarie park|north ryde|chatswood|barangaroo|pyrmont|ultimo|surry hills|st leonards|eveleigh)\b/i],
+  // Not Newcastle upon Tyne or Newcastle-under-Lyme in England.
+  ["newcastle", /\b(?:newcastle\b(?![\s-]*(?:upon|under)\b)(?![^;|]*\b(?:uk|united kingdom|england|tyne|ireland|south africa|kwazulu)\b)|hunter valley|hunter region|lake macquarie|maitland)\b/i],
+  ["central coast", /\b(gosford|central coast,?\s*(?:nsw|new south wales|australia)|wyong|erina)\b/i],
 ];
 
 const KERALA = new Set(["kochi", "trivandrum", "kozhikode", "thrissur", "kollam", "alappuzha", "kerala"]);
@@ -30,11 +35,23 @@ const KERALA = new Set(["kochi", "trivandrum", "kozhikode", "thrissur", "kollam"
 const REMOTE_RE = /\b(remote|work\s*from\s*home|wfh|anywhere|telecommute)\b/i;
 // For descriptions, where "remote" must be about the job, not "remote teams".
 const REMOTE_JOB_RE = /\b(fully\s+remote|100%\s+remote|remote\s+(?:role|position|job|work|opportunity|first|friendly)|work\s*from\s*home|wfh|work\s+mode\s*:?\s*remote|location\s*:?\s*remote|\(remote\)|-\s*remote\b|\|\|?\s*remote)/i;
-const ABROAD_WORDS = /\b(united states|u\.s\.|canada|united kingdom|europe|emea|amer|americas|latam|germany|poland|ireland|netherlands|spain|france|australia|singapore|japan|brazil|mexico|dubai|uae|saudi|riyadh|london|new york|san francisco|seattle|toronto)\b/i;
+const ABROAD_WORDS = /\b(united states|u\.s\.|canada|united kingdom|europe|emea|amer|americas|latam|germany|poland|ireland|netherlands|spain|france|portugal|australia|new zealand|singapore|japan|brazil|mexico|dubai|uae|saudi|riyadh|london|new york|san francisco|seattle|toronto|vancouver|manila|philippines|vietnam|indonesia|malaysia|thailand)\b/i;
+// "Hybrid" or "Full time" in a location list is not an office.
+const WORK_MODE_ONLY = /^(?:hybrid|on[-\s]?site|in[-\s]office|full[-\s]?time|part[-\s]?time|contract)$/i;
 // Case-sensitive so "join us" is not read as the United States.
 const ABROAD_CODES = /\b(US|USA|UK|EU)\b/;
-const isAbroad = (text: string) => ABROAD_WORDS.test(text) || ABROAD_CODES.test(text);
+// "Texas Remote", "Remote - California": US boards often name only the state.
+const US_STATES =
+  /\b(alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|wisconsin|wyoming)\b/i;
+const isAbroad = (text: string) => ABROAD_WORDS.test(text) || ABROAD_CODES.test(text) || US_STATES.test(text);
 const INDIA_RE = /\b(india|apac|asia|global|globally|worldwide|anywhere)\b/i;
+// Australia, for remote roles you can take from there and for the board's highlight.
+const AUSTRALIA_RE =
+  /\b(australia|australian|new south wales|nsw|sydney|melbourne|brisbane|canberra|adelaide|hobart|gold coast|perth,?\s*(?:wa|western australia)|anz)\b/i;
+const AUSTRALIA_CODES = /\b(AU|AUS|ANZ)\b/;
+export const mentionsAustralia = (text: string) => AUSTRALIA_RE.test(text) || AUSTRALIA_CODES.test(text);
+/** Places in Australia; a profile with one of them takes remote roles open to Australia. */
+export const AUSTRALIAN_PLACES = new Set(["sydney", "newcastle", "central coast"]);
 
 export function canonicalPlace(name: string): string {
   for (const [place, re] of PLACES) if (re.test(name)) return place;
@@ -64,6 +81,8 @@ export type LocationInfo = {
   remote: boolean;
   /** Remote but only for other countries (e.g. "Remote, United States"). */
   remoteAbroadOnly: boolean;
+  /** Remote and open to Australia ("Remote, Australia", "Remote - ANZ"). */
+  remoteAustralia: boolean;
   inKerala: boolean;
 };
 
@@ -71,17 +90,23 @@ export function locationInfo(location: string | null | undefined, workMode: Work
   const text = location ?? "";
   const places = placesIn(text);
   const remote = workMode === "remote" || REMOTE_RE.test(text);
-  // Every remote segment names a foreign region and none names India/global.
-  const segments = text.split(/[;|/]|,(?=\s*remote)/i).filter((s) => REMOTE_RE.test(s));
+  const parts = text.split(/[;|/]|,(?=\s*remote)/i).map((s) => s.trim());
+  const segments = parts.filter((s) => REMOTE_RE.test(s));
+  // "Remote" on its own, next to an office: ATS boards mean remote from that
+  // office's country ("San Francisco; Remote", "Manila; Remote").
+  const bare = segments.length > 0 && segments.every((s) => !s.replace(REMOTE_RE, "").replace(/[^a-z]+/gi, ""));
+  const offices = parts.filter((s) => s && !REMOTE_RE.test(s) && !WORK_MODE_ONLY.test(s));
   const remoteAbroadOnly =
     remote &&
-    segments.length > 0 &&
-    segments.every((s) => isAbroad(s) && !INDIA_RE.test(s)) &&
-    places.length === 0;
+    places.length === 0 &&
+    !INDIA_RE.test(text) &&
+    ((segments.length > 0 && segments.every(isAbroad)) || (bare && offices.length > 0));
   return {
     places,
     remote,
     remoteAbroadOnly,
+    // A bare "Remote" takes its country from the offices listed with it.
+    remoteAustralia: remote && (bare || segments.length === 0 ? mentionsAustralia(text) : segments.some(mentionsAustralia)),
     inKerala: places.some((p) => KERALA.has(p)),
   };
 }

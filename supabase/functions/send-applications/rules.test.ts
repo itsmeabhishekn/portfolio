@@ -1,9 +1,10 @@
 // node --test supabase/functions/send-applications/rules.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DAILY_LIMIT, gapMinutes, holdReason, isOfficeTime, rawMessage, startOfIstDay } from "./rules.ts";
+import { type Attempt, DAILY_LIMIT, gapMinutes, holdReason, isOfficeTime, rawMessage, regionOf } from "./rules.ts";
 
 const ist = (text: string) => new Date(`${text}+05:30`);
+const sydney = (text: string, offset = "+11:00") => new Date(`${text}${offset}`);
 
 test("sends on weekdays from 09:30 to 18:00 IST only", () => {
   assert.equal(isOfficeTime(ist("2026-12-14T09:29:00")), false);
@@ -14,8 +15,31 @@ test("sends on weekdays from 09:30 to 18:00 IST only", () => {
   assert.equal(isOfficeTime(ist("2026-12-19T11:00:00")), false, "Saturday");
 });
 
-test("the day starts at midnight in India", () => {
-  assert.equal(startOfIstDay(ist("2026-12-14T02:00:00")).toISOString(), ist("2026-12-14T00:00:00").toISOString());
+test("sends Australian jobs in Sydney's office hours, with daylight saving", () => {
+  // Summer (AEDT, UTC+11): Monday 09:30 in Sydney is Monday 04:00 in India.
+  assert.equal(isOfficeTime(sydney("2026-12-14T09:30:00"), "australia"), true);
+  assert.equal(isOfficeTime(sydney("2026-12-14T09:29:00"), "australia"), false);
+  assert.equal(isOfficeTime(sydney("2026-12-14T18:00:00"), "australia"), false);
+  assert.equal(isOfficeTime(ist("2026-12-14T04:00:00"), "australia"), true);
+  assert.equal(isOfficeTime(ist("2026-12-14T04:00:00"), "india"), false);
+  // 3 PM in India is 8:30 PM in Sydney: India's day is open, Sydney's is not.
+  assert.equal(isOfficeTime(ist("2026-12-14T15:00:00"), "india"), true);
+  assert.equal(isOfficeTime(ist("2026-12-14T15:00:00"), "australia"), false);
+  // Monday morning in Sydney is still Sunday in India.
+  assert.equal(isOfficeTime(sydney("2026-12-14T10:00:00"), "australia"), true);
+  assert.equal(isOfficeTime(sydney("2026-12-19T10:00:00"), "australia"), false, "Saturday");
+  // Winter (AEST, UTC+10).
+  assert.equal(isOfficeTime(sydney("2027-06-14T09:30:00", "+10:00"), "australia"), true);
+  assert.equal(isOfficeTime(sydney("2027-06-14T09:29:00", "+10:00"), "australia"), false);
+});
+
+test("tells Australian jobs from the rest", () => {
+  for (const place of ["Sydney, NSW", "Remote, Australia", "AU - Sydney", "Newcastle, NSW", "Remote - ANZ"]) {
+    assert.equal(regionOf(place), "australia", place);
+  }
+  for (const place of ["Kochi", "Remote, India", "Newcastle upon Tyne", null, "Austin, Texas"]) {
+    assert.equal(regionOf(place), "india", String(place));
+  }
 });
 
 test("keeps 10 to 20 minutes between emails, not always the same", () => {
@@ -24,18 +48,37 @@ test("keeps 10 to 20 minutes between emails, not always the same", () => {
   assert.ok(new Set(gaps).size > 3);
 
   const at = ist("2026-12-14T11:00:00").toISOString();
-  const after = (minutes: number) => holdReason(new Date(Date.parse(at) + minutes * 60_000), [{ id: "a", at }]);
+  const after = (minutes: number) => holdReason(new Date(Date.parse(at) + minutes * 60_000), "india", [{ id: "a", at, region: "india" }]);
   assert.equal(after(gapMinutes("a") - 1), "waiting between emails");
   assert.equal(after(gapMinutes("a")), null);
 });
 
+test("shares the gap between regions: one Gmail account sends both", () => {
+  const at = ist("2026-12-14T11:00:00").toISOString();
+  assert.equal(holdReason(new Date(Date.parse(at) + 60_000), "australia", [{ id: "a", at, region: "india" }]), "waiting between emails");
+});
+
 test("stops at the daily limit and starts again the next day", () => {
-  const attempts = Array.from({ length: DAILY_LIMIT }, (_, i) => ({
+  const attempts: Attempt[] = Array.from({ length: DAILY_LIMIT }, (_, i) => ({
     id: `id-${i}`,
     at: new Date(ist("2026-12-14T14:00:00").getTime() - i * 15 * 60_000).toISOString(),
+    region: "india",
   }));
-  assert.equal(holdReason(ist("2026-12-14T16:00:00"), attempts), "daily limit reached");
-  assert.equal(holdReason(ist("2026-12-15T10:00:00"), attempts), null);
+  assert.equal(holdReason(ist("2026-12-14T16:00:00"), "india", attempts), "daily limit reached (India)");
+  assert.equal(holdReason(ist("2026-12-15T10:00:00"), "india", attempts), null);
+});
+
+test("counts each region's limit on its own local day", () => {
+  const attempts: Attempt[] = Array.from({ length: DAILY_LIMIT }, (_, i) => ({
+    id: `au-${i}`,
+    at: new Date(sydney("2026-12-14T10:00:00").getTime() + i * 15 * 60_000).toISOString(),
+    region: "australia",
+  }));
+  const later = new Date(Date.parse(attempts[DAILY_LIMIT - 1].at) + 30 * 60_000);
+  assert.equal(holdReason(later, "australia", [...attempts].reverse()), "daily limit reached (Sydney)");
+  // India's day is not used up by Sydney's emails.
+  assert.equal(holdReason(ist("2026-12-14T16:00:00"), "india", [...attempts].reverse()), null);
+  assert.equal(holdReason(sydney("2026-12-15T09:45:00"), "australia", [...attempts].reverse()), null);
 });
 
 const mail = {

@@ -2,6 +2,7 @@
 
 import { addDays } from "@htracker/lib/dates";
 import { shortDate, sourceLabel } from "@job-tracker/lib/board";
+import { isInAustralia, WORK_RIGHTS_NOTE } from "@job-tracker/lib/australia";
 import { applyPriority } from "@job-tracker/lib/priority";
 import { STATUSES, STATUS_LABELS, type Job, type JobStatus } from "@job-tracker/lib/types";
 
@@ -32,10 +33,11 @@ export function JobCard({ job, isLatest, today, dragging, onOpen, onMove, onDrag
   const priority = deciding ? applyPriority(job, today) : null;
   // Only worth flagging while still deciding; it is why the card sank in the column.
   const closed = deciding && job.deadline && job.deadline.slice(0, 10) < today;
+  const australia = isInAustralia(job.location);
 
   return (
     <article
-      className={`jt-card ${isLatest ? "is-latest" : ""} ${dragging ? "is-dragging" : ""}`}
+      className={`jt-card ${isLatest ? "is-latest" : ""} ${australia ? "is-australia" : ""} ${dragging ? "is-dragging" : ""}`}
       draggable
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move";
@@ -53,6 +55,11 @@ export function JobCard({ job, isLatest, today, dragging, onOpen, onMove, onDrag
         <span className="jt-card-head">
           <ScoreChip score={job.match_score} />
           {isLatest ? <span className="jt-badge">New</span> : null}
+          {australia ? (
+            <span className="jt-badge is-australia" title={WORK_RIGHTS_NOTE}>
+              AU work rights
+            </span>
+          ) : null}
           {followUpDue ? (
             <span className="jt-card-note is-alert">{job.follow_up_date! < today ? "Follow-up overdue" : "Follow up today"}</span>
           ) : closed ? (

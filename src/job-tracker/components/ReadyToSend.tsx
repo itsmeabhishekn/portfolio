@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AlertTriangle, Pause, Play, Send } from "lucide-react";
 import { DAILY_LIMIT, isAddress, type Draft, type DraftEdit } from "@job-tracker/lib/drafts";
 import { SalaryForm, type Pay } from "@job-tracker/components/SalaryForm";
+import { isInAustralia } from "@job-tracker/lib/australia";
 import { RESUMES, type ApplicationEmail, type Job, type Resume } from "@job-tracker/lib/types";
 
 type Props = {
@@ -149,7 +150,7 @@ export function ReadyToSend({ drafts, emails, jobs, loadError, sending, search, 
           <strong>{sending ? "Sending is on" : "Sending is off"}</strong>
           <p className="jt-meta">
             {sending
-              ? `Approved emails go out on weekdays, 9:30 AM to 6:00 PM IST, 10 to 20 minutes apart, at most ${DAILY_LIMIT} a day.`
+              ? `Approved emails go out on weekdays, 9:30 AM to 6:00 PM where the job is: Sydney time for jobs in Australia (about 4:00 AM to 12:30 PM IST), India time for the rest. 10 to 20 minutes apart, at most ${DAILY_LIMIT} a day for each.`
               : "You can review and approve. Approved emails wait here until you turn sending on."}
           </p>
         </div>
@@ -270,7 +271,10 @@ export function ReadyToSend({ drafts, emails, jobs, loadError, sending, search, 
             {queued.map((email) =>
               email.status === "sending"
                 ? row(email, "Sending now")
-                : row(email, RESUMES[email.resume].label, { label: "Cancel", run: () => moveTo(email, "draft") }),
+                : row(email, [RESUMES[email.resume].label, isInAustralia(jobOf(email)?.location) ? "Sydney hours" : ""].filter(Boolean).join(" · "), {
+                    label: "Cancel",
+                    run: () => moveTo(email, "draft"),
+                  }),
             )}
           </ul>
         </>

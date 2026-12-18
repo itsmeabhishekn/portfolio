@@ -2,8 +2,9 @@
 // /job-tracker, through the Gmail API, one at a time.
 //
 // Called two ways:
-//   1. Every 2 minutes by pg_cron (x-cron-secret header). Sends at most one
-//      queued email, and only when rules.ts allows it.
+//   1. Every 2 minutes by pg_cron (x-cron-secret header), while it is office
+//      hours in India or Sydney. Sends at most one queued email, and only when
+//      rules.ts allows it: jobs in Australia go out in Sydney's office hours.
 //   2. By the board, signed in: {"test": {subject, body, resume}} sends that
 //      email to your own address. Works while sending is switched off.
 //
@@ -17,7 +18,7 @@
 //   ALLOWED_ORIGINS   shared with job-crawl-trigger
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { DAILY_LIMIT, holdReason, rawMessage, SAME_ADDRESS_DAYS, STUCK_MINUTES } from "./rules.ts";
+import { type Attempt, DAILY_LIMIT, holdReason, rawMessage, regionOf, SAME_ADDRESS_DAYS, STUCK_MINUTES } from "./rules.ts";
 
 const FROM_NAME = "Abhishek N";
 const RESUMES: Record<string, string> = {
@@ -26,7 +27,8 @@ const RESUMES: Record<string, string> = {
 };
 
 type Content = { subject: string; body: string; resume: string };
-type QueuedEmail = Content & { id: string; user_id: string; job_id: string | null; to_email: string };
+type JobRef = { status: string; location: string | null } | null;
+type QueuedEmail = Content & { id: string; user_id: string; job_id: string | null; to_email: string; job: JobRef };
 
 /** Nothing reached Gmail, so trying again later is safe. */
 class NotSentError extends Error {}
@@ -132,33 +134,43 @@ async function sendNext(db: SupabaseClient): Promise<string> {
   // One owner per project (the allowlist), and one Gmail account.
   const userId = senders[0].user_id;
 
-  const attempts = check(
-    await db
-      .from("application_emails")
-      .select("id, sending_at")
-      .eq("user_id", userId)
-      .not("sending_at", "is", null)
-      .order("sending_at", { ascending: false })
-      .limit(DAILY_LIMIT),
-  ) as { id: string; sending_at: string }[];
-  const hold = holdReason(new Date(), attempts.map(({ id, sending_at }) => ({ id, at: sending_at })));
-  if (hold) return hold;
+  // Both regions, newest first: enough to count each region's day.
+  const attempts = (
+    check(
+      await db
+        .from("application_emails")
+        .select("id, sending_at, job:jobs(location)")
+        .eq("user_id", userId)
+        .not("sending_at", "is", null)
+        .order("sending_at", { ascending: false })
+        .limit(DAILY_LIMIT * 3),
+    // job_id points at one job, so the embed is an object, not a list.
+    ) as unknown as { id: string; sending_at: string; job: { location: string | null } | null }[]
+  ).map((row): Attempt => ({ id: row.id, at: row.sending_at, region: regionOf(row.job?.location) }));
 
   const queued = check(
     await db
       .from("application_emails")
-      .select("id, user_id, job_id, to_email, subject, body, resume")
+      .select("id, user_id, job_id, to_email, subject, body, resume, job:jobs(status, location)")
       .eq("user_id", userId)
       .eq("status", "queued")
       .order("queued_at")
-      .limit(1),
-  ) as QueuedEmail[];
-  const email = queued[0];
-  if (!email) return "nothing queued";
+      .limit(100),
+  ) as unknown as QueuedEmail[];
+  if (queued.length === 0) return "nothing queued";
 
-  const job = email.job_id
-    ? (check(await db.from("jobs").select("status").eq("id", email.job_id).maybeSingle()) as { status: string } | null)
-    : null;
+  // The oldest approval whose region is in office hours. A Sydney email waits
+  // for Sydney's morning even when India's day is open, and the other way round.
+  const checkedAt = new Date();
+  const holds: string[] = [];
+  const email = queued.find((row) => {
+    const hold = holdReason(checkedAt, regionOf(row.job?.location), attempts);
+    if (hold && !holds.includes(hold)) holds.push(hold);
+    return hold === null;
+  });
+  if (!email) return holds.join("; ");
+
+  const job = email.job;
   if (!job) return fail(email.id, "Not sent: the job is no longer on the board.");
   if (job.status !== "new" && job.status !== "shortlisted") {
     return fail(email.id, "Not sent: the job had already left New and Shortlisted.");

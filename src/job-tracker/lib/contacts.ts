@@ -1,5 +1,6 @@
 import { contact, site } from "@/data/portfolio";
 import type { Job, Resume } from "@job-tracker/lib/types";
+import { isInAustralia } from "@job-tracker/lib/australia";
 
 /**
  * Helpers for reaching a company without LinkedIn Premium.
@@ -117,8 +118,18 @@ export function contactSearches(companyName: string, domain: string): ContactGro
  * A short cold email, written for HR rather than engineers: plain words, one
  * ask. `salary` is only for posts that ask for it. The resume goes as an attachment (mailto can't add it), so no links to it.
  */
-export function outreachEmail(job: Pick<Job, "title" | "source_url">, companyName: string, resume: Resume = "backend", salary = "") {
+/**
+ * `salary` is the LPA line from salaryLine(); it is left out for jobs in
+ * Australia, where the email states your work rights instead.
+ */
+export function outreachEmail(
+  job: Pick<Job, "title" | "source_url"> & { location?: string | null },
+  companyName: string,
+  resume: Resume = "backend",
+  salary = "",
+) {
   const company = tradeName(companyName);
+  const australia = isInAustralia(job.location);
   const subject = `Application for ${job.title}: ${site.name}, 3+ years of experience`;
   const body = [
     "Hi,",
@@ -129,8 +140,9 @@ export function outreachEmail(job: Pick<Job, "title" | "source_url">, companyNam
       ? "I'm a full stack developer with 3+ years of experience across three product companies, working mainly with Node.js, NestJS, React and Angular. My resume is attached with the details."
       : "I'm a backend developer with 3+ years of experience across three product companies, working mainly with Node.js and NestJS. I've also worked on React and Angular projects. My resume is attached with the details.",
     "",
-    "I'm available to join immediately.",
-    ...(salary ? [salary] : []),
+    ...(australia
+      ? ["I have full working rights in Australia until 2028 and don't need sponsorship. I'm available to start immediately."]
+      : ["I'm available to join immediately.", ...(salary ? [salary] : [])]),
     "",
     "If my profile looks like a fit, I'd be glad to set up a call. If someone else handles this role, I'd appreciate it if you could forward this to them.",
     "",

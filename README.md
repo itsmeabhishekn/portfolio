@@ -168,11 +168,23 @@ order by j.status, m.rule_score desc;
 | `cutshort` | `sitemap_jobs.xml` (recent, slug matches keyword and place), then JSON-LD on `/job/` pages. robots.txt blocks `/view/j/`, `/vj/` and `/apply/`, which are never requested. |
 | `instahyre` | public `/api/v1/job_search` by skill. Its location filter is ignored, so results are filtered locally. Details come from JSON-LD. |
 | `shine` | shine.com job sitemaps (recent, slug matches your stack or a keyword plus one of your places), then JSON-LD on the job pages, newest first |
-| `himalayas` | public search API for remote jobs open to India, one search per keyword. robots.txt disallows `page=`, so only the first 20 results of each are read. |
+| `himalayas` | public search API for remote jobs open to India (and Australia, when your locations include a place there), one search per keyword. robots.txt disallows `page=`, so only the first 20 results of each are read. |
+| `adzuna` | Off: Adzuna's job search API needs a paid plan (a new account gets 25 test calls). The adapter is kept; to use it, add `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` as GitHub secrets and tick Adzuna in *Settings*. |
+| `seek-alerts` | Seek's job alert and recommendation emails, read from the Gmail account that gets them. Seek's site is never opened: each job is the title, company, place, pay and bullet points the email shows, with its link to the ad. Searches only for mail from Seek, over the same days as the crawl. Engineering titles are kept even without a matching skill, since the email has no full ad. Setup below. |
 | `greenhouse`, `lever`, `ashby` | public job board APIs for watchlist entries with `ats` + `slug` |
 | `careers` | watchlist careers pages: hands off to an embedded Greenhouse/Lever/Ashby board if there is one, else reads JSON-LD, else follows job-looking links |
 
-Not used: Naukri and Foundit refuse bots, SmartRecruiters and Remotive disallow their APIs in robots.txt, and Hirist serves its listings only behind bot detection.
+**Seek alerts setup.** On Seek, save searches (for example "Node.js developer" in Sydney NSW, "Backend developer" in Newcastle, Maitland & Hunter NSW) with daily email alerts on. Then, with the same Google client as the email sending (add the account under Audience → Test users if Google asks), sign in as the account that gets the alerts and store the result as GitHub secrets:
+
+```sh
+node scripts/gmail-auth.mjs ~/Downloads/client_secret_XXXX.json --read-seek
+```
+
+Add the three lines of `.env.seek-gmail` as repository secrets (GitHub → Settings → Secrets and variables → Actions, one secret per line, name before the `=`, value after), then delete the file.
+
+Google asks for read access to that mailbox (it has no narrower read permission). The crawler uses it only for the search `from:seek.com.au`.
+
+Not used: Seek blocks job pages and its search API in robots.txt and answers automated requests with 403 (its job alert emails are read instead: `seek-alerts`), Naukri and Foundit refuse bots, SmartRecruiters and Remotive disallow their APIs in robots.txt, and Hirist serves its listings only behind bot detection.
 
 Edit keywords, skills, locations, experience, excluded companies, the watchlist and enabled sources in **Settings** on the board (stored in `job_profile`).
 

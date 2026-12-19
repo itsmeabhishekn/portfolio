@@ -75,3 +75,42 @@ describe("Himalayas", () => {
     assert.equal(parseHimalayas({ jobs: [item(["Australia"])] }).length, 0);
   });
 });
+
+describe("Adzuna", () => {
+  it("reads results into jobs", async () => {
+    const { parseAdzuna, searchTerms } = await import("../src/sources/adzuna.ts");
+    const [job, predicted] = parseAdzuna({
+      results: [
+        {
+          id: "1",
+          title: "Senior <strong>Node.js</strong> Developer",
+          description: "Build APIs with Node.js, TypeScript and PostgreSQL. 3+ years of experience\u2026",
+          created: "2026-12-17T03:00:00Z",
+          redirect_url: "https://www.adzuna.com.au/land/ad/1",
+          company: { display_name: "Acme Pty Ltd" },
+          location: { display_name: "Sydney, New South Wales", area: ["Australia", "New South Wales", "Sydney"] },
+          salary_min: 130000,
+          salary_max: 150000,
+          salary_is_predicted: "0",
+        },
+        {
+          id: "2",
+          title: "Backend Engineer",
+          redirect_url: "https://www.adzuna.com.au/land/ad/2",
+          location: { display_name: "Newcastle, Newcastle Area" },
+          salary_min: 90000,
+          salary_is_predicted: "1",
+        },
+      ],
+    });
+    assert.equal(job.title, "Senior Node.js Developer");
+    assert.equal(job.location, "Sydney, New South Wales, Australia");
+    assert.equal(job.salary, "A$130-150k");
+    assert.equal(job.postedDate, "2026-12-17");
+    assert.equal(job.expMin, 3);
+    assert.ok(fits(job.location!));
+    assert.equal(predicted.salary, undefined, "Adzuna's guess is not the advert's salary");
+    assert.ok(fits(predicted.location!), predicted.location);
+    assert.deepEqual(searchTerms(["node", "full stack", "NestJS"]), { words: "node nestjs", phrases: ["full stack"] });
+  });
+});

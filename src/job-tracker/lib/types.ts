@@ -45,6 +45,8 @@ export const SOURCE_LABELS: Record<string, string> = {
   instahyre: "Instahyre",
   shine: "Shine",
   himalayas: "Himalayas",
+  adzuna: "Adzuna",
+  "seek-alerts": "Seek alerts",
   greenhouse: "Greenhouse",
   lever: "Lever",
   ashby: "Ashby",

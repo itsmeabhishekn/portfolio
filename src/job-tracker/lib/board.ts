@@ -1,4 +1,5 @@
 import { addDays, dayKey, weekMonday } from "@htracker/lib/dates";
+import { isInAustralia } from "@job-tracker/lib/australia";
 import { OPEN_STATUSES, SOURCE_LABELS, STATUS_LABELS, UNFIT_REASONS, type Job, type JobStatus } from "@job-tracker/lib/types";
 
 export type Focus = "applied-today" | "new-today" | "applied-week" | "follow-ups" | "deadlines" | null;
@@ -11,6 +12,8 @@ export type Filters = {
   status: JobStatus | "all";
   source: string;
   location: string;
+  /** "australia": jobs in Australia (lib/australia.ts); "india": the rest. */
+  country: "" | "india" | "australia";
   minScore: number;
   postedWithin: number | null;
   focus: Focus;
@@ -91,6 +94,7 @@ export function filterJobs(jobs: Job[], filters: Filters, today: string, ignoreS
     if (!ignoreStatus && filters.status !== "all" && job.status !== filters.status) return false;
     if (!filters.showClosed && isClosed(job, today)) return false;
     if (filters.source && job.source !== filters.source) return false;
+    if (filters.country && (filters.country === "australia") !== isInAustralia(job.location)) return false;
     // Score cut-off only applies while deciding; never hide jobs already in your pipeline.
     if (isUndecided(job) && job.match_score < filters.minScore) return false;
     if (location && !places.some((place) => (job.location ?? "").toLowerCase().includes(place)) && !(location === "remote" && job.work_mode === "remote")) {

@@ -76,7 +76,7 @@ export const DEFAULT_PROFILE: Profile = {
     { name: "Eucalyptus", ats: "greenhouse", slug: "eucalyptus" },
     { name: "Prospa", ats: "greenhouse", slug: "prospa" },
   ],
-  sources: ["infopark", "technopark", "cutshort", "instahyre", "shine", "himalayas", "greenhouse", "lever", "ashby", "careers"],
+  sources: ["infopark", "technopark", "cutshort", "instahyre", "shine", "himalayas", "seek-alerts", "greenhouse", "lever", "ashby", "careers"],
   min_score: 55,
   lookback_days: 6,
 };

@@ -177,6 +177,15 @@ export function Toolbar(props: Props) {
             </option>
           ))}
         </select>
+        <select
+          value={filters.country}
+          onChange={(event) => set("country", event.target.value as Filters["country"])}
+          aria-label="Country"
+        >
+          <option value="">All countries</option>
+          <option value="india">India</option>
+          <option value="australia">Australia</option>
+        </select>
         <input
           type="text"
           placeholder="Location"
@@ -192,6 +201,8 @@ export function Toolbar(props: Props) {
           <option value="Gurugram" />
           <option value="Pune" />
           <option value="Hyderabad" />
+          <option value="Sydney" />
+          <option value="Newcastle" />
           <option value="Remote" />
         </datalist>
         {/* Age and score only sort out New jobs, so they do nothing in "Not a fit". */}

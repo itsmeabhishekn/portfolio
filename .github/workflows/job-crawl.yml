@@ -73,6 +73,13 @@ jobs:
           CRAWL_CONTACT: ${{ vars.CRAWL_CONTACT }}
           # Finds company websites and hiring emails. Optional.
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          # Australian jobs (developer.adzuna.com, free). Optional.
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          # Seek job alert emails, read from your Gmail (scripts/gmail-auth.mjs --read-seek). Optional.
+          SEEK_GMAIL_CLIENT_ID: ${{ secrets.SEEK_GMAIL_CLIENT_ID }}
+          SEEK_GMAIL_CLIENT_SECRET: ${{ secrets.SEEK_GMAIL_CLIENT_SECRET }}
+          SEEK_GMAIL_REFRESH_TOKEN: ${{ secrets.SEEK_GMAIL_REFRESH_TOKEN }}
           CRAWL_RUN_ID: ${{ inputs.run_id }}
           LOOKBACK_DAYS: ${{ inputs.days }}
           SKIP_IF_CRAWLED_WITHIN_HOURS: ${{ github.event_name == 'schedule' && '18' || inputs.skip_if_crawled_within_hours }}

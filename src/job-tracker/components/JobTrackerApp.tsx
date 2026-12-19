@@ -82,6 +82,7 @@ export function JobTrackerApp() {
     status: "all",
     source: "",
     location: "",
+    country: "",
     minScore: 55,
     postedWithin: 3,
     focus: null,

@@ -1,6 +1,6 @@
 import type { Profile, RawJob } from "../types.ts";
 import { dedupeJobs, dedupeKey, normalizeCompany } from "./dedupe.ts";
-import { isExcludedCompany, isRelevant } from "./relevance.ts";
+import { isExcludedCompany, isRelevant, isRelevantTitle } from "./relevance.ts";
 import { scoreJob } from "./score.ts";
 
 export type ScoredJob = RawJob & {
@@ -25,7 +25,7 @@ export function processJobs(raw: RawJob[], profile: Profile): { jobs: ScoredJob[
       counts.excluded += 1;
       continue;
     }
-    if (!isRelevant(job, profile)) {
+    if (!(job.titleOnly ? isRelevant(job, profile) || isRelevantTitle(job.title, profile) : isRelevant(job, profile))) {
       counts.irrelevant += 1;
       continue;
     }

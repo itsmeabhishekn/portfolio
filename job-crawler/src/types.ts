@@ -66,6 +66,11 @@ export type RawJob = {
   description?: string;
   skills?: string[];
   companyHints?: CompanyHints;
+  /**
+   * The source shows only the listing (title, company, place), not the ad, so
+   * the skills can't be checked: an engineering title is enough to keep it.
+   */
+  titleOnly?: boolean;
 };
 
 export type Fetcher = {

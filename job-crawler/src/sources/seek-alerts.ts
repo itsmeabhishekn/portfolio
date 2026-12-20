@@ -1,5 +1,5 @@
 import * as cheerio from "cheerio";
-import { fitsProfileLocation, isRelevant, isRelevantTitle } from "../core/relevance.ts";
+import { fitsProfileLocation } from "../core/relevance.ts";
 import { isFresh, toDay } from "../parse/dates.ts";
 import { parseExperience } from "../parse/experience.ts";
 import { describeError } from "../errors.ts";
@@ -35,12 +35,16 @@ export type SeekCard = {
 };
 
 const MARK = /\u0001(\d+)\u0002/g;
+/** Start of a link (\u0001 index \u0002) or its end (\u0003). */
+const TOKEN = /\u0001(\d+)\u0002|\u0003/g;
 
 /**
  * The email's HTML as lines of text, one per block. A line that is the text of
  * a link carries that link: by position, since two jobs can share a title.
+ * anchorOf says which link a line sits inside, if any: a card whose title,
+ * company and place share one link is one card, and nothing outside it is.
  */
-function linesOf(html: string): { lines: string[]; linkOf: (string | undefined)[] } {
+function linesOf(html: string): { lines: string[]; linkOf: (string | undefined)[]; anchorOf: (number | undefined)[] } {
   const $ = cheerio.load(html);
   $("style, script, head, img").remove();
   const hrefs: string[] = [];
@@ -48,6 +52,7 @@ function linesOf(html: string): { lines: string[]; linkOf: (string | undefined)[
     const href = $(a).attr("href") ?? "";
     if (!/^https?:/i.test(href)) return;
     $(a).prepend(`\u0001${hrefs.length}\u0002`);
+    $(a).append("\u0003");
     hrefs.push(href);
   });
   $("br").replaceWith("\n");
@@ -56,19 +61,35 @@ function linesOf(html: string): { lines: string[]; linkOf: (string | undefined)[
   });
   const lines: string[] = [];
   const linkOf: (string | undefined)[] = [];
+  const anchorOf: (number | undefined)[] = [];
   let pending: string | undefined;
+  let open: number | undefined;
   for (const raw of $("body").text().split("\n")) {
     const marks = [...raw.matchAll(MARK)];
-    const text = raw.replace(MARK, "").replace(/\s+/g, " ").trim();
+    // The link this line's text sits in: the one open where its text starts.
+    let inside: number | undefined;
+    let seen = false;
+    let at = 0;
+    for (const token of raw.matchAll(TOKEN)) {
+      if (!seen && raw.slice(at, token.index).trim()) {
+        inside = open;
+        seen = true;
+      }
+      open = token[1] === undefined ? undefined : Number(token[1]);
+      at = token.index + token[0].length;
+    }
+    if (!seen) inside = open;
+    const text = raw.replace(TOKEN, "").replace(/\s+/g, " ").trim();
     if (marks.length > 0) pending = hrefs[Number(marks[marks.length - 1][1])];
     // A link whose text starts on a later line (a block inside the link) still belongs to it.
     if (!text) continue;
     if (text === lines[lines.length - 1]) continue;
     lines.push(text);
     linkOf.push(pending);
+    anchorOf.push(inside);
     pending = undefined;
   }
-  return { lines, linkOf };
+  return { lines, linkOf, anchorOf };
 }
 
 /** A link straight to the ad when the email hides it inside a tracking link. */
@@ -89,11 +110,18 @@ function adLink(href: string | undefined): string | undefined {
   return href;
 }
 
+/**
+ * Where the job cards stop: Seek's salary insight box ("Ask SEEK", which
+ * quotes what you should earn, not what the job pays) and the footer.
+ */
+const NOT_A_CARD =
+  /^(ask seek|beta|how much should i be earning\??|get more insights|see all jobs|view all jobs|manage (?:your )?(?:saved searches|alerts)|unsubscribe)$|^(given your background|based on salary ranges|you'?re receiving this|this email was sent|these recommendations are based|©)/i;
+
 const isPay = (line: string) => /\$\s?\d|per (?:hour|annum|year|day)|\+\s*super\b|^base\b.*\bsuper\b/i.test(line);
 
 /** The job cards in one Seek email. Exported for tests. */
 export function parseSeekEmail(html: string): SeekCard[] {
-  const { lines, linkOf } = linesOf(html);
+  const { lines, linkOf, anchorOf } = linesOf(html);
   const cards: SeekCard[] = [];
   const used = new Set<number>();
   for (let i = 2; i < lines.length; i += 1) {
@@ -108,12 +136,16 @@ export function parseSeekEmail(html: string): SeekCard[] {
     const title = lines[t];
     const company = lines[c];
     if (PLACE_LINE.test(title) || PLACE_LINE.test(company) || isPay(title) || isPay(company)) continue;
+    if (NOT_A_CARD.test(title) || NOT_A_CARD.test(company)) continue;
+    // A card that is one link: its details are the rest of that link.
+    const card = anchorOf[t] !== undefined && anchorOf[t] === anchorOf[i] ? anchorOf[i] : undefined;
 
     let salary: string | undefined;
     const bullets: string[] = [];
     for (let j = i + 1; j < lines.length && j <= i + 6; j += 1) {
       const line = lines[j];
-      if (PLACE_LINE.test(line) || NOISE.test(line)) break;
+      if (card !== undefined && anchorOf[j] !== card) break;
+      if (PLACE_LINE.test(line) || NOISE.test(line) || NOT_A_CARD.test(line)) break;
       // The next card's title and company come before its place line.
       if (lines[j + 1] !== undefined && PLACE_LINE.test(lines[j + 1])) break;
       if (lines[j + 2] !== undefined && PLACE_LINE.test(lines[j + 2]) && !isPay(line)) break;
@@ -154,6 +186,8 @@ export function toRawJob(card: SeekCard, receivedDay: string): RawJob {
     salary: card.salary,
     postedDate: receivedDay,
     description,
+    // An email shows a few bullet points at most, never the ad.
+    titleOnly: true,
   };
 }
 
@@ -225,14 +259,10 @@ export const seekAlerts: SourceAdapter = {
         ctx.warn(`email ${id}: ${describeError(error)}`);
       }
     }
-    // An email shows a few bullet points, not the ad, so a plain "Software
-    // Engineer" can't show its skills: keep engineering titles and let the
-    // score rank them.
+    // Jobs are titleOnly, so the pipeline keeps engineering titles and lets
+    // the score rank them.
     return [...found.values()].filter(
-      (job) =>
-        isFresh(job, ctx.since, ctx.today) &&
-        fitsProfileLocation(job.location, job.workMode, ctx.profile) &&
-        (isRelevant(job, ctx.profile) || isRelevantTitle(job.title, ctx.profile)),
+      (job) => isFresh(job, ctx.since, ctx.today) && fitsProfileLocation(job.location, job.workMode, ctx.profile),
     );
   },
 };

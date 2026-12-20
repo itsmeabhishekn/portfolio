@@ -12,7 +12,8 @@
  * GRAFANA_TOKEN    a service account token (Administration > Users and access >
  *                  Service accounts), role Admin (Editor cannot change routes).
  * ALERT_EMAIL      optional: send this project's alerts to this address. Without
- *                  it, alerts go to your stack's default contact point.
+ *                  it, alerts go to your stack's default contact point. Grafana
+ *                  Cloud only accepts addresses of members of your organization.
  * GRAFANA_PROM_UID / GRAFANA_LOKI_UID   optional: data source uids, when the
  *                  guess (grafanacloud-prom / grafanacloud-logs) is wrong.
  * DRY_RUN=1        print what would be sent; change nothing.
@@ -184,6 +185,16 @@ const uids = await dataSources();
 console.log(`data sources: prometheus=${uids.prometheus} loki=${uids.loki}`);
 await upsertFolder();
 await upsertRules(uids);
-if (process.env.ALERT_EMAIL?.trim()) await upsertEmailRoute(process.env.ALERT_EMAIL.trim());
 await upsertDashboard();
+if (process.env.ALERT_EMAIL?.trim()) {
+  try {
+    await upsertEmailRoute(process.env.ALERT_EMAIL.trim());
+  } catch (error) {
+    // Grafana Cloud only emails members of the organization.
+    console.error(`email route: not set (${error.message.slice(0, 200)})`);
+    console.error("  Use the address you sign in to Grafana with, or invite this one first (Administration > Users).");
+    console.error("  Until then, alerts go to the default contact point (your sign-in address).");
+    process.exitCode = 1;
+  }
+}
 console.log(dryRun ? "Dry run: nothing changed." : "Done.");

@@ -20,6 +20,9 @@ export function Footer() {
         <Link href={APPS_HUB_PATH} className={linkClass}>
           Apps
         </Link>
+        <Link href="/writing/" className={linkClass}>
+          Writing
+        </Link>
         <Link href="/privacy/" className={linkClass}>
           Privacy
         </Link>

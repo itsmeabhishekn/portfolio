@@ -17,6 +17,7 @@
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 
 import { createClient } from "@supabase/supabase-js";
+import { edgeTelemetry } from "../_shared/telemetry.ts";
 import { dayKey } from "@htracker/lib/dates";
 import { fetchBoard } from "@htracker/lib/load";
 import { daySummary } from "@htracker/lib/stats";
@@ -118,12 +119,14 @@ async function summary(secret: string, rawOffset: number) {
     .from("widget_devices")
     .update({ last_seen_at: new Date().toISOString() })
     .eq("id", device.id);
-  if (seenError) console.error(seenError);
+  if (seenError) telemetry.log("warn", `could not record last_seen: ${seenError.message}`, { event: "last_seen" });
 
   return reply(200, { state: "ok", ...daySummary(habits, board.checkins, today, board.xp) });
 }
 
-Deno.serve(async (req) => {
+const telemetry = edgeTelemetry("habit-widget");
+
+Deno.serve(telemetry.serve(async (req) => {
   try {
     if (req.method === "GET") {
       const offset = Number(new URL(req.url).searchParams.get("offset"));
@@ -134,8 +137,8 @@ Deno.serve(async (req) => {
     if (body?.action !== "start") return reply(400, { error: "Unknown action." });
     return await start(body.name);
   } catch (error) {
-    // Details stay in the function logs: anyone can call this.
-    console.error(error);
+    // Details stay in the logs: anyone can call this.
+    telemetry.log("error", `habit-widget failed: ${(error as Error)?.message ?? String(error)}`, { event: "unhandled_error" });
     return reply(500, { error: "Something went wrong. Try again shortly." });
   }
-});
+}));

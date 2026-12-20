@@ -210,6 +210,13 @@ npm run crawl:local      # real run against Supabase
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Monitoring
+
+Logs, metrics, alerts and uptime checks for the crawler, the news digest and the
+edge functions, on Grafana Cloud's free tier with OpenTelemetry. Off until the
+`OTEL_EXPORTER_OTLP_*` secrets are set. Setup and the alert list:
+[observability/README.md](observability/README.md).
+
 ## Getting Started
 
 First, run the development server:

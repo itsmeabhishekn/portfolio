@@ -60,3 +60,7 @@ jobs:
           # Optional repo variable to change models without a code change.
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           SKIP_IF_EXISTS: ${{ github.event_name == 'schedule' && '1' || inputs.skip_if_exists }}
+          # Logs and metrics to Grafana Cloud (OpenTelemetry). Optional: empty = off.
+          # Both values come from Grafana Cloud > your stack > OpenTelemetry > Configure.
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}

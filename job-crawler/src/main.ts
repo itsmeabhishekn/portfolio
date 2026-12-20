@@ -34,6 +34,7 @@ import { loadEvidence } from "./semantic/evidence.ts";
 import { matchJobs, type SemanticMatch } from "./semantic/match.ts";
 import { selectAdapters } from "./sources/index.ts";
 import { describeError } from "./errors.ts";
+import { startTelemetry, type Level } from "./telemetry.ts";
 import type { CrawlContext, Profile, RawJob, SourceAdapter } from "./types.ts";
 
 // Sources stop opening pages at the first limit and return what they have; the
@@ -47,7 +48,26 @@ const ENRICH_LIMIT = 30;
 const KEEP_DAYS = 7;
 const MAX_LOOKBACK_DAYS = 60;
 
-const log = (message: string) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${message}`);
+/** Does nothing unless OTEL_EXPORTER_OTLP_ENDPOINT is set (see telemetry.ts). */
+const telemetry = await startTelemetry("job-crawler");
+
+function log(message: string, level: Level = /FAILED/.test(message) ? "warn" : "info", attributes?: Record<string, string | number | undefined>) {
+  console.log(`[${new Date().toISOString().slice(11, 19)}] ${message}`);
+  telemetry.log(level, message, attributes);
+}
+
+type RunStatus = "succeeded" | "partial" | "failed" | "skipped";
+
+/**
+ * The numbers Grafana alerts on. job_crawl_last_run_timestamp_seconds is the
+ * heartbeat: "no crawl for 26 hours" is time() minus its newest value. Dry runs
+ * record nothing, so a local test never hides a missed production crawl.
+ */
+function recordRun(status: RunStatus, startedAt: number, totals: Record<string, number> = {}) {
+  telemetry.gauge("job_crawl_last_run_timestamp_seconds", Math.floor(Date.now() / 1000), { status }, "When the last crawl ended, by status (unix seconds)");
+  telemetry.gauge("job_crawl_run_duration_seconds", (Date.now() - startedAt) / 1000, { status });
+  for (const [name, value] of Object.entries(totals)) telemetry.gauge(`job_crawl_${name}`, value);
+}
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   let timer: NodeJS.Timeout;
@@ -82,16 +102,16 @@ async function runSources(adapters: SourceAdapter[], ctx: CrawlContext): Promise
         ...ctx,
         warn: (message) => {
           warnings.push(message);
-          log(`${adapter.id}: ${message}`);
+          log(`${adapter.id}: ${message}`, "warn", { source: adapter.id });
         },
       };
       try {
         const raw = await withTimeout(adapter.fetchJobs(own), SOURCE_TIMEOUT_MS, adapter.id);
-        log(`${adapter.id}: ${raw.length} jobs in ${Math.round((Date.now() - started) / 1000)}s`);
+        log(`${adapter.id}: ${raw.length} jobs in ${Math.round((Date.now() - started) / 1000)}s`, "info", { source: adapter.id, jobs_found: raw.length });
         return { adapter, raw, ms: Date.now() - started, warnings };
       } catch (error) {
         const message = describeError(error);
-        log(`${adapter.id}: FAILED: ${message}`);
+        log(`${adapter.id}: FAILED: ${message}`, "warn", { source: adapter.id });
         return { adapter, raw: [], ms: Date.now() - started, error: message, warnings };
       }
     }),
@@ -123,7 +143,7 @@ function printJobs(jobs: ScoredJob[], minScore: number) {
   }
 }
 
-async function main() {
+async function main(startedAt: number) {
   const dryRun = process.env.DRY_RUN === "1";
   const only = process.env.ONLY_SOURCES?.split(",").map((s) => s.trim()).filter(Boolean);
   const runIdFromEnv = process.env.CRAWL_RUN_ID?.trim() || undefined;
@@ -144,6 +164,7 @@ async function main() {
   const skipHours = Number(process.env.SKIP_IF_CRAWLED_WITHIN_HOURS || 0);
   if (db && userId && !dryRun && !runIdFromEnv && skipHours > 0 && (await hasRecentCrawl(db, userId, skipHours))) {
     log(`skipped: a crawl already finished in the last ${skipHours} hours`);
+    recordRun("skipped", startedAt);
     return;
   }
 
@@ -264,7 +285,35 @@ async function main() {
       errors,
     };
     await finishRun(db, runId, summary);
-    log(`run ${summary.status}: ${summary.jobs_found} found, ${summary.jobs_new} new`);
+
+    // Per source: an adapter that keeps finding 0 jobs is usually a broken scraper.
+    for (const result of results) {
+      const source = result.adapter.id;
+      telemetry.gauge("job_crawl_source_jobs_found", result.raw.length, { source });
+      telemetry.gauge("job_crawl_source_failed", result.error ? 1 : 0, { source });
+      telemetry.gauge("job_crawl_source_warnings", result.warnings.length, { source });
+      telemetry.gauge("job_crawl_source_duration_seconds", result.ms / 1000, { source });
+    }
+    // Kept and new can include ATS boards a careers page handed off to.
+    for (const [source, stats] of Object.entries(sourceStats)) {
+      telemetry.gauge("job_crawl_source_jobs_kept", stats.kept, { source });
+      telemetry.gauge("job_crawl_source_jobs_new", stats.new, { source });
+    }
+    recordRun(summary.status as RunStatus, startedAt, {
+      jobs_found: summary.jobs_found,
+      jobs_kept: jobs.length,
+      jobs_new: summary.jobs_new,
+      sources_failed: failed,
+      errors: Object.keys(errors).length,
+      http_requests: http.requestCount(),
+    });
+    log(`run ${summary.status}: ${summary.jobs_found} found, ${summary.jobs_new} new`, summary.status === "succeeded" ? "info" : "warn", {
+      event: "run_finished",
+      status: summary.status,
+      jobs_found: summary.jobs_found,
+      jobs_new: summary.jobs_new,
+      errors: Object.keys(errors).join(",") || undefined,
+    });
   } catch (error) {
     if (db && runId) {
       await finishRun(db, runId, {
@@ -279,7 +328,14 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+const startedAt = Date.now();
+main(startedAt)
+  .catch((error) => {
+    console.error(error);
+    // A dry run records no metrics, but its error is still logged.
+    if (process.env.DRY_RUN !== "1") recordRun("failed", startedAt);
+    telemetry.log("error", `run failed: ${describeError(error)}`, { event: "run_finished", status: "failed" });
+    process.exitCode = 1;
+  })
+  // Send what is buffered before exiting (at most 15 s; never fails the run).
+  .finally(() => telemetry.shutdown());

@@ -16,6 +16,12 @@
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/exporter-logs-otlp-proto": "^0.303.0",
+    "@opentelemetry/exporter-metrics-otlp-proto": "^0.303.0",
+    "@opentelemetry/resources": "^3.2.0",
+    "@opentelemetry/sdk-logs": "^3.2.0",
+    "@opentelemetry/sdk-metrics": "^3.2.0",
     "@supabase/supabase-js": "^2.120.0",
     "cheerio": "^1.2.0",
     "robots-parser": "^3.1.2"

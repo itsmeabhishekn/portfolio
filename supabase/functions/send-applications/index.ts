@@ -18,6 +18,7 @@
 //   ALLOWED_ORIGINS   shared with job-crawl-trigger
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { edgeTelemetry } from "../_shared/telemetry.ts";
 import { type Attempt, DAILY_LIMIT, holdReason, rawMessage, regionOf, SAME_ADDRESS_DAYS, STUCK_MINUTES } from "./rules.ts";
 
 const FROM_NAME = "Abhishek N";
@@ -29,6 +30,21 @@ const RESUMES: Record<string, string> = {
 type Content = { subject: string; body: string; resume: string };
 type JobRef = { status: string; location: string | null } | null;
 type QueuedEmail = Content & { id: string; user_id: string; job_id: string | null; to_email: string; job: JobRef };
+
+const telemetry = edgeTelemetry("send-applications");
+
+/**
+ * What a cron call did, for Grafana: "failed" and "switched_off" are the ones
+ * that need you (the alert fires on them); the rest are normal.
+ */
+function outcomeOf(result: string): { outcome: string; level: "info" | "error" } {
+  if (result.startsWith("sent ")) return { outcome: "sent", level: "info" };
+  if (result.startsWith("failed: ")) return { outcome: "failed", level: "error" };
+  if (result.startsWith("sending switched off")) return { outcome: "switched_off", level: "error" };
+  if (result === "nothing queued" || result === "sending is off") return { outcome: "idle", level: "info" };
+  if (result === "already taken") return { outcome: "already_taken", level: "info" };
+  return { outcome: "held", level: "info" };
+}
 
 /** Nothing reached Gmail, so trying again later is safe. */
 class NotSentError extends Error {}
@@ -225,7 +241,7 @@ async function sendNext(db: SupabaseClient): Promise<string> {
   return `sent ${email.id}`;
 }
 
-Deno.serve(async (req) => {
+Deno.serve(telemetry.serve(async (req) => {
   const cors = corsHeaders(req.headers.get("Origin"));
   const reply = (status: number, body: Record<string, unknown>) =>
     new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -241,10 +257,11 @@ Deno.serve(async (req) => {
     if (isCron !== true) return reply(403, { error: "Wrong cron secret." });
     try {
       const result = await sendNext(db);
-      console.log(result);
+      const { outcome, level } = outcomeOf(result);
+      telemetry.log(level, result, { event: "send_attempt", outcome });
       return reply(200, { result });
     } catch (error) {
-      console.error(error);
+      telemetry.log("error", `send-applications crashed: ${(error as Error).message}`, { event: "send_attempt", outcome: "crashed" });
       return reply(500, { error: (error as Error).message });
     }
   }
@@ -264,8 +281,10 @@ Deno.serve(async (req) => {
   try {
     const address = secret("GMAIL_ADDRESS");
     await send(await prepare(address, { ...test, subject: `[Test] ${test.subject}` }));
+    telemetry.log("info", "test email sent", { event: "test_email", outcome: "sent" });
     return reply(200, { sent_to: address });
   } catch (error) {
+    telemetry.log("warn", `test email failed: ${(error as Error).message}`, { event: "test_email", outcome: "failed" });
     return reply(502, { error: (error as Error).message });
   }
-});
+}));

@@ -83,3 +83,7 @@ jobs:
           CRAWL_RUN_ID: ${{ inputs.run_id }}
           LOOKBACK_DAYS: ${{ inputs.days }}
           SKIP_IF_CRAWLED_WITHIN_HOURS: ${{ github.event_name == 'schedule' && '18' || inputs.skip_if_crawled_within_hours }}
+          # Logs and metrics to Grafana Cloud (OpenTelemetry). Optional: empty = off.
+          # Both values come from Grafana Cloud > your stack > OpenTelemetry > Configure.
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}

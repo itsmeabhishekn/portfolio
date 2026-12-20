@@ -1,0 +1,195 @@
+{
+  "folder": {
+    "uid": "portfolio-ops",
+    "title": "Portfolio ops"
+  },
+  "labels": {
+    "team": "portfolio"
+  },
+  "groups": [
+    {
+      "name": "job-crawler",
+      "interval": "5m",
+      "rules": [
+        {
+          "uid": "job-crawl-missed",
+          "title": "Job crawl missed",
+          "datasource": "prometheus",
+          "expr": "time() - max(last_over_time(job_crawl_last_run_timestamp_seconds{status!=\"failed\"}[7d]))",
+          "range": 604800,
+          "threshold": {
+            "op": "gt",
+            "value": 93600
+          },
+          "for": "10m",
+          "noData": "Alerting",
+          "severity": "critical",
+          "summary": "No job crawl has finished for over 26 hours.",
+          "description": "Neither pg_cron, the backup dispatch nor GitHub's own schedule produced a crawl. Check the job-crawl workflow in GitHub Actions and cron.job_run_details in Supabase. Also fires before the first crawl ever reports."
+        },
+        {
+          "uid": "job-crawl-failed",
+          "title": "Job crawl failed",
+          "datasource": "prometheus",
+          "expr": "count(count_over_time(job_crawl_last_run_timestamp_seconds{status=\"failed\"}[1h]))",
+          "range": 3600,
+          "threshold": {
+            "op": "gt",
+            "value": 0
+          },
+          "for": "0s",
+          "noData": "OK",
+          "severity": "warning",
+          "summary": "A job crawl failed in the last hour.",
+          "description": "Every source failed, or the run stopped with an error. The error is in Loki: {service_name=\"job-crawler\"} | severity_text=\"ERROR\". The run is also in crawl_runs."
+        },
+        {
+          "uid": "job-crawl-source-empty",
+          "title": "Job source found nothing twice",
+          "datasource": "prometheus",
+          "expr": "count by (source) (count_over_time(job_crawl_source_jobs_found[50h])) >= 2 unless on (source) max by (source) (max_over_time(job_crawl_source_jobs_found[50h])) > 0",
+          "range": 180000,
+          "threshold": {
+            "op": "gt",
+            "value": 0
+          },
+          "for": "0s",
+          "noData": "OK",
+          "severity": "warning",
+          "summary": "Source {{ $labels.source }} found 0 jobs in every run of the last 2 days.",
+          "description": "Usually the site changed its HTML or API, or started refusing the crawler. Look at that source's warnings: {service_name=\"job-crawler\"} | source=\"{{ $labels.source }}\"."
+        }
+      ]
+    },
+    {
+      "name": "news-digest",
+      "interval": "5m",
+      "rules": [
+        {
+          "uid": "news-digest-missed",
+          "title": "News digest missed",
+          "datasource": "prometheus",
+          "expr": "time() - max(last_over_time(news_digest_last_run_timestamp_seconds{status!=\"failed\"}[7d]))",
+          "range": 604800,
+          "threshold": {
+            "op": "gt",
+            "value": 93600
+          },
+          "for": "10m",
+          "noData": "Alerting",
+          "severity": "critical",
+          "summary": "No news digest has been saved for over 26 hours.",
+          "description": "/news/ is showing an old day. Check the news-digest workflow in GitHub Actions and cron.job_run_details in Supabase. Also fires before the first digest ever reports."
+        },
+        {
+          "uid": "news-digest-failed",
+          "title": "News digest failed",
+          "datasource": "prometheus",
+          "expr": "count(count_over_time(news_digest_last_run_timestamp_seconds{status=\"failed\"}[1h]))",
+          "range": 3600,
+          "threshold": {
+            "op": "gt",
+            "value": 0
+          },
+          "for": "0s",
+          "noData": "OK",
+          "severity": "warning",
+          "summary": "A news digest run failed in the last hour.",
+          "description": "Every source failed, Supabase refused the save, or a rebuild without Gemini was not saved over a judged digest. The error is in Loki: {service_name=\"news-digest\"} | severity_text=\"ERROR\"."
+        },
+        {
+          "uid": "news-digest-no-ai",
+          "title": "News digest saved without Gemini",
+          "datasource": "prometheus",
+          "expr": "count(last_over_time(news_digest_ai_used[1h]) == 0 and on (instance) last_over_time(news_digest_last_run_timestamp_seconds{status=\"saved\"}[1h]))",
+          "range": 3600,
+          "threshold": {
+            "op": "gt",
+            "value": 0
+          },
+          "for": "0s",
+          "noData": "OK",
+          "severity": "info",
+          "summary": "Today's digest was saved keyword-only, without Gemini summaries.",
+          "description": "Every Gemini model failed or was busy, or GEMINI_API_KEY is missing. The 09:30 IST backup run retries. Reasons: {service_name=\"news-digest\"} | severity_text=~\"WARN|ERROR\" |= \"Gemini\"."
+        },
+        {
+          "uid": "news-digest-feed-broken",
+          "title": "News feed failing",
+          "datasource": "prometheus",
+          "expr": "count by (source) (count_over_time(news_digest_source_failed[50h])) >= 2 unless on (source) min by (source) (min_over_time(news_digest_source_failed[50h])) < 1",
+          "range": 180000,
+          "threshold": {
+            "op": "gt",
+            "value": 0
+          },
+          "for": "0s",
+          "noData": "OK",
+          "severity": "warning",
+          "summary": "News source {{ $labels.source }} failed in every run of the last 2 days.",
+          "description": "The feed probably moved or now blocks the fetcher. Errors: {service_name=\"news-digest\"} | source=\"{{ $labels.source }}\"."
+        }
+      ]
+    },
+    {
+      "name": "edge-functions",
+      "interval": "5m",
+      "rules": [
+        {
+          "uid": "application-email-failed",
+          "title": "Application email failed",
+          "datasource": "loki",
+          "expr": "sum(count_over_time({service_name=\"send-applications\"} | severity_text=\"ERROR\" [10m]))",
+          "range": 600,
+          "threshold": {
+            "op": "gt",
+            "value": 0
+          },
+          "for": "0s",
+          "noData": "OK",
+          "severity": "critical",
+          "summary": "send-applications logged an error: an email failed, or sending was switched off.",
+          "description": "Open the Ready to send tab in /job-tracker. Details: {service_name=\"send-applications\"} | severity_text=\"ERROR\". If Google no longer accepts the sign-in, run scripts/gmail-auth.mjs again."
+        },
+        {
+          "uid": "edge-function-errors",
+          "title": "Edge function errors",
+          "datasource": "loki",
+          "expr": "sum by (service_name) (count_over_time({service_name=~\"job-crawl-trigger|habit-widget\"} | severity_text=\"ERROR\" [10m]))",
+          "range": 600,
+          "threshold": {
+            "op": "gt",
+            "value": 0
+          },
+          "for": "0s",
+          "noData": "OK",
+          "severity": "warning",
+          "summary": "{{ $labels.service_name }} logged errors in the last 10 minutes.",
+          "description": "Details: {service_name=\"{{ $labels.service_name }}\"} | severity_text=\"ERROR\"."
+        }
+      ]
+    },
+    {
+      "name": "uptime",
+      "interval": "1m",
+      "rules": [
+        {
+          "uid": "site-check-down",
+          "title": "Site check failing",
+          "datasource": "prometheus",
+          "expr": "avg by (job, instance) (avg_over_time(probe_success{job=~\"portfolio-.+\"}[10m]))",
+          "range": 600,
+          "threshold": {
+            "op": "lt",
+            "value": 0.5
+          },
+          "for": "5m",
+          "noData": "OK",
+          "severity": "critical",
+          "summary": "{{ $labels.job }} has failed most probes for 10 minutes: {{ $labels.instance }}",
+          "description": "Synthetic Monitoring cannot load it from most probe locations. Site pages: check the S3 bucket and CloudFront. Resume PDFs: send-applications cannot attach them and switches sending off. habit-widget: check the Supabase function logs."
+        }
+      ]
+    }
+  ]
+}

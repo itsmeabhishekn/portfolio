@@ -13,6 +13,9 @@
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { edgeTelemetry } from "../_shared/telemetry.ts";
+
+const telemetry = edgeTelemetry("job-crawl-trigger");
 
 const STALE_QUEUED_MINUTES = 30;
 const MIN_MINUTES_BETWEEN_RUNS = 10;
@@ -32,7 +35,7 @@ function corsHeaders(origin: string | null): Record<string, string> {
   };
 }
 
-Deno.serve(async (req) => {
+Deno.serve(telemetry.serve(async (req) => {
   const cors = corsHeaders(req.headers.get("Origin"));
   const reply = (status: number, body: Record<string, unknown>) =>
     new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -54,7 +57,10 @@ Deno.serve(async (req) => {
   const repo = Deno.env.get("GITHUB_REPO");
   const workflow = Deno.env.get("GITHUB_WORKFLOW") ?? "job-crawl.yml";
   const ref = Deno.env.get("GITHUB_REF") ?? "main";
-  if (!token || !repo) return reply(500, { error: "GITHUB_DISPATCH_TOKEN and GITHUB_REPO are not set on the function." });
+  if (!token || !repo) {
+    telemetry.log("error", "GITHUB_DISPATCH_TOKEN or GITHUB_REPO is not set", { event: "dispatch", outcome: "misconfigured" });
+    return reply(500, { error: "GITHUB_DISPATCH_TOKEN and GITHUB_REPO are not set on the function." });
+  }
 
   // Who is calling? Use their JWT, and the same allowlist check as RLS.
   const authHeader = req.headers.get("Authorization") ?? "";
@@ -114,6 +120,7 @@ Deno.serve(async (req) => {
 
   if (!dispatch.ok) {
     const detail = (await dispatch.text()).slice(0, 300);
+    telemetry.log("error", `GitHub dispatch failed (${dispatch.status}): ${detail}`, { event: "dispatch", outcome: "failed", run_id: created.id, "http.response.status_code": dispatch.status });
     await admin
       .from("crawl_runs")
       .update({ status: "failed", finished_at: new Date().toISOString(), errors: { run: `GitHub dispatch failed (${dispatch.status}): ${detail}` } })
@@ -121,5 +128,6 @@ Deno.serve(async (req) => {
     return reply(502, { error: `GitHub refused the dispatch (${dispatch.status}).`, run_id: created.id });
   }
 
+  telemetry.log("info", `crawl ${created.id} queued`, { event: "dispatch", outcome: "queued", run_id: created.id, days });
   return reply(202, { run_id: created.id, status: "queued" });
-});
+}));

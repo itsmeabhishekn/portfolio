@@ -1165,10 +1165,20 @@ describe('Squat API e2e', () => {
     });
 
     it('finishes at the device time, and notes stay editable afterwards', async () => {
+      // A warm-up added and never done does not hold the workout up; it goes.
+      const spare = await post(
+        `/api/v1/workout-sessions/${sessionId}/exercises/${lift.id}/sets`,
+      ).send({ type: 'warmup' });
+      expect(spare.status).toBe(200);
+
       const done = await post(`/api/v1/workout-sessions/${sessionId}/complete`).send({
         completedAt: finishTime,
       });
       expect(done.status).toBe(200);
+      const warmups = await prisma.set.count({
+        where: { sessionExercise: { sessionId }, type: 'WARMUP' },
+      });
+      expect(warmups).toBe(1);
       expect(done.body.data.status).toBe('completed');
       expect(done.body.data.completedAt).toBe(finishTime);
       // Last time is only for an open workout.

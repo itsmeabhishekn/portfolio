@@ -17,7 +17,12 @@ describe('WorkoutSessionsService', () => {
     workoutExercise: { findMany: mockFn() },
     sessionExercise: { findFirst: mockFn(), update: mockFn() },
     exercise: { findUnique: mockFn() },
-    set: { findFirst: mockFn(), update: mockFn(), count: mockFn() },
+    set: {
+      findFirst: mockFn(),
+      update: mockFn(),
+      count: mockFn(),
+      deleteMany: mockFn(),
+    },
     $transaction: mockFn(),
   };
 

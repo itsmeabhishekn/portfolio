@@ -591,7 +591,10 @@ export class WorkoutSessionsService {
       }
 
       const active = session.exercises.filter((item) => item.skippedAt == null);
-      const sets = active.flatMap((item) => item.sets);
+      // An unlogged warm-up is optional: it never holds up the planned work.
+      const sets = active
+        .flatMap((item) => item.sets)
+        .filter((set) => set.type !== 'WARMUP' || set.completedAt !== null);
       if (
         active.length > 0 &&
         (sets.length === 0 || sets.some((set) => set.completedAt === null))
@@ -600,6 +603,13 @@ export class WorkoutSessionsService {
           'Complete or skip remaining lifts before finishing this workout',
         );
       }
+      await tx.set.deleteMany({
+        where: {
+          sessionExercise: { sessionId: session.id },
+          type: 'WARMUP',
+          completedAt: null,
+        },
+      });
 
       await tx.workoutSession.update({
         where: { id: session.id },

@@ -18,6 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../current-user/current-user.decorator.js';
 import type { AuthenticatedUser } from '../current-user/authenticated-user.js';
+import { CompleteSessionDto } from './dto/complete-session.dto.js';
 import { AddExercisesDto } from './dto/add-exercises.dto.js';
 import { UpdateSetDto } from './dto/update-set.dto.js';
 import { UpdateSessionExerciseDto } from './dto/update-session-exercise.dto.js';
@@ -191,7 +192,8 @@ export class WorkoutSessionsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('sessionId', new ParseUUIDPipe({ version: '4' }))
     sessionId: string,
+    @Body() dto: CompleteSessionDto,
   ): Promise<WorkoutSessionResponseDto> {
-    return this.sessions.complete(sessionId, user.id);
+    return this.sessions.complete(sessionId, user.id, dto.completedAt);
   }
 }

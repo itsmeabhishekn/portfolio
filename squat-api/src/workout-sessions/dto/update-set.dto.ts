@@ -3,6 +3,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsISO8601,
   IsNumber,
   IsOptional,
   Max,
@@ -39,4 +40,13 @@ export class UpdateSetDto {
   @IsOptional()
   @IsBoolean()
   completed?: boolean;
+
+  @ApiPropertyOptional({
+    example: '2026-12-21T10:30:00.000Z',
+    description:
+      'When the set was logged on the device. Used when the request is sent later, e.g. after being offline.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  completedAt?: string;
 }

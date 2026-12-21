@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { decimalToNumber } from '../common/domain-map.js';
+import { resolveClientTime } from './client-time.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { WorkoutsService } from '../workouts/workouts.service.js';
 import type { UpdateSetDto } from './dto/update-set.dto.js';
@@ -260,7 +261,15 @@ export class WorkoutSessionsService {
         ...(dto.reps !== undefined ? { reps: dto.reps } : {}),
         ...(dto.rpe !== undefined ? { rpe: dto.rpe } : {}),
         ...(dto.completed === true
-          ? { completedAt: row.completedAt ?? new Date() }
+          ? {
+              completedAt:
+                row.completedAt ??
+                resolveClientTime(
+                  dto.completedAt,
+                  new Date(),
+                  row.sessionExercise.session.startedAt,
+                ),
+            }
           : {}),
         ...(dto.completed === false ? { completedAt: null } : {}),
       },
@@ -368,6 +377,7 @@ export class WorkoutSessionsService {
   async complete(
     sessionId: string,
     currentUserId: string,
+    claimedCompletedAt?: string,
   ): Promise<WorkoutSessionResponseDto> {
     await this.prisma.$transaction(async (tx) => {
       const session = await tx.workoutSession.findFirst({
@@ -389,8 +399,14 @@ export class WorkoutSessionsService {
         throw new ConflictException('Workout session is not in progress');
       }
 
+      const completedAt = resolveClientTime(
+        claimedCompletedAt,
+        new Date(),
+        session.startedAt,
+      );
+
       if (session.workoutId === null) {
-        await this.completeFreestyle(tx, session);
+        await this.completeFreestyle(tx, session, completedAt);
         return;
       }
 
@@ -409,7 +425,7 @@ export class WorkoutSessionsService {
         where: { id: session.id },
         data: {
           status: 'COMPLETED',
-          completedAt: new Date(),
+          completedAt,
         },
       });
       await this.workouts.advanceAfterComplete(
@@ -432,6 +448,7 @@ export class WorkoutSessionsService {
       id: string;
       exercises: readonly { sets: readonly { completedAt: Date | null }[] }[];
     },
+    completedAt: Date,
   ): Promise<void> {
     const logged = session.exercises.some((item) =>
       item.sets.some((set) => set.completedAt !== null),
@@ -443,7 +460,7 @@ export class WorkoutSessionsService {
     }
     await tx.workoutSession.update({
       where: { id: session.id },
-      data: { status: 'COMPLETED', completedAt: new Date() },
+      data: { status: 'COMPLETED', completedAt },
     });
     await tx.set.deleteMany({
       where: { completedAt: null, sessionExercise: { sessionId: session.id } },

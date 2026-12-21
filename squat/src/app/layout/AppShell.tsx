@@ -1,9 +1,10 @@
 import { useEffect } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useMatch } from "react-router-dom";
 import { BottomNav } from "@/components/navigation/BottomNav";
 import { SiteHeader } from "@/app/layout/SiteHeader";
 import { SyncBanner } from "@/app/layout/SyncBanner";
 import { prefetchRoutes } from "@/app/router/prefetch";
+import { paths } from "@/config/paths";
 import { useAsyncValue } from "@/hooks/useAsyncValue";
 import { startSync } from "@/lib/sync";
 import { useWeightUnit } from "@/lib/units";
@@ -21,8 +22,11 @@ export function AppShell() {
 
   useEffect(() => prefetchRoutes(), []);
   useEffect(() => startSync(), []);
-  // Pages read the unit when they render; a change redraws them.
+  // Pages read the unit when they render; a change redraws them. The open
+  // workout follows the unit itself, so it is never redrawn from scratch: that
+  // would lose half-typed numbers and the timer's place.
   const unit = useWeightUnit();
+  const inWorkout = useMatch(paths.workoutSession(":sessionId")) !== null;
   const activeSessionId = data?.activeSessionId ?? null;
   const upcomingWorkoutId = data?.upcomingWorkoutId ?? null;
 
@@ -32,7 +36,7 @@ export function AppShell() {
       <main className={styles.main}>
         <div className={styles.content}>
           <SyncBanner />
-          <Outlet key={unit} />
+          <Outlet key={inWorkout ? "workout" : unit} />
         </div>
       </main>
       <BottomNav

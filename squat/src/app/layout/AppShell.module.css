@@ -46,7 +46,7 @@
   color: var(--color-danger, #d9534f);
 }
 
-.syncWarn button {
+.syncAction {
   margin-left: var(--space-2);
   padding: 0;
   border: 0;

@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 import { useToast } from "@/hooks/useToast";
 import { BAR_OPTIONS, setBarWeight, useBarWeight } from "@/lib/plates";
-import { setWeightUnit, useWeightUnit } from "@/lib/units";
+import { pickWeightUnit, useWeightUnit } from "@/lib/units";
 import { api } from "@/services/api";
 import type { WeightUnit } from "@/types/domain";
 import styles from "./pages.module.css";
@@ -24,13 +24,13 @@ export function ProfilePage() {
 
   const changeUnit = (next: WeightUnit) => {
     const before = unit;
-    setWeightUnit(next);
+    pickWeightUnit(next);
     // The demo cannot save settings; it keeps the choice on this device.
     if (user?.readOnly) {
       return;
     }
     api.auth.updatePreferences({ weightUnit: next }).catch(() => {
-      setWeightUnit(before);
+      pickWeightUnit(before);
       pushToast("Couldn't save your unit. Check your connection.", "error");
     });
   };

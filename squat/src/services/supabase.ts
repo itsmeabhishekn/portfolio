@@ -1,4 +1,9 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import {
+  createClient,
+  isAuthRetryableFetchError,
+  type Session,
+  type SupabaseClient,
+} from "@supabase/supabase-js";
 
 /**
  * The portfolio's Supabase project: the one login shared by Squat, the habit
@@ -26,6 +31,48 @@ function create(): SupabaseClient | null {
 }
 
 export const supabase = create();
+
+/**
+ * The stored sign-in, or why there is none to use right now. "unreachable"
+ * means a stored session that can't be confirmed: its token expired and there
+ * is no signal to renew it. supabase-js keeps it and retries for up to ~30 s,
+ * so with no signal the answer is not waited for.
+ */
+export type SessionRead =
+  | { state: "signed-in"; session: Session }
+  | { state: "signed-out" }
+  | { state: "unreachable" };
+
+const UNREACHABLE = { state: "unreachable" } as const;
+
+function waitLimitMs(): number {
+  return typeof navigator !== "undefined" && navigator.onLine === false
+    ? 1_500
+    : 8_000;
+}
+
+export async function readSession(): Promise<SessionRead> {
+  if (supabase === null) {
+    return { state: "signed-out" };
+  }
+  let timer = 0;
+  const timeout = new Promise<typeof UNREACHABLE>((resolve) => {
+    timer = window.setTimeout(() => resolve(UNREACHABLE), waitLimitMs());
+  });
+  const read = supabase.auth.getSession().then(({ data, error }): SessionRead => {
+    if (data.session !== null) {
+      return { state: "signed-in", session: data.session };
+    }
+    return error !== null && isAuthRetryableFetchError(error)
+      ? UNREACHABLE
+      : { state: "signed-out" };
+  });
+  try {
+    return await Promise.race([read, timeout]);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
 
 /** Google sign-in through Supabase. Leaves the page; comes back to Squat's home. */
 export async function signInWithGoogle(): Promise<void> {

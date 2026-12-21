@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import { useState, type InputHTMLAttributes } from "react";
 import { cx } from "@/lib/cx";
 import styles from "./Input.module.css";
 
@@ -37,6 +37,10 @@ export interface NumberInputProps {
   integer?: boolean;
 }
 
+/** What can be on the way to a number: "", "102", "102.", ".5". */
+const PARTIAL_DECIMAL = /^\d*\.?\d*$/;
+const PARTIAL_INTEGER = /^\d*$/;
+
 export function NumberInput({
   label,
   value,
@@ -49,10 +53,14 @@ export function NumberInput({
   integer = false,
 }: NumberInputProps) {
   const inputId = `${label.replace(/\s+/g, "-").toLowerCase()}-number`;
+  // While the field has focus it shows exactly what was typed, so "102." can
+  // become "102.5". The number is still reported on every keystroke.
+  const [typed, setTyped] = useState<string | null>(null);
 
   const nudge = (direction: 1 | -1) => {
     const current = value ?? 0;
     const next = Number((current + direction * step).toFixed(integer ? 0 : 2));
+    setTyped(null);
     onChange(Math.min(max, Math.max(min, next)));
   };
 
@@ -80,21 +88,24 @@ export function NumberInput({
           autoComplete="off"
           type="text"
           disabled={disabled}
-          value={value ?? ""}
+          value={typed ?? (value === null ? "" : String(value))}
+          onFocus={() => setTyped(value === null ? "" : String(value))}
+          onBlur={() => setTyped(null)}
           onChange={(event) => {
-            const raw = event.target.value;
-            if (raw === "") {
+            // Some keyboards type a comma for the decimal point.
+            const raw = event.target.value.replace(",", ".");
+            if (!(integer ? PARTIAL_INTEGER : PARTIAL_DECIMAL).test(raw)) {
+              return;
+            }
+            setTyped(raw);
+            if (raw === "" || raw === ".") {
               onChange(null);
               return;
             }
             const parsed = Number(raw);
-            if (!Number.isFinite(parsed)) {
-              return;
+            if (Number.isFinite(parsed)) {
+              onChange(parsed);
             }
-            if (integer && !Number.isInteger(parsed)) {
-              return;
-            }
-            onChange(parsed);
           }}
         />
         <button

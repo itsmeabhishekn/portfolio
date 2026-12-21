@@ -29,7 +29,25 @@ export function getWeightUnit(): WeightUnit {
   return current;
 }
 
-export function setWeightUnit(unit: WeightUnit): void {
+// When the lifter last picked a unit on this device. An account check that
+// started before that carries the old unit and must not undo the pick.
+let pickedAt = 0;
+
+/** The lifter's own choice (Profile). */
+export function pickWeightUnit(unit: WeightUnit): void {
+  pickedAt = Date.now();
+  setWeightUnit(unit);
+}
+
+/** The unit stored on the account, as read by a check that started at `askedAt`. */
+export function applyAccountWeightUnit(unit: WeightUnit, askedAt: number): void {
+  if (askedAt < pickedAt) {
+    return;
+  }
+  setWeightUnit(unit);
+}
+
+function setWeightUnit(unit: WeightUnit): void {
   if (unit === current) {
     return;
   }

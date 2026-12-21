@@ -39,6 +39,13 @@ export type PendingOp =
       kind: "sessionNote";
       sessionId: string;
       note: string | null;
+    }
+  | {
+      /** Removes an unlogged warm-up (the only set removable offline). */
+      id: string;
+      kind: "removeSet";
+      sessionId: string;
+      setId: string;
     };
 
 /** Notes are trimmed; an empty one is no note (as the server stores it). */
@@ -90,6 +97,17 @@ export function applyOp(detail: SessionDetail, op: PendingOp): SessionDetail {
       blocks: detail.blocks.map((block) =>
         block.item.id === op.sessionExerciseId
           ? { ...block, note: cleanNote(op.note) }
+          : block,
+      ),
+    };
+  }
+
+  if (op.kind === "removeSet") {
+    return {
+      session: detail.session,
+      blocks: detail.blocks.map((block) =>
+        block.sets.some((set) => set.id === op.setId)
+          ? { ...block, sets: block.sets.filter((set) => set.id !== op.setId) }
           : block,
       ),
     };

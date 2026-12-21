@@ -1,9 +1,11 @@
+import { fromDisplay, getWeightUnit, toDisplay, weightStep } from "@/lib/units";
 import type {
   PerformedSet,
   PreviousPerformance,
   PreviousSet,
   Rpe,
   SetType,
+  WeightUnit,
   WorkoutExercise,
 } from "@/types/domain";
 
@@ -28,6 +30,13 @@ export const SET_TYPE_LABELS: Record<SetType, string> = {
 /** A warm-up for a lift with no warm-up history: light, a few reps. */
 const WARMUP_REPS = 5;
 const WARMUP_SHARE = 0.5;
+
+/** Half the work, rounded to what loads in the lifter's unit (2.5 kg, 5 lb). */
+function warmupWeight(targetKg: number, unit: WeightUnit): number {
+  const step = weightStep(unit);
+  const half = toDisplay(targetKg * WARMUP_SHARE, unit);
+  return fromDisplay(Math.round(half / step) * step, unit);
+}
 
 export function canCompleteSet(draft: SetDraft): boolean {
   return (
@@ -62,6 +71,7 @@ export function draftForSet(
   sets: readonly PerformedSet[],
   prescription: WorkoutExercise,
   lastTimeSets?: PreviousPerformance | null,
+  unit: WeightUnit = getWeightUnit(),
 ): SetDraft {
   const type = set.type;
   if (set.reps !== null) {
@@ -106,7 +116,7 @@ export function draftForSet(
     return {
       weightKg:
         set.weightKg ??
-        (target === null ? null : Math.round((target * WARMUP_SHARE) / 2.5) * 2.5),
+        (target === null ? null : warmupWeight(target, unit)),
       reps: WARMUP_REPS,
       rpe: null,
       type,

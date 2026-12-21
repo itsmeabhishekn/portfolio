@@ -1,5 +1,5 @@
 import { STORAGE_KEYS } from "@/config/app";
-import { supabase } from "@/services/supabase";
+import { readSession } from "@/services/supabase";
 
 type Listener = () => void;
 
@@ -20,11 +20,10 @@ export async function getAccessToken(): Promise<string | null> {
   if (demoToken !== null) {
     return demoToken;
   }
-  if (supabase === null) {
-    return null;
-  }
-  const { data } = await supabase.auth.getSession();
-  return data.session?.access_token ?? null;
+  // With no signal an expired token can't be renewed, and asking would wait
+  // ~30 s on retries; the request fails offline either way.
+  const read = await readSession();
+  return read.state === "signed-in" ? read.session.access_token : null;
 }
 
 export function getDemoToken(): string | null {

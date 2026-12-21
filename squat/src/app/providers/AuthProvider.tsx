@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AuthContext, type AuthStatus } from "@/app/providers/auth-context";
 import { clearCache } from "@/lib/queryCache";
-import { setWeightUnit } from "@/lib/units";
+import { pruneSnapshots, syncQueue } from "@/lib/sync";
+import { applyAccountWeightUnit } from "@/lib/units";
 import { api } from "@/services/api";
 import { ApiError } from "@/services/api/client";
 import {
@@ -10,7 +11,7 @@ import {
   onRejected,
   setDemoToken,
 } from "@/services/api/session";
-import { signInWithGoogle, supabase } from "@/services/supabase";
+import { readSession, signInWithGoogle, supabase } from "@/services/supabase";
 import type { User } from "@/types/domain";
 
 const USER_KEY = "squat.user";
@@ -57,28 +58,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const check = useCallback(async () => {
     const run = ++latest.current;
+    const askedAt = Date.now();
     const land = (next: User | null, note: string | null = null) => {
       if (run !== latest.current) {
         return;
       }
-      if (next === null) {
+      const before = readCachedUser();
+      if (next === null || (before !== null && before.id !== next.id)) {
+        // Another account (or none): nothing of the last one stays on screen.
         clearCache();
-      } else {
-        setWeightUnit(next.weightUnit);
+        pruneSnapshots(null);
       }
+      if (next !== null && !next.readOnly) {
+        // The demo keeps its unit on the device; it cannot save one.
+        applyAccountWeightUnit(next.weightUnit, askedAt);
+      }
+      syncQueue.setOwner(next?.id ?? null);
       cacheUser(next);
       setUser(next);
       setProblem(note);
       setStatus(next === null ? "anonymous" : "authenticated");
     };
 
-    const hasSession =
-      getDemoToken() !== null ||
-      (supabase !== null &&
-        (await supabase.auth.getSession()).data.session !== null);
+    /** No signal: a lifter seen here before stays in, with what the device has. */
+    const stayOffline = (): boolean => {
+      const cached = readCachedUser();
+      if (cached === null) {
+        return false;
+      }
+      if (run === latest.current) {
+        syncQueue.setOwner(cached.id);
+        setUser(cached);
+        setProblem(null);
+        setStatus("authenticated");
+      }
+      return true;
+    };
+
+    let hasSession = getDemoToken() !== null;
+    if (!hasSession) {
+      const read = await readSession();
+      hasSession = read.state === "signed-in";
+      // An expired token can't be renewed with no signal. That is still a
+      // signed-in lifter, not a sign-out.
+      if (read.state === "unreachable" && stayOffline()) {
+        return;
+      }
+    }
     if (!hasSession) {
       land(null);
       return;
+    }
+
+    // Writes queued now belong to the last confirmed lifter (checked below).
+    const cached = readCachedUser();
+    if (cached !== null && run === latest.current) {
+      syncQueue.setOwner(cached.id);
     }
 
     // A stored session is trusted for the first paint: screens start loading
@@ -96,8 +131,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // A stored session with no signal is still a signed-in lifter: stay in
         // the app (workouts are kept on the device) and check again once the
         // connection is back. A refused token still signs out.
-        if (run === latest.current) {
-          setUser(readCachedUser());
+        if (!stayOffline() && run === latest.current) {
+          setUser(null);
           setProblem(null);
           setStatus("authenticated");
         }
@@ -115,6 +150,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       void check();
       return;
     }
+    // Checked at once too: supabase-js sends its first event only after it has
+    // tried to renew an expired token, which with no signal takes ~30 s.
+    void check();
     // Fires once with the stored session (after any OAuth redirect in the URL is
     // read), then on every sign-in or sign-out, from this tab or another app's.
     const {
@@ -143,6 +181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       onRejected(() => {
         latest.current += 1;
         clearCache();
+        syncQueue.setOwner(null);
         cacheUser(null);
         setUser(null);
         setProblem(REJECTED);

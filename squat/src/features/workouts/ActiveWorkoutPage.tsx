@@ -242,6 +242,7 @@ export function ActiveWorkoutPage() {
             currentBlock.sets,
             currentBlock.prescription,
             currentBlock.previous,
+            unit,
           )
         : draft;
 
@@ -440,7 +441,11 @@ export function ActiveWorkoutPage() {
     }
     setBusy("workout");
     try {
+      // Sets still on the device go first, so none of them is left to fail
+      // against a discarded workout (the discard deletes them anyway).
+      await syncQueue.flush();
       await api.sessions.discardSession(sessionId);
+      syncQueue.dropFor(sessionId);
       removeSnapshot(sessionId);
       timer.skip();
       navigate(paths.dashboard, { replace: true });
@@ -480,6 +485,21 @@ export function ActiveWorkoutPage() {
     logLocally(live, set.id, { completed: false });
     // Start the reopened set from its logged numbers, not a stale draft.
     setDraftSetId(null);
+  };
+
+  /** Queued like a set, so a warm-up can be dropped with no signal. */
+  const removeWarmup = (set: PerformedSet) => {
+    if (!sessionId || !live || busy || !inProgress) {
+      return;
+    }
+    if (direct) {
+      void editSession(() => api.sessions.removeSet(sessionId, set.id));
+      return;
+    }
+    const op = syncQueue.enqueue({ kind: "removeSet", sessionId, setId: set.id });
+    setLocal(applyOp(live, op));
+    setDraftSetId(null);
+    void syncQueue.flush();
   };
 
   const skipLift = (block: SessionBlock) => {
@@ -735,6 +755,9 @@ export function ActiveWorkoutPage() {
                     key={set.id}
                     set={set}
                     label={blockLabels.get(set.id)}
+                    workingSets={
+                      block.sets.filter((item) => item.type !== "warmup").length
+                    }
                     showPlates={block.exercise.equipment === "barbell"}
                     prescription={block.prescription}
                     current={
@@ -792,11 +815,7 @@ export function ActiveWorkoutPage() {
                       <Button
                         variant="secondary"
                         disabled={busy !== null}
-                        onClick={() => {
-                          void editSession(() =>
-                            api.sessions.removeSet(sessionId, currentSet.id),
-                          );
-                        }}
+                        onClick={() => removeWarmup(currentSet)}
                       >
                         Remove warm-up
                       </Button>

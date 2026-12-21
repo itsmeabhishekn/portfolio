@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyOp, overlay, type SetPatch } from "@/lib/sync/ops";
-import { createSyncQueue, type KeyValueStorage } from "@/lib/sync/queue";
+import { createSyncQueue, MAX_RETRY_MS, type KeyValueStorage } from "@/lib/sync/queue";
 import { loadSnapshot, saveSnapshot } from "@/lib/sync/snapshot";
 import type { SessionDetail } from "@/services/api/map";
 
@@ -10,6 +10,7 @@ function memory(): KeyValueStorage & { data: Map<string, string> } {
     data,
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => void data.set(key, value),
+    removeItem: (key) => void data.delete(key),
   };
 }
 
@@ -105,6 +106,13 @@ describe("applyOp", () => {
     queue.enqueue({ kind: "liftNote", sessionId: "s1", sessionExerciseId: "se1", note: "belt" });
     queue.enqueue({ kind: "sessionNote", sessionId: "s1", note: "ok" });
     expect(createSyncQueue({ storage, send: async () => undefined }).getState().pending).toBe(2);
+  });
+
+  it("removes a warm-up set, and again is a no-op", () => {
+    const op = { id: "r", kind: "removeSet" as const, sessionId: "s1", setId: "a" };
+    const once = applyOp(session(), op);
+    expect(once.blocks[0]!.sets.map((set) => set.id)).toEqual(["b"]);
+    expect(applyOp(once, op)).toEqual(once);
   });
 
   it("overlay applies ops in order", () => {
@@ -239,6 +247,120 @@ describe("sync queue", () => {
     queue.enqueue({ ...logA, id: "1" });
     queue.enqueue({ ...logA, id: "2", sessionId: "other" });
     expect(queue.pendingFor("s1").map((op) => op.id)).toEqual(["1"]);
+  });
+
+  it("shows nothing while sync works, and says why when it stops", async () => {
+    let online = true;
+    const queue = createSyncQueue({
+      storage: memory(),
+      send: async () => {
+        if (!online) throw offline;
+      },
+    });
+    queue.enqueue({ ...logA, id: "1" });
+    await queue.flush();
+    expect(queue.getState()).toMatchObject({ pending: 0, stalled: null });
+    online = false;
+    queue.enqueue({ ...logA, id: "2" });
+    expect(queue.getState().stalled).toBeNull();
+    await queue.flush();
+    expect(queue.getState()).toMatchObject({ pending: 1, stalled: "offline" });
+    online = true;
+    await queue.flush();
+    expect(queue.getState()).toMatchObject({ pending: 0, stalled: null });
+  });
+
+  it("counts a write as done when the server accepted it but its answer was unreadable", async () => {
+    let calls = 0;
+    const queue = createSyncQueue({
+      storage: memory(),
+      send: async () => {
+        calls += 1;
+        throw Object.assign(new Error("odd"), { code: "invalid_response", status: 200 });
+      },
+    });
+    queue.enqueue({ ...logA, id: "1" });
+    queue.enqueue({ ...logA, id: "2" });
+    await queue.flush();
+    expect(calls).toBe(2);
+    expect(queue.getState()).toMatchObject({ pending: 0, rejected: 0 });
+  });
+
+  it("gives up on a write the server keeps failing for an hour, then sends the rest", async () => {
+    let clock = 0;
+    const sent: string[] = [];
+    const queue = createSyncQueue({
+      storage: memory(),
+      now: () => clock,
+      send: async (op) => {
+        if (op.id === "1") throw Object.assign(new Error("boom"), { status: 500 });
+        sent.push(op.id);
+      },
+    });
+    queue.enqueue({ ...logA, id: "1" });
+    queue.enqueue({ ...logA, id: "2" });
+    await queue.flush();
+    expect(queue.getState()).toMatchObject({ pending: 2, stalled: "server" });
+    clock = MAX_RETRY_MS - 1;
+    await queue.flush();
+    expect(queue.getState().pending).toBe(2);
+    clock = MAX_RETRY_MS + 1;
+    await queue.flush();
+    expect(sent).toEqual(["2"]);
+    expect(queue.getState()).toMatchObject({ pending: 0, rejected: 1 });
+  });
+
+  it("shares one stored queue between tabs", async () => {
+    const storage = memory();
+    const sent: string[] = [];
+    const tabA = createSyncQueue({ storage, send: async () => { throw offline; } });
+    const tabB = createSyncQueue({ storage, send: async (op) => void sent.push(op.id) });
+    tabA.enqueue({ ...logA, id: "1" });
+    tabB.enqueue({ ...logA, id: "2" });
+    tabA.enqueue({ ...logA, id: "3" });
+    await tabB.flush();
+    expect(sent).toEqual(["1", "2", "3"]);
+    tabA.reload();
+    expect(tabA.getState().pending).toBe(0);
+  });
+
+  it("keeps each account's writes apart and hands unowned ones to the first account", async () => {
+    const storage = memory();
+    const sent: string[] = [];
+    const queue = createSyncQueue({ storage, send: async () => { throw offline; } });
+    queue.enqueue({ ...logA, id: "early" });
+    queue.setOwner("alice");
+    queue.enqueue({ ...logA, id: "a1" });
+    expect(queue.pendingFor("s1").map((op) => op.id)).toEqual(["early", "a1"]);
+    queue.setOwner("bob");
+    expect(queue.getState().pending).toBe(0);
+    queue.setOwner("alice");
+    const later = createSyncQueue({ storage, send: async (op) => void sent.push(op.id) });
+    later.setOwner("alice");
+    await later.flush();
+    expect(sent).toEqual(["early", "a1"]);
+  });
+
+  it("drops a discarded workout's writes", () => {
+    const queue = createSyncQueue({ storage: memory(), send: async () => undefined });
+    queue.enqueue({ ...logA, id: "1" });
+    queue.enqueue({ ...logA, id: "2", sessionId: "other" });
+    queue.dropFor("s1");
+    expect(queue.getState().pending).toBe(1);
+    expect(queue.pendingFor("other")).toHaveLength(1);
+  });
+
+  it("leaves the work to another tab that is already sending", async () => {
+    let calls = 0;
+    const queue = createSyncQueue({
+      storage: memory(),
+      lock: async () => undefined,
+      send: async () => void (calls += 1),
+    });
+    queue.enqueue({ ...logA, id: "1" });
+    await queue.flush();
+    expect(calls).toBe(0);
+    expect(queue.getState()).toMatchObject({ pending: 1, stalled: null });
   });
 
   it("ignores corrupt stored data", () => {

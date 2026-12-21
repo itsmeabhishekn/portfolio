@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from "react";
-import { createSyncQueue, type SyncState } from "@/lib/sync/queue";
+import { createSyncQueue, type SyncLock, type SyncState } from "@/lib/sync/queue";
 import { api } from "@/services/api";
+import { ApiError } from "@/services/api/client";
 
 export { applyOp, overlay } from "@/lib/sync/ops";
 export { cleanNote } from "@/lib/sync/ops";
 export type { PendingOp, SetPatch } from "@/lib/sync/ops";
+export type { SyncStall } from "@/lib/sync/queue";
 export {
   loadSnapshot,
   pruneSnapshots,
@@ -12,8 +14,31 @@ export {
   saveSnapshot,
 } from "@/lib/sync/snapshot";
 
+const STORAGE_KEY = "squat.sync-queue";
+
+/**
+ * One tab sends at a time (the app and a browser tab share the queue). A tab
+ * that finds another sending leaves the work to it instead of waiting.
+ */
+const lock: SyncLock | undefined =
+  typeof navigator !== "undefined" && "locks" in navigator
+    ? async (work) => {
+        await navigator.locks.request(
+          "squat-sync",
+          { ifAvailable: true },
+          async (held) => {
+            if (held !== null) {
+              await work();
+            }
+          },
+        );
+      }
+    : undefined;
+
 export const syncQueue = createSyncQueue({
   storage: localStorage,
+  storageKey: STORAGE_KEY,
+  lock,
   send: async (op) => {
     switch (op.kind) {
       case "set":
@@ -31,6 +56,16 @@ export const syncQueue = createSyncQueue({
         return;
       case "sessionNote":
         await api.sessions.updateSessionNote(op.sessionId, op.note);
+        return;
+      case "removeSet":
+        try {
+          await api.sessions.removeSet(op.sessionId, op.setId);
+        } catch (caught: unknown) {
+          // Already gone is what was asked for.
+          if (!(caught instanceof ApiError && caught.status === 404)) {
+            throw caught;
+          }
+        }
         return;
     }
   },
@@ -52,13 +87,22 @@ export function startSync(): () => void {
     }
   }, RETRY_MS);
 
+  // Another tab changed the queue: show its writes, and send them if it can't.
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key.startsWith(STORAGE_KEY)) {
+      syncQueue.reload();
+    }
+  };
+
   window.addEventListener("online", flush);
+  window.addEventListener("storage", onStorage);
   document.addEventListener("visibilitychange", onVisible);
   flush();
 
   return () => {
     window.clearInterval(timer);
     window.removeEventListener("online", flush);
+    window.removeEventListener("storage", onStorage);
     document.removeEventListener("visibilitychange", onVisible);
   };
 }

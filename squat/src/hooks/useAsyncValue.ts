@@ -72,7 +72,13 @@ export function useAsyncValue<T>(
         if (!cancelled) {
           const error =
             caught instanceof Error ? caught : new Error("Something went wrong.");
-          setResult({ key: requestKey, data: null, error });
+          // A cached value whose refresh failed (no signal, say) stays on
+          // screen: an older answer beats none.
+          setResult((current) =>
+            cache && current.data !== null
+              ? { key: requestKey, data: current.data, error: null }
+              : { key: requestKey, data: null, error },
+          );
         }
       });
 

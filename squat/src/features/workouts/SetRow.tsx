@@ -30,6 +30,8 @@ interface SetRowProps {
   set: PerformedSet;
   /** "Set 2", "Warm-up 1": warm-ups are counted apart from the work. */
   label?: string;
+  /** How many sets the work is ("Set 2 of 3"); warm-ups are not counted. */
+  workingSets?: number;
   prescription: WorkoutExercise;
   current: boolean;
   draft: SetDraft;
@@ -63,6 +65,7 @@ function PlateLine({ weightKg, unit }: { weightKg: number; unit: WeightUnit }) {
 export function SetRow({
   set,
   label,
+  workingSets,
   prescription,
   current,
   draft,
@@ -134,7 +137,7 @@ export function SetRow({
       <p className="t-meta">
         {warmup
           ? name
-          : `${name} of ${prescription.targetSets} · ${formatRepTarget(prescription.targetReps)}`}
+          : `${name} of ${workingSets ?? prescription.targetSets} · ${formatRepTarget(prescription.targetReps)}`}
       </p>
       <div className={styles.inputs}>
         <NumberInput

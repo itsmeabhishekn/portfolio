@@ -442,3 +442,7 @@
   justify-content: space-between;
   gap: var(--space-3);
 }
+
+.lastTime {
+  margin-top: var(--space-1);
+}

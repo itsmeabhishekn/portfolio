@@ -23,7 +23,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { BackBar } from "@/components/navigation/BackBar";
 import { useToast } from "@/hooks/useToast";
 import { cx } from "@/lib/cx";
-import { formatDuration, formatKg } from "@/lib/format";
+import {
+  formatDate,
+  formatDuration,
+  formatKg,
+  formatPreviousSets,
+} from "@/lib/format";
 import {
   applyOp,
   loadSnapshot,
@@ -227,7 +232,12 @@ export function ActiveWorkoutPage() {
     currentSet && draftSetId === currentSet.id
       ? draft
       : currentSet && currentBlock
-        ? draftForSet(currentSet, currentBlock.sets, currentBlock.prescription)
+        ? draftForSet(
+            currentSet,
+            currentBlock.sets,
+            currentBlock.prescription,
+            currentBlock.previous,
+          )
         : draft;
 
   const updateDraft = (next: SetDraft) => {
@@ -650,6 +660,18 @@ export function ActiveWorkoutPage() {
                       ? ` · swapped in for ${block.plannedName}`
                       : ""}
                   </p>
+                  {block.previous ? (
+                    <p className={`t-secondary ${styles.lastTime}`}>
+                      <span className="t-meta">
+                        Last time · {formatDate(block.previous.date)}
+                      </span>{" "}
+                      {formatPreviousSets(block.previous.sets)}
+                    </p>
+                  ) : block.previous === null ? (
+                    <p className={`t-secondary ${styles.lastTime}`}>
+                      First time logging this lift.
+                    </p>
+                  ) : null}
                 </div>
               </div>
 

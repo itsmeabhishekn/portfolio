@@ -12,6 +12,7 @@ import type {
   PerformedSet,
   Program,
   RepTarget,
+  PreviousPerformance,
   Rpe,
   SessionExercise,
   SessionStatus,
@@ -85,6 +86,11 @@ export interface SessionBlock {
   prescription: WorkoutExercise;
   sets: readonly PerformedSet[];
   skipped: boolean;
+  /**
+   * The last time this lift was done: null if never, undefined when the server
+   * did not say (it only does for an open workout).
+   */
+  previous?: PreviousPerformance | null;
 }
 
 export interface SessionDetail {
@@ -421,6 +427,31 @@ function parseSet(value: unknown, sessionExerciseId: string): PerformedSet {
   };
 }
 
+function parsePrevious(value: unknown): PreviousPerformance | null | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value === null) {
+    return null;
+  }
+  if (!isRecord(value) || !Array.isArray(value.sets)) {
+    throw unexpected("sessionExercise.previous");
+  }
+  return {
+    date: asString(value.date, "previous.date"),
+    sets: value.sets.map((item) => {
+      if (!isRecord(item)) {
+        throw unexpected("previous.set");
+      }
+      return {
+        weightKg: asNullableNumber(item.weightKg, "previous.weightKg"),
+        reps: asNullableNumber(item.reps, "previous.reps"),
+        rpe: asRpe(item.rpe, "previous.rpe"),
+      };
+    }),
+  };
+}
+
 function parseSessionBlock(
   value: unknown,
   sessionId: string,
@@ -451,6 +482,7 @@ function parseSessionBlock(
       value.skipped === undefined
         ? false
         : asBoolean(value.skipped, "sessionExercise.skipped"),
+    previous: parsePrevious(value.previous),
   };
 }
 

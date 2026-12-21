@@ -1,4 +1,9 @@
-import type { PerformedSet, Rpe, WorkoutExercise } from "@/types/domain";
+import type {
+  PerformedSet,
+  PreviousPerformance,
+  Rpe,
+  WorkoutExercise,
+} from "@/types/domain";
 
 export interface SetDraft {
   weightKg: number | null;
@@ -26,12 +31,15 @@ export function canCompleteSet(draft: SetDraft): boolean {
  * - A set logged before (and reopened to edit) keeps its own numbers.
  * - A fresh set repeats the last completed set of the same lift, so a weight
  *   change on set 1 carries to set 2 and reps need no retyping.
- * - The first set of a lift starts from the prescription.
+ * - The first set of a lift starts from what was lifted last time, set for
+ *   set (extra sets repeat the last one), so the aim is to match or beat it.
+ * - A lift never done before starts from the prescription.
  */
 export function draftForSet(
   set: PerformedSet,
   sets: readonly PerformedSet[],
   prescription: WorkoutExercise,
+  lastTimeSets?: PreviousPerformance | null,
 ): SetDraft {
   if (set.reps !== null) {
     return { weightKg: set.weightKg, reps: set.reps, rpe: set.rpe };
@@ -44,6 +52,18 @@ export function draftForSet(
     return {
       weightKg: previous.weightKg ?? set.weightKg,
       reps: previous.reps,
+      rpe: null,
+    };
+  }
+
+  const lastTime = lastTimeSets
+    ? (lastTimeSets.sets[set.setNumber - 1] ?? lastTimeSets.sets.at(-1))
+    : undefined;
+  if (lastTime && lastTime.reps !== null) {
+    return {
+      weightKg:
+        lastTime.weightKg ?? set.weightKg ?? prescription.targetWeightKg,
+      reps: lastTime.reps,
       rpe: null,
     };
   }

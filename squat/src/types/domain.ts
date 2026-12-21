@@ -136,6 +136,20 @@ export interface SessionExercise {
   order: number;
 }
 
+/** One set from the last time a lift was done. */
+export interface PreviousSet {
+  weightKg: number | null;
+  reps: number | null;
+  rpe: Rpe | null;
+}
+
+/** What the lifter did the last time they did a lift. */
+export interface PreviousPerformance {
+  /** When that workout was finished. */
+  date: string;
+  sets: readonly PreviousSet[];
+}
+
 export interface PerformedSet {
   id: string;
   sessionExerciseId: string;

@@ -49,6 +49,33 @@ export function greetingForHour(hour: number): string {
   return "Good evening";
 }
 
+/**
+ * A past lift as one line: sets at the same weight are grouped, e.g.
+ * "100 kg × 5, 5, 4 · 90 kg × 8".
+ */
+export function formatPreviousSets(
+  sets: readonly { weightKg: number | null; reps: number | null }[],
+): string {
+  const groups: { weight: number | null; reps: number[] }[] = [];
+  for (const set of sets) {
+    if (set.reps === null) {
+      continue;
+    }
+    const last = groups.at(-1);
+    if (last && last.weight === set.weightKg) {
+      last.reps.push(set.reps);
+    } else {
+      groups.push({ weight: set.weightKg, reps: [set.reps] });
+    }
+  }
+  return groups
+    .map(
+      (group) =>
+        `${group.weight === null ? "—" : formatKg(group.weight)} × ${group.reps.join(", ")}`,
+    )
+    .join(" · ");
+}
+
 export function formatRepTarget(
   target: number | { min: number; max: number },
 ): string {

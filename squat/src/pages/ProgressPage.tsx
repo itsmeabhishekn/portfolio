@@ -231,7 +231,9 @@ function VolumePanel({ series }: { series: readonly ExerciseProgress[] }) {
 export function ProgressPage() {
   const [params, setParams] = useSearchParams();
   const tab = parseTab(params.get("tab"));
-  const { data, error, loading, reload } = useAsyncValue(loadProgress);
+  const { data, error, loading, reload } = useAsyncValue(loadProgress, "progress", {
+    cache: true,
+  });
 
   if (loading) {
     return (

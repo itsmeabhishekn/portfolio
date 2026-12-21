@@ -1,3 +1,4 @@
+import { invalidateCache } from "@/lib/queryCache";
 import {
   getAccessToken,
   getDemoToken,
@@ -194,6 +195,11 @@ export async function apiRequest<T>(
     const error = new ApiError(message, code, status, debug);
     logFailure(path, error);
     throw error;
+  }
+
+  // Any write may change what other screens show; make them refetch.
+  if (method !== "GET") {
+    invalidateCache();
   }
 
   try {

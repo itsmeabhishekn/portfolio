@@ -28,7 +28,9 @@ async function loadLibrary() {
 export function LibraryPage() {
   const [params, setParams] = useSearchParams();
   const tab = parseTab(params.get("tab"));
-  const { data, error, loading } = useAsyncValue(loadLibrary);
+  const { data, error, loading } = useAsyncValue(loadLibrary, "library", {
+    cache: true,
+  });
 
   if (loading) {
     return <Spinner label="Loading library" />;

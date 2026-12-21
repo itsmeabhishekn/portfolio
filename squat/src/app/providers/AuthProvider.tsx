@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AuthContext, type AuthStatus } from "@/app/providers/auth-context";
+import { clearCache } from "@/lib/queryCache";
 import { api } from "@/services/api";
 import { ApiError } from "@/services/api/client";
 import {
@@ -32,6 +33,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (run !== latest.current) {
         return;
       }
+      if (next === null) {
+        clearCache();
+      }
       setUser(next);
       setProblem(note);
       setStatus(next === null ? "anonymous" : "authenticated");
@@ -44,6 +48,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!hasSession) {
       land(null);
       return;
+    }
+
+    // A stored session is trusted for the first paint: screens start loading
+    // their data now instead of waiting on /auth/me. The API still has the last
+    // word: a rejected token or a failed check sends the app back to login.
+    if (run === latest.current) {
+      setStatus((current) => (current === "loading" ? "authenticated" : current));
     }
 
     try {
@@ -86,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () =>
       onRejected(() => {
         latest.current += 1;
+        clearCache();
         setUser(null);
         setProblem(REJECTED);
         setStatus("anonymous");

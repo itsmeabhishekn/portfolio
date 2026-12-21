@@ -1,30 +1,9 @@
-const BASE = "/squat/";
-
+// Present so the app stays installable. It deliberately has no fetch handler:
+// a pass-through one only added a service-worker hop to every request.
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
-});
-
-self.addEventListener("fetch", (event) => {
-  const request = event.request;
-  if (request.method !== "GET") {
-    return;
-  }
-
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) {
-    return;
-  }
-
-  event.respondWith(
-    fetch(request).catch(() => {
-      if (request.mode === "navigate") {
-        return fetch(BASE);
-      }
-      return Promise.reject(request);
-    }),
-  );
 });

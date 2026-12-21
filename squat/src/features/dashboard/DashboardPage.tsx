@@ -24,7 +24,9 @@ function DashboardSkeleton() {
 
 export function DashboardPage() {
   const { user } = useAuth();
-  const { data, error, loading, reload } = useAsyncValue(loadDashboard);
+  const { data, error, loading, reload } = useAsyncValue(loadDashboard, "dashboard", {
+    cache: true,
+  });
 
   if (loading) {
     return <DashboardSkeleton />;

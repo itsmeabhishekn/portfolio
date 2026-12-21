@@ -30,15 +30,26 @@ if [[ ! -d out ]]; then
 fi
 
 # Hashed assets can be cached forever. HTML and the rest must revalidate.
+# The immutable folders are excluded here and synced on their own below: a sync
+# skips files already uploaded, so a second pass over the same files would never
+# apply the longer cache header.
 aws s3 sync out/ "s3://${BUCKET}" \
   --region "$REGION" \
   --delete \
+  --exclude "_next/static/*" \
+  --exclude "squat/assets/*" \
   --cache-control "public, max-age=0, must-revalidate"
 
 aws s3 sync out/_next/static "s3://${BUCKET}/_next/static" \
   --region "$REGION" \
-  --cache-control "public, max-age=31536000, immutable" \
-  --metadata-directive REPLACE
+  --cache-control "public, max-age=31536000, immutable"
+
+# Squat's Vite output is content-hashed too (index.html points at the new names).
+if [[ -d out/squat/assets ]]; then
+  aws s3 sync out/squat/assets "s3://${BUCKET}/squat/assets" \
+    --region "$REGION" \
+    --cache-control "public, max-age=31536000, immutable"
+fi
 
 # /squat/login (no trailing slash) is a missing S3 key and 403s unless this
 # object exists. Directory index.html covers the slash form. UUID routes such as

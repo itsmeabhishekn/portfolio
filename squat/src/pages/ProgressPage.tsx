@@ -1,4 +1,5 @@
 import { useSearchParams } from "react-router-dom";
+import { formatWeight, formatWeightDelta, getWeightUnit, toDisplay } from "@/lib/units";
 import { TrendBars } from "@/components/charts/TrendBars";
 import { LoadError } from "@/components/feedback/LoadError";
 import { Skeleton } from "@/components/feedback/Spinner";
@@ -35,10 +36,7 @@ async function loadProgress() {
   return { history, records: progress.records, series: progress.series };
 }
 
-function signedKg(value: number): string {
-  const rounded = Math.round(value * 10) / 10;
-  return `${rounded > 0 ? "+" : ""}${rounded} kg`;
-}
+const signedKg = (kg: number): string => formatWeightDelta(kg);
 
 function SessionList({ items }: { items: readonly WorkoutHistoryItem[] }) {
   if (items.length === 0) {
@@ -118,8 +116,8 @@ function StrengthPanel({
               <div className={styles.cardTitleRow}>
                 <h2 className="t-exercise">{entry.exerciseName}</h2>
                 <span className={styles.metric}>
-                  {latest?.estimated1RmKg ?? "—"}
-                  <small> kg</small>
+                  {latest ? toDisplay(latest.estimated1RmKg) : "—"}
+                  <small> {getWeightUnit()}</small>
                 </span>
               </div>
               <p className="t-secondary">
@@ -134,11 +132,11 @@ function StrengthPanel({
               <div className={styles.chartSpace}>
                 <TrendBars
                   label={`${entry.exerciseName} estimated 1RM by session`}
-                  unit="kg"
+                  unit={getWeightUnit()}
                   points={points.map((point) => ({
                     key: point.sessionId,
                     date: point.date,
-                    value: point.estimated1RmKg,
+                    value: toDisplay(point.estimated1RmKg),
                   }))}
                 />
               </div>
@@ -158,7 +156,7 @@ function StrengthPanel({
                 <li key={record.exerciseId} className={styles.tableRow}>
                   <span className={styles.tableName}>{record.exerciseName}</span>
                   <span className={styles.tableValue}>
-                    {record.weightKg} kg × {record.reps}
+                    {formatWeight(record.weightKg)} × {record.reps}
                   </span>
                   <span className={styles.tableNote}>
                     {formatDate(record.achievedAt)}
@@ -213,11 +211,11 @@ function VolumePanel({ series }: { series: readonly ExerciseProgress[] }) {
             <div className={styles.chartSpace}>
               <TrendBars
                 label={`${entry.exerciseName} volume by session`}
-                unit="kg"
+                unit={getWeightUnit()}
                 points={points.map((point) => ({
                   key: point.sessionId,
                   date: point.date,
-                  value: point.volumeKg,
+                  value: toDisplay(point.volumeKg),
                 }))}
               />
             </div>
@@ -267,8 +265,8 @@ export function ProgressPage() {
         <div>
           <dt className="t-meta">Volume</dt>
           <dd>
-            {formatKg(totalVolume).replace(" kg", "")}
-            <span className={styles.unit}> kg</span>
+            {formatKg(totalVolume).replace(` ${getWeightUnit()}`, "")}
+            <span className={styles.unit}> {getWeightUnit()}</span>
           </dd>
         </div>
         <div>

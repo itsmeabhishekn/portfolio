@@ -1,4 +1,5 @@
 import { useParams } from "react-router-dom";
+import { formatWeight, getWeightUnit, toDisplay } from "@/lib/units";
 import { TrendBars } from "@/components/charts/TrendBars";
 import { LoadError } from "@/components/feedback/LoadError";
 import { Skeleton } from "@/components/feedback/Spinner";
@@ -81,10 +82,10 @@ export function ExerciseDetailPage() {
             {record ? (
               <>
                 <p className={styles.bigMetric}>
-                  {record.weightKg} kg × {record.reps}
+                  {formatWeight(record.weightKg)} × {record.reps}
                 </p>
                 <p className="t-secondary">
-                  Estimated 1RM {record.estimated1RmKg} kg ·{" "}
+                  Estimated 1RM {formatWeight(record.estimated1RmKg)} ·{" "}
                   {formatDate(record.achievedAt)}
                 </p>
               </>
@@ -96,11 +97,11 @@ export function ExerciseDetailPage() {
             <div className={styles.chartSpace}>
               <TrendBars
                 label={`${exercise.name} estimated 1RM by session`}
-                unit="kg"
+                unit={getWeightUnit()}
                 points={points.slice(-12).map((point) => ({
                   key: point.sessionId,
                   date: point.date,
-                  value: point.estimated1RmKg,
+                  value: toDisplay(point.estimated1RmKg),
                 }))}
               />
             </div>
@@ -116,7 +117,7 @@ export function ExerciseDetailPage() {
                   <li key={point.sessionId} className={styles.tableRow}>
                     <span className={styles.tableName}>{formatDate(point.date)}</span>
                     <span className={styles.tableValue}>
-                      Top set {point.topWeightKg} kg
+                      Top set {formatWeight(point.topWeightKg)}
                     </span>
                     <span className={styles.tableNote}>
                       {formatKg(point.volumeKg)} volume

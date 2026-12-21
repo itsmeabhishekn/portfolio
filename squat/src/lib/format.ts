@@ -1,5 +1,9 @@
+import type { WeightUnit } from "@/types/domain";
+import { formatWeight, getWeightUnit } from "@/lib/units";
+
+/** A weight in the lifter's unit (stored in kg). */
 export function formatKg(value: number): string {
-  return `${value.toLocaleString(undefined, { maximumFractionDigits: 1 })} kg`;
+  return formatWeight(value);
 }
 
 export function formatDuration(minutes: number): string {
@@ -51,10 +55,11 @@ export function greetingForHour(hour: number): string {
 
 /**
  * A past lift as one line: sets at the same weight are grouped, e.g.
- * "100 kg × 5, 5, 4 · 90 kg × 8".
+ * "100 kg × 5, 5, 4 · 90 kg × 8". Pass working sets only; warm-ups are noise here.
  */
 export function formatPreviousSets(
   sets: readonly { weightKg: number | null; reps: number | null }[],
+  unit: WeightUnit = getWeightUnit(),
 ): string {
   const groups: { weight: number | null; reps: number[] }[] = [];
   for (const set of sets) {
@@ -71,7 +76,7 @@ export function formatPreviousSets(
   return groups
     .map(
       (group) =>
-        `${group.weight === null ? "—" : formatKg(group.weight)} × ${group.reps.join(", ")}`,
+        `${group.weight === null ? "—" : formatWeight(group.weight, unit)} × ${group.reps.join(", ")}`,
     )
     .join(" · ");
 }

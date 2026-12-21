@@ -1,5 +1,8 @@
 export type WeightUnit = "kg" | "lb";
 
+/** Warm-ups are logged but count toward nothing in progress and history. */
+export type SetType = "working" | "warmup" | "drop" | "failure";
+
 export type MuscleGroup =
   | "chest"
   | "back"
@@ -54,6 +57,7 @@ export interface User {
   email: string;
   /** The public demo account: the API refuses every write. */
   readOnly: boolean;
+  weightUnit: WeightUnit;
 }
 
 export interface Exercise {
@@ -141,6 +145,7 @@ export interface PreviousSet {
   weightKg: number | null;
   reps: number | null;
   rpe: Rpe | null;
+  type: SetType;
 }
 
 /** What the lifter did the last time they did a lift. */
@@ -148,6 +153,8 @@ export interface PreviousPerformance {
   /** When that workout was finished. */
   date: string;
   sets: readonly PreviousSet[];
+  /** The note left on the lift that time. */
+  note: string | null;
 }
 
 export interface PerformedSet {
@@ -159,6 +166,7 @@ export interface PerformedSet {
   rpe: Rpe | null;
   completed: boolean;
   completedAt: string | null;
+  type: SetType;
 }
 
 export interface PersonalRecord {

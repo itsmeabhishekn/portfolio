@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AuthContext, type AuthStatus } from "@/app/providers/auth-context";
 import { clearCache } from "@/lib/queryCache";
+import { setWeightUnit } from "@/lib/units";
 import { api } from "@/services/api";
 import { ApiError } from "@/services/api/client";
 import {
@@ -11,6 +12,33 @@ import {
 } from "@/services/api/session";
 import { signInWithGoogle, supabase } from "@/services/supabase";
 import type { User } from "@/types/domain";
+
+const USER_KEY = "squat.user";
+
+/** The last confirmed user, so the app can open with no signal. */
+function readCachedUser(): User | null {
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    const parsed = raw === null ? null : (JSON.parse(raw) as Partial<User>);
+    return parsed && typeof parsed.id === "string" && typeof parsed.displayName === "string"
+      ? (parsed as User)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function cacheUser(user: User | null): void {
+  try {
+    if (user === null) {
+      localStorage.removeItem(USER_KEY);
+    } else {
+      localStorage.setItem(USER_KEY, JSON.stringify(user));
+    }
+  } catch {
+    // Only costs the offline name.
+  }
+}
 
 const REJECTED =
   "You're signed in, but Squat couldn't confirm it. Try again in a minute.";
@@ -35,7 +63,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       if (next === null) {
         clearCache();
+      } else {
+        setWeightUnit(next.weightUnit);
       }
+      cacheUser(next);
       setUser(next);
       setProblem(note);
       setStatus(next === null ? "anonymous" : "authenticated");
@@ -61,13 +92,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       land(await api.auth.getCurrentUser());
     } catch (caught: unknown) {
       const offline = caught instanceof ApiError && caught.code === "network";
+      if (offline) {
+        // A stored session with no signal is still a signed-in lifter: stay in
+        // the app (workouts are kept on the device) and check again once the
+        // connection is back. A refused token still signs out.
+        if (run === latest.current) {
+          setUser(readCachedUser());
+          setProblem(null);
+          setStatus("authenticated");
+        }
+        return;
+      }
       land(
         null,
-        offline
-          ? "We can't reach the Squat server right now. Try again in a minute."
-          : getDemoToken() === null
-            ? REJECTED
-            : null,
+        getDemoToken() === null ? REJECTED : null,
       );
     }
   }, []);
@@ -93,11 +131,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => onDemoTokenChange(() => void check()), [check]);
 
+  // Confirms the session once a connection comes back (see the offline case).
+  useEffect(() => {
+    const onOnline = () => void check();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [check]);
+
   useEffect(
     () =>
       onRejected(() => {
         latest.current += 1;
         clearCache();
+        cacheUser(null);
         setUser(null);
         setProblem(REJECTED);
         setStatus("anonymous");

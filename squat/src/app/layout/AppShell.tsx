@@ -6,6 +6,7 @@ import { SyncBanner } from "@/app/layout/SyncBanner";
 import { prefetchRoutes } from "@/app/router/prefetch";
 import { useAsyncValue } from "@/hooks/useAsyncValue";
 import { startSync } from "@/lib/sync";
+import { useWeightUnit } from "@/lib/units";
 import { api } from "@/services/api";
 import styles from "./AppShell.module.css";
 
@@ -20,6 +21,8 @@ export function AppShell() {
 
   useEffect(() => prefetchRoutes(), []);
   useEffect(() => startSync(), []);
+  // Pages read the unit when they render; a change redraws them.
+  const unit = useWeightUnit();
   const activeSessionId = data?.activeSessionId ?? null;
   const upcomingWorkoutId = data?.upcomingWorkoutId ?? null;
 
@@ -29,7 +32,7 @@ export function AppShell() {
       <main className={styles.main}>
         <div className={styles.content}>
           <SyncBanner />
-          <Outlet />
+          <Outlet key={unit} />
         </div>
       </main>
       <BottomNav

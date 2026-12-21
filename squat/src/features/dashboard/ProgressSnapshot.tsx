@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { formatWeight } from "@/lib/units";
 import { paths } from "@/config/paths";
 import type { ProgressPrView } from "@/features/dashboard/loadDashboard";
 import styles from "./dashboard.module.css";
@@ -26,12 +27,12 @@ export function ProgressSnapshot({
           {pr ? (
             <>
               <p className={styles.tileValue}>
-                {pr.weightKg} kg × {pr.reps}
+                {formatWeight(pr.weightKg)} × {pr.reps}
               </p>
               <p className={`t-secondary ${styles.tileNote}`}>
                 {pr.exerciseName}
                 {pr.deltaKg != null && pr.deltaKg > 0 ? (
-                  <span className={styles.delta}> ↑ {pr.deltaKg} kg</span>
+                  <span className={styles.delta}> ↑ {formatWeight(pr.deltaKg)}</span>
                 ) : null}
               </p>
             </>

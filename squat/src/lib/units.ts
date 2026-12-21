@@ -1,0 +1,91 @@
+import { useSyncExternalStore } from "react";
+import type { WeightUnit } from "@/types/domain";
+
+/**
+ * Weights are stored in kg everywhere (API, device queue, snapshots). The unit
+ * only changes what the lifter sees and types, so conversion happens here, at
+ * the edges.
+ */
+
+const KG_PER_LB = 0.45359237;
+const STORAGE_KEY = "squat.weight-unit";
+
+type Listener = () => void;
+const listeners = new Set<Listener>();
+
+function readStored(): WeightUnit {
+  try {
+    return localStorage.getItem(STORAGE_KEY) === "lb" ? "lb" : "kg";
+  } catch {
+    return "kg";
+  }
+}
+
+// Remembered on the device so the first paint uses the right unit before
+// /auth/me answers; the account setting wins once it arrives.
+let current: WeightUnit = readStored();
+
+export function getWeightUnit(): WeightUnit {
+  return current;
+}
+
+export function setWeightUnit(unit: WeightUnit): void {
+  if (unit === current) {
+    return;
+  }
+  current = unit;
+  try {
+    localStorage.setItem(STORAGE_KEY, unit);
+  } catch {
+    // Not remembered on this device; the account still has it.
+  }
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+function subscribe(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useWeightUnit(): WeightUnit {
+  return useSyncExternalStore(subscribe, getWeightUnit);
+}
+
+/** kg to the unit shown: 2 decimals for kg, 1 for lb (135 lb stays 135). */
+export function toDisplay(kg: number, unit: WeightUnit = current): number {
+  return unit === "kg"
+    ? Math.round(kg * 100) / 100
+    : Math.round((kg / KG_PER_LB) * 10) / 10;
+}
+
+/** A typed weight back to kg, at the 2 decimals the API stores. */
+export function fromDisplay(value: number, unit: WeightUnit = current): number {
+  return unit === "kg"
+    ? Math.round(value * 100) / 100
+    : Math.round(value * KG_PER_LB * 100) / 100;
+}
+
+export function formatWeight(kg: number, unit: WeightUnit = current): string {
+  const value = toDisplay(kg, unit).toLocaleString(undefined, {
+    maximumFractionDigits: 1,
+  });
+  return `${value} ${unit}`;
+}
+
+/** A change, signed: "+2.5 kg", "-5 lb". */
+export function formatWeightDelta(kg: number, unit: WeightUnit = current): string {
+  const value = toDisplay(kg, unit);
+  const rounded = Math.round(value * 10) / 10;
+  return `${rounded > 0 ? "+" : ""}${rounded.toLocaleString(undefined, {
+    maximumFractionDigits: 1,
+  })} ${unit}`;
+}
+
+/** Smallest sensible jump for the weight input. */
+export function weightStep(unit: WeightUnit = current): number {
+  return unit === "kg" ? 2.5 : 5;
+}

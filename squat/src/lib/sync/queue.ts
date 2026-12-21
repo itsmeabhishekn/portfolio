@@ -52,6 +52,8 @@ function isOp(value: unknown): value is PendingOp {
     typeof op.id === "string" &&
     typeof op.sessionId === "string" &&
     (op.kind === "complete" ||
+      op.kind === "sessionNote" ||
+      (op.kind === "liftNote" && typeof op.sessionExerciseId === "string") ||
       (op.kind === "set" &&
         typeof op.setId === "string" &&
         typeof op.patch === "object"))
@@ -142,7 +144,6 @@ export function createSyncQueue({
         publish({});
       }
     } finally {
-      running = null;
       publish({ flushing: false });
     }
   }
@@ -156,7 +157,14 @@ export function createSyncQueue({
       return op;
     },
     flush() {
-      running ??= run();
+      // Cleared from a .finally, never from inside run(): with nothing queued,
+      // run() finishes before it returns, and clearing there would leave a
+      // settled promise in place that every later flush would wait on forever.
+      if (running === null) {
+        running = run().finally(() => {
+          running = null;
+        });
+      }
       return running;
     },
     pendingFor(sessionId) {

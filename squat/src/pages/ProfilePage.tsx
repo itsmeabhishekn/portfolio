@@ -2,6 +2,11 @@ import { Button, Card, PageHeader, SegmentedControl } from "@/components/ui";
 import type { ThemePreference } from "@/config/theme";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
+import { useToast } from "@/hooks/useToast";
+import { BAR_OPTIONS, setBarWeight, useBarWeight } from "@/lib/plates";
+import { setWeightUnit, useWeightUnit } from "@/lib/units";
+import { api } from "@/services/api";
+import type { WeightUnit } from "@/types/domain";
 import styles from "./pages.module.css";
 
 function initials(name: string): string {
@@ -13,6 +18,22 @@ function initials(name: string): string {
 export function ProfilePage() {
   const { user, signOut } = useAuth();
   const { preference, setPreference } = useTheme();
+  const { pushToast } = useToast();
+  const unit = useWeightUnit();
+  const bar = useBarWeight(unit);
+
+  const changeUnit = (next: WeightUnit) => {
+    const before = unit;
+    setWeightUnit(next);
+    // The demo cannot save settings; it keeps the choice on this device.
+    if (user?.readOnly) {
+      return;
+    }
+    api.auth.updatePreferences({ weightUnit: next }).catch(() => {
+      setWeightUnit(before);
+      pushToast("Couldn't save your unit. Check your connection.", "error");
+    });
+  };
 
   if (!user) {
     return <p className={styles.error}>Not signed in.</p>;
@@ -50,6 +71,34 @@ export function ProfilePage() {
               { value: "light", label: "Light" },
               { value: "dark", label: "Dark" },
             ]}
+          />
+        </Card>
+
+        <Card>
+          <h2 className="t-section">Weights</h2>
+          <p className={`t-secondary ${styles.settingNote}`}>
+            Shown and entered in this unit. Your history converts too.
+          </p>
+          <SegmentedControl
+            label="Weight unit"
+            value={unit}
+            onChange={changeUnit}
+            options={[
+              { value: "kg", label: "Kilograms" },
+              { value: "lb", label: "Pounds" },
+            ]}
+          />
+          <p className={`t-secondary ${styles.settingNote}`}>
+            Empty barbell, for the plates shown on barbell lifts.
+          </p>
+          <SegmentedControl
+            label="Barbell weight"
+            value={String(bar)}
+            onChange={(value: string) => setBarWeight(unit, Number(value))}
+            options={BAR_OPTIONS[unit].map((weight) => ({
+              value: String(weight),
+              label: `${weight} ${unit}`,
+            }))}
           />
         </Card>
 

@@ -1,7 +1,9 @@
 import type {
   PerformedSet,
   PreviousPerformance,
+  PreviousSet,
   Rpe,
+  SetType,
   WorkoutExercise,
 } from "@/types/domain";
 
@@ -9,11 +11,23 @@ export interface SetDraft {
   weightKg: number | null;
   reps: number | null;
   rpe: Rpe | null;
+  type: SetType;
 }
 
 export const RPE_OPTIONS: readonly Rpe[] = [
   6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10,
 ];
+
+export const SET_TYPE_LABELS: Record<SetType, string> = {
+  working: "Working",
+  warmup: "Warm-up",
+  drop: "Drop",
+  failure: "Failure",
+};
+
+/** A warm-up for a lift with no warm-up history: light, a few reps. */
+const WARMUP_REPS = 5;
+const WARMUP_SHARE = 0.5;
 
 export function canCompleteSet(draft: SetDraft): boolean {
   return (
@@ -25,15 +39,23 @@ export function canCompleteSet(draft: SetDraft): boolean {
   );
 }
 
+const isWarmup = (set: { type: SetType }) => set.type === "warmup";
+
+/** Warm-ups and the work proper are matched only with their own kind. */
+function sameKind(a: { type: SetType }, b: { type: SetType }): boolean {
+  return isWarmup(a) === isWarmup(b);
+}
+
 /**
- * What the inputs start with for a set.
+ * What the inputs start with for a set. Warm-ups and working sets are matched
+ * only with their own kind, so a warm-up never sets the working weight.
  *
  * - A set logged before (and reopened to edit) keeps its own numbers.
- * - A fresh set repeats the last completed set of the same lift, so a weight
- *   change on set 1 carries to set 2 and reps need no retyping.
- * - The first set of a lift starts from what was lifted last time, set for
- *   set (extra sets repeat the last one), so the aim is to match or beat it.
- * - A lift never done before starts from the prescription.
+ * - A fresh set repeats the last completed set of its kind in this lift, so a
+ *   weight change on set 1 carries to set 2 and reps need no retyping.
+ * - The first set of its kind starts from the same set last time (extra sets
+ *   repeat the last one), so the aim is to match or beat it.
+ * - With no history: working sets use the prescription; warm-ups half of it.
  */
 export function draftForSet(
   set: PerformedSet,
@@ -41,30 +63,53 @@ export function draftForSet(
   prescription: WorkoutExercise,
   lastTimeSets?: PreviousPerformance | null,
 ): SetDraft {
+  const type = set.type;
   if (set.reps !== null) {
-    return { weightKg: set.weightKg, reps: set.reps, rpe: set.rpe };
+    return { weightKg: set.weightKg, reps: set.reps, rpe: set.rpe, type };
   }
 
   const previous = sets
-    .filter((item) => item.completed && item.setNumber < set.setNumber)
+    .filter(
+      (item) =>
+        item.completed && item.setNumber < set.setNumber && sameKind(item, set),
+    )
     .at(-1);
   if (previous) {
     return {
       weightKg: previous.weightKg ?? set.weightKg,
       reps: previous.reps,
       rpe: null,
+      type,
     };
   }
 
-  const lastTime = lastTimeSets
-    ? (lastTimeSets.sets[set.setNumber - 1] ?? lastTimeSets.sets.at(-1))
-    : undefined;
+  const position = sets
+    .filter((item) => sameKind(item, set))
+    .findIndex((item) => item.id === set.id);
+  const pastOfKind: readonly PreviousSet[] =
+    lastTimeSets?.sets.filter((item) => sameKind(item, set)) ?? [];
+  const lastTime = pastOfKind[Math.max(0, position)] ?? pastOfKind.at(-1);
   if (lastTime && lastTime.reps !== null) {
     return {
       weightKg:
-        lastTime.weightKg ?? set.weightKg ?? prescription.targetWeightKg,
+        lastTime.weightKg ??
+        set.weightKg ??
+        (isWarmup(set) ? null : prescription.targetWeightKg),
       reps: lastTime.reps,
       rpe: null,
+      type,
+    };
+  }
+
+  if (isWarmup(set)) {
+    const target = prescription.targetWeightKg;
+    return {
+      weightKg:
+        set.weightKg ??
+        (target === null ? null : Math.round((target * WARMUP_SHARE) / 2.5) * 2.5),
+      reps: WARMUP_REPS,
+      rpe: null,
+      type,
     };
   }
 
@@ -73,5 +118,26 @@ export function draftForSet(
     weightKg: set.weightKg ?? prescription.targetWeightKg,
     reps: typeof target === "number" ? target : target.min,
     rpe: null,
+    type,
   };
+}
+
+/**
+ * How each set is called on screen: warm-ups apart, so working sets count
+ * 1, 2, 3 against the plan whatever warm-ups come first.
+ */
+export function setLabels(sets: readonly PerformedSet[]): Map<string, string> {
+  const labels = new Map<string, string>();
+  let warmups = 0;
+  let work = 0;
+  for (const set of sets) {
+    if (isWarmup(set)) {
+      warmups += 1;
+      labels.set(set.id, `Warm-up ${warmups}`);
+    } else {
+      work += 1;
+      labels.set(set.id, `Set ${work}`);
+    }
+  }
+  return labels;
 }

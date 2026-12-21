@@ -84,6 +84,29 @@ describe("applyOp", () => {
     expect(next.session).toMatchObject({ status: "completed", completedAt: "2026-12-21T11:00:00.000Z", canResume: false });
   });
 
+  it("sets a set's type", () => {
+    const next = applyOp(session(), { id: "1", kind: "set", sessionId: "s1", setId: "b", patch: { type: "warmup" } });
+    expect(next.blocks[0]?.sets[1]?.type).toBe("warmup");
+  });
+
+  it("writes lift and workout notes, trimmed, and clears empty ones", () => {
+    const base = session();
+    (base.blocks[0] as unknown as { item: { id: string } }).item = { id: "se1" };
+    const lift = applyOp(base, { id: "1", kind: "liftNote", sessionId: "s1", sessionExerciseId: "se1", note: "  belt  " });
+    expect(lift.blocks[0]?.note).toBe("belt");
+    const workout = applyOp(lift, { id: "2", kind: "sessionNote", sessionId: "s1", note: "Felt strong" });
+    expect(workout.session.notes).toBe("Felt strong");
+    expect(applyOp(workout, { id: "3", kind: "sessionNote", sessionId: "s1", note: "   " }).session.notes).toBeNull();
+  });
+
+  it("keeps note ops across a restart", () => {
+    const storage = memory();
+    const queue = createSyncQueue({ storage, send: async () => { throw Object.assign(new Error("x"), { code: "network", status: 0 }); } });
+    queue.enqueue({ kind: "liftNote", sessionId: "s1", sessionExerciseId: "se1", note: "belt" });
+    queue.enqueue({ kind: "sessionNote", sessionId: "s1", note: "ok" });
+    expect(createSyncQueue({ storage, send: async () => undefined }).getState().pending).toBe(2);
+  });
+
   it("overlay applies ops in order", () => {
     const next = overlay(session(), [
       { id: "1", ...logA },
@@ -169,6 +192,38 @@ describe("sync queue", () => {
     queue.enqueue({ ...logA, id: "1" });
     await queue.flush();
     expect(queue.getState().pending).toBe(1);
+  });
+
+  it("still sends after a flush with nothing queued (app start)", async () => {
+    const sent: string[] = [];
+    const queue = createSyncQueue({ storage: memory(), send: async (op) => void sent.push(op.id) });
+    await queue.flush();
+    queue.enqueue({ ...logA, id: "1" });
+    await queue.flush();
+    queue.enqueue({ ...logA, id: "2" });
+    await queue.flush();
+    expect(sent).toEqual(["1", "2"]);
+    expect(queue.getState()).toMatchObject({ pending: 0, flushing: false });
+  });
+
+  it("picks up writes queued while a flush is running", async () => {
+    const sent: string[] = [];
+    let release: () => void = () => undefined;
+    const queue = createSyncQueue({
+      storage: memory(),
+      send: async (op) => {
+        if (op.id === "1") await new Promise<void>((resolve) => (release = resolve));
+        sent.push(op.id);
+      },
+    });
+    queue.enqueue({ ...logA, id: "1" });
+    const first = queue.flush();
+    queue.enqueue({ ...logA, id: "2" });
+    void queue.flush();
+    release();
+    await first;
+    await queue.flush();
+    expect(sent).toEqual(["1", "2"]);
   });
 
   it("shares one flush between concurrent callers", async () => {

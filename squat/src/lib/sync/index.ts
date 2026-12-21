@@ -3,6 +3,7 @@ import { createSyncQueue, type SyncState } from "@/lib/sync/queue";
 import { api } from "@/services/api";
 
 export { applyOp, overlay } from "@/lib/sync/ops";
+export { cleanNote } from "@/lib/sync/ops";
 export type { PendingOp, SetPatch } from "@/lib/sync/ops";
 export {
   loadSnapshot,
@@ -14,10 +15,23 @@ export {
 export const syncQueue = createSyncQueue({
   storage: localStorage,
   send: async (op) => {
-    if (op.kind === "set") {
-      await api.sessions.updateSet(op.sessionId, op.setId, op.patch);
-    } else {
-      await api.sessions.completeSession(op.sessionId, op.completedAt);
+    switch (op.kind) {
+      case "set":
+        await api.sessions.updateSet(op.sessionId, op.setId, op.patch);
+        return;
+      case "complete":
+        await api.sessions.completeSession(op.sessionId, op.completedAt);
+        return;
+      case "liftNote":
+        await api.sessions.updateSessionExercise(
+          op.sessionId,
+          op.sessionExerciseId,
+          { note: op.note },
+        );
+        return;
+      case "sessionNote":
+        await api.sessions.updateSessionNote(op.sessionId, op.note);
+        return;
     }
   },
 });

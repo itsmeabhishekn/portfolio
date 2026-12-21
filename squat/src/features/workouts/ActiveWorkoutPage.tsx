@@ -11,10 +11,12 @@ import { ReplaceLiftSheet } from "@/features/workouts/ReplaceLiftSheet";
 import { ResumeWorkoutButton } from "@/features/workouts/ResumeWorkoutButton";
 import { primeRestAlert } from "@/features/workouts/restAlert";
 import { RestTimer } from "@/features/workouts/RestTimer";
+import { NoteField } from "@/features/workouts/NoteField";
 import { SetRow } from "@/features/workouts/SetRow";
 import {
   canCompleteSet,
   draftForSet,
+  setLabels,
   type SetDraft,
 } from "@/features/workouts/setDraft";
 import { useRestTimer } from "@/features/workouts/useRestTimer";
@@ -40,6 +42,7 @@ import {
   useSyncState,
   type SetPatch,
 } from "@/lib/sync";
+import { useWeightUnit } from "@/lib/units";
 import { formatMuscleGroup } from "@/lib/workoutMeta";
 import { api } from "@/services/api";
 import { ApiError, loadFailureCopy } from "@/services/api/client";
@@ -137,6 +140,7 @@ export function ActiveWorkoutPage() {
     return fetchSession(sessionId);
   }, sessionId ?? "missing-session");
   const { user } = useAuth();
+  const unit = useWeightUnit();
   // The read-only demo cannot write, so it keeps the direct request that tells
   // the lifter so. Everyone else logs locally and syncs in the background.
   const direct = user?.readOnly === true;
@@ -147,6 +151,7 @@ export function ActiveWorkoutPage() {
     weightKg: null,
     reps: null,
     rpe: null,
+    type: "working",
   });
   const [draftSetId, setDraftSetId] = useState<string | null>(null);
   const [busy, setBusy] = useState<"set" | "workout" | "lift" | null>(null);
@@ -262,6 +267,30 @@ export function ActiveWorkoutPage() {
     return next;
   };
 
+  /** Notes are queued like sets, so they can be written with no signal. */
+  const saveLiftNote = (block: SessionBlock, note: string | null) => {
+    if (!sessionId || !live || direct) {
+      return;
+    }
+    const op = syncQueue.enqueue({
+      kind: "liftNote",
+      sessionId,
+      sessionExerciseId: block.item.id,
+      note,
+    });
+    setLocal(applyOp(live, op));
+    void syncQueue.flush();
+  };
+
+  const saveSessionNote = (note: string | null) => {
+    if (!sessionId || !live || direct) {
+      return;
+    }
+    const op = syncQueue.enqueue({ kind: "sessionNote", sessionId, note });
+    setLocal(applyOp(live, op));
+    void syncQueue.flush();
+  };
+
   const completeCurrentSet = async () => {
     if (!sessionId || !live || !currentSet || !currentBlock || busy) {
       return;
@@ -277,7 +306,9 @@ export function ActiveWorkoutPage() {
     const patch: SetPatch = {
       weightKg: activeDraft.weightKg ?? undefined,
       reps: activeDraft.reps ?? undefined,
-      rpe: activeDraft.rpe,
+      // RPE means nothing on a warm-up.
+      rpe: activeDraft.type === "warmup" ? null : activeDraft.rpe,
+      type: activeDraft.type,
       completed: true,
       completedAt: new Date().toISOString(),
     };
@@ -376,8 +407,8 @@ export function ActiveWorkoutPage() {
     }
   };
 
-  /** Adds or removes lifts and sets. Rest keeps running: the plan changed, not the set. */
-  const editFreestyle = async (request: () => Promise<SessionDetail>) => {
+  /** Adds or removes lifts and sets (warm-ups on any day). Online only. Rest keeps running. */
+  const editSession = async (request: () => Promise<SessionDetail>) => {
     if (busy) {
       return;
     }
@@ -509,9 +540,10 @@ export function ActiveWorkoutPage() {
 
   if (finished || live.session.status === "abandoned") {
     // Matches History: every logged set counts, even on a lift skipped later.
+    // Warm-ups are left out there, so here too.
     const logged = live.blocks
       .flatMap((item) => item.sets)
-      .filter((set) => set.completed);
+      .filter((set) => set.completed && set.type !== "warmup");
     const volume = logged.reduce(
       (sum, set) => sum + (set.weightKg ?? 0) * (set.reps ?? 0),
       0,
@@ -532,8 +564,8 @@ export function ActiveWorkoutPage() {
             <div>
               <dt className="t-meta">Volume</dt>
               <dd>
-                {formatKg(volume).replace(" kg", "")}
-                <span className={styles.statUnit}> kg</span>
+                {formatKg(volume).replace(` ${unit}`, "")}
+                <span className={styles.statUnit}> {unit}</span>
               </dd>
             </div>
             {finished && duration ? (
@@ -553,6 +585,15 @@ export function ActiveWorkoutPage() {
               onResumed={adopt}
             />
           ) : null}
+          {finished ? (
+            <NoteField
+              label="Workout note"
+              value={live.session.notes}
+              placeholder="How did it go? Sleep, energy, anything to remember."
+              disabled={direct}
+              onSave={saveSessionNote}
+            />
+          ) : null}
         </section>
         <LoggedLifts title="Lifts" blocks={workedBlocks} disabled />
       </div>
@@ -560,6 +601,7 @@ export function ActiveWorkoutPage() {
   }
 
   const block = currentBlock ?? live.blocks[0];
+  const blockLabels = block ? setLabels(block.sets) : new Map<string, string>();
   const activeBlocks = live.blocks.filter((item) => !item.skipped);
   const exercisePosition = currentBlock
     ? activeBlocks.indexOf(currentBlock) + 1
@@ -661,12 +703,24 @@ export function ActiveWorkoutPage() {
                       : ""}
                   </p>
                   {block.previous ? (
-                    <p className={`t-secondary ${styles.lastTime}`}>
-                      <span className="t-meta">
-                        Last time · {formatDate(block.previous.date)}
-                      </span>{" "}
-                      {formatPreviousSets(block.previous.sets)}
-                    </p>
+                    <>
+                      <p className={`t-secondary ${styles.lastTime}`}>
+                        <span className="t-meta">
+                          Last time · {formatDate(block.previous.date)}
+                        </span>{" "}
+                        {formatPreviousSets(
+                          block.previous.sets.filter(
+                            (item) => item.type !== "warmup",
+                          ),
+                          unit,
+                        ) || "warm-ups only"}
+                      </p>
+                      {block.previous.note ? (
+                        <p className={`t-secondary ${styles.lastNote}`}>
+                          “{block.previous.note}”
+                        </p>
+                      ) : null}
+                    </>
                   ) : block.previous === null ? (
                     <p className={`t-secondary ${styles.lastTime}`}>
                       First time logging this lift.
@@ -680,6 +734,8 @@ export function ActiveWorkoutPage() {
                   <SetRow
                     key={set.id}
                     set={set}
+                    label={blockLabels.get(set.id)}
+                    showPlates={block.exercise.equipment === "barbell"}
                     prescription={block.prescription}
                     current={
                       Boolean(inProgress && cursor && setIndex === cursor.setIndex)
@@ -693,6 +749,16 @@ export function ActiveWorkoutPage() {
                   />
                 ))}
               </div>
+
+              {inProgress ? (
+                <NoteField
+                  label="Note on this lift"
+                  value={block.note}
+                  placeholder="Cues, setup, anything that hurt."
+                  disabled={direct}
+                  onSave={(note) => saveLiftNote(block, note)}
+                />
+              ) : null}
 
               {inProgress && currentSet ? (
                 <div className={styles.actions}>
@@ -710,6 +776,32 @@ export function ActiveWorkoutPage() {
                   >
                     {busy === "set" ? "Saving…" : "Complete set"}
                   </Button>
+                  <div className={styles.liftActions}>
+                    <Button
+                      variant="secondary"
+                      disabled={busy !== null}
+                      onClick={() => {
+                        void editSession(() =>
+                          api.sessions.addSet(sessionId, block.item.id, "warmup"),
+                        );
+                      }}
+                    >
+                      Add warm-up
+                    </Button>
+                    {currentSet.type === "warmup" ? (
+                      <Button
+                        variant="secondary"
+                        disabled={busy !== null}
+                        onClick={() => {
+                          void editSession(() =>
+                            api.sessions.removeSet(sessionId, currentSet.id),
+                          );
+                        }}
+                      >
+                        Remove warm-up
+                      </Button>
+                    ) : null}
+                  </div>
                   <div className={styles.liftActions}>
                     {canReplace ? (
                       <Button
@@ -735,7 +827,7 @@ export function ActiveWorkoutPage() {
                         variant="secondary"
                         disabled={busy !== null}
                         onClick={() => {
-                          void editFreestyle(() =>
+                          void editSession(() =>
                             api.sessions.removeExercise(sessionId, block.item.id),
                           );
                         }}
@@ -750,7 +842,7 @@ export function ActiveWorkoutPage() {
                         variant="secondary"
                         disabled={busy !== null}
                         onClick={() => {
-                          void editFreestyle(() =>
+                          void editSession(() =>
                             api.sessions.addSet(sessionId, block.item.id),
                           );
                         }}
@@ -765,7 +857,7 @@ export function ActiveWorkoutPage() {
                             (set) => !set.completed,
                           );
                           if (last) {
-                            void editFreestyle(() =>
+                            void editSession(() =>
                               api.sessions.removeSet(sessionId, last.id),
                             );
                           }
@@ -786,6 +878,13 @@ export function ActiveWorkoutPage() {
               <p className="t-secondary">
                 Check the sets below, then finish to save this workout to your history.
               </p>
+              <NoteField
+                label="Workout note"
+                value={live.session.notes}
+                placeholder="How did it go? Sleep, energy, anything to remember."
+                disabled={direct}
+                onSave={saveSessionNote}
+              />
               {saveError ? (
                 <p className={`t-secondary ${styles.alert}`} role="alert">
                   {saveError}
@@ -842,7 +941,7 @@ export function ActiveWorkoutPage() {
               onAddSet={
                 freestyle
                   ? (target) => {
-                      void editFreestyle(() =>
+                      void editSession(() =>
                         api.sessions.addSet(sessionId, target.item.id),
                       );
                     }
@@ -895,7 +994,7 @@ export function ActiveWorkoutPage() {
           busy={busy !== null}
           onClose={() => setAddOpen(false)}
           onAdd={(exerciseIds) => {
-            void editFreestyle(() =>
+            void editSession(() =>
               api.sessions.addExercises(sessionId, exerciseIds),
             );
           }}

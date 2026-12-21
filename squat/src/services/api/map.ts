@@ -13,6 +13,7 @@ import type {
   Program,
   RepTarget,
   PreviousPerformance,
+  SetType,
   Rpe,
   SessionExercise,
   SessionStatus,
@@ -86,6 +87,7 @@ export interface SessionBlock {
   prescription: WorkoutExercise;
   sets: readonly PerformedSet[];
   skipped: boolean;
+  note: string | null;
   /**
    * The last time this lift was done: null if never, undefined when the server
    * did not say (it only does for an open workout).
@@ -424,7 +426,15 @@ function parseSet(value: unknown, sessionExerciseId: string): PerformedSet {
     rpe: asRpe(value.rpe, "set.rpe"),
     completed: asBoolean(value.completed, "set.completed"),
     completedAt: asNullableString(value.completedAt, "set.completedAt"),
+    type: asSetType(value.type),
   };
+}
+
+const SET_TYPES: readonly SetType[] = ["working", "warmup", "drop", "failure"];
+
+/** Older servers and stored copies have no type: those sets are working sets. */
+function asSetType(value: unknown): SetType {
+  return SET_TYPES.find((type) => type === value) ?? "working";
 }
 
 function parsePrevious(value: unknown): PreviousPerformance | null | undefined {
@@ -447,8 +457,10 @@ function parsePrevious(value: unknown): PreviousPerformance | null | undefined {
         weightKg: asNullableNumber(item.weightKg, "previous.weightKg"),
         reps: asNullableNumber(item.reps, "previous.reps"),
         rpe: asRpe(item.rpe, "previous.rpe"),
+        type: asSetType(item.type),
       };
     }),
+    note: typeof value.note === "string" ? value.note : null,
   };
 }
 
@@ -483,6 +495,7 @@ function parseSessionBlock(
         ? false
         : asBoolean(value.skipped, "sessionExercise.skipped"),
     previous: parsePrevious(value.previous),
+    note: typeof value.note === "string" ? value.note : null,
   };
 }
 
@@ -502,7 +515,7 @@ export function parseSessionDetail(value: unknown): SessionDetail {
     completedAt: asNullableString(value.completedAt, "session.completedAt"),
     durationMinutes: null,
     canResume: value.canResume === true,
-    notes: null,
+    notes: typeof value.note === "string" ? value.note : null,
   };
   if (!Array.isArray(value.exercises)) {
     throw unexpected("session.exercises");
@@ -524,6 +537,7 @@ export function parseUser(value: unknown): User {
     displayName: asString(value.displayName, "user.displayName"),
     email: asString(value.email, "user.email"),
     readOnly: value.readOnly === true,
+    weightUnit: value.weightUnit === "lb" ? "lb" : "kg",
   };
 }
 

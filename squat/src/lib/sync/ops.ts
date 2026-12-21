@@ -1,5 +1,5 @@
 import type { SessionDetail } from "@/services/api/map";
-import type { Rpe } from "@/types/domain";
+import type { Rpe, SetType } from "@/types/domain";
 
 /** What a set edit changes. Fields left out are left alone. */
 export interface SetPatch {
@@ -7,6 +7,7 @@ export interface SetPatch {
   reps?: number;
   rpe?: Rpe | null;
   completed?: boolean;
+  type?: SetType;
   /** When the lifter tapped, so a late sync keeps the real time. */
   completedAt?: string;
 }
@@ -25,7 +26,26 @@ export type PendingOp =
       kind: "complete";
       sessionId: string;
       completedAt: string;
+    }
+  | {
+      id: string;
+      kind: "liftNote";
+      sessionId: string;
+      sessionExerciseId: string;
+      note: string | null;
+    }
+  | {
+      id: string;
+      kind: "sessionNote";
+      sessionId: string;
+      note: string | null;
     };
+
+/** Notes are trimmed; an empty one is no note (as the server stores it). */
+export function cleanNote(note: string | null): string | null {
+  const trimmed = note?.trim() ?? "";
+  return trimmed.length === 0 ? null : trimmed;
+}
 
 /** An op before it has an id (the queue assigns one). */
 export type NewOp = PendingOp extends infer Op
@@ -57,6 +77,24 @@ export function applyOp(detail: SessionDetail, op: PendingOp): SessionDetail {
     };
   }
 
+  if (op.kind === "sessionNote") {
+    return {
+      session: { ...detail.session, notes: cleanNote(op.note) },
+      blocks: detail.blocks,
+    };
+  }
+
+  if (op.kind === "liftNote") {
+    return {
+      session: detail.session,
+      blocks: detail.blocks.map((block) =>
+        block.item.id === op.sessionExerciseId
+          ? { ...block, note: cleanNote(op.note) }
+          : block,
+      ),
+    };
+  }
+
   const { patch } = op;
   return {
     session: detail.session,
@@ -76,6 +114,7 @@ export function applyOp(detail: SessionDetail, op: PendingOp): SessionDetail {
             weightKg: patch.weightKg ?? set.weightKg,
             reps: patch.reps ?? set.reps,
             rpe: patch.rpe !== undefined ? patch.rpe : set.rpe,
+            type: patch.type ?? set.type,
             completed,
             completedAt: !completed
               ? null

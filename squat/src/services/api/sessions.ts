@@ -1,7 +1,7 @@
 import { apiRequest } from "@/services/api/client";
 import { parseSessionDetail, type SessionDetail } from "@/services/api/map";
 import { getUpcomingWorkoutDetail } from "@/services/api/workouts";
-import type { WorkoutSession } from "@/types/domain";
+import type { SetType, WorkoutSession } from "@/types/domain";
 
 export type { SessionDetail };
 
@@ -24,6 +24,7 @@ export interface UpdateSetInput {
   reps?: number;
   rpe?: number | null;
   completed?: boolean;
+  type?: SetType;
   /** When the set was logged on the device. */
   completedAt?: string;
 }
@@ -43,6 +44,19 @@ export function updateSet(
 export interface UpdateSessionExerciseInput {
   skipped?: boolean;
   exerciseId?: string;
+  note?: string | null;
+}
+
+/** The workout's own note; can be changed after the workout too. */
+export function updateSessionNote(
+  sessionId: string,
+  note: string | null,
+): Promise<SessionDetail> {
+  return apiRequest(`/workout-sessions/${sessionId}`, {
+    method: "PATCH",
+    body: { note },
+    parse: parseSessionDetail,
+  });
 }
 
 export function updateSessionExercise(
@@ -109,13 +123,19 @@ export function removeExercise(
   );
 }
 
+/** A warm-up can go into any open workout; other sets into freestyle only. */
 export function addSet(
   sessionId: string,
   sessionExerciseId: string,
+  type?: SetType,
 ): Promise<SessionDetail> {
   return apiRequest(
     `/workout-sessions/${sessionId}/exercises/${sessionExerciseId}/sets`,
-    { method: "POST", parse: parseSessionDetail },
+    {
+      method: "POST",
+      body: type === undefined ? undefined : { type },
+      parse: parseSessionDetail,
+    },
   );
 }
 

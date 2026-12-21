@@ -4,6 +4,9 @@ import type { PrismaService } from '../database/prisma.service.js';
 import type { WorkoutExerciseResponseDto } from '../workouts/dto/workout-response.dto.js';
 import { toExerciseDto } from '../workouts/workout.mapper.js';
 
+/** Most sets one lift can have, warm-ups included. */
+export const MAX_SETS_PER_LIFT = 20;
+
 /** Freestyle sessions have no workout row to take a name from. */
 export const FREESTYLE_NAME = 'Freestyle workout';
 
@@ -30,7 +33,7 @@ export function freestylePrescription(
   };
 }
 
-/** Weights logged the last time this lift was done, in set order. */
+/** Working weights logged the last time this lift was done, in set order. */
 export async function lastLoggedWeights(
   db: Prisma.TransactionClient | PrismaService,
   userId: string,
@@ -40,12 +43,12 @@ export async function lastLoggedWeights(
     where: {
       exerciseId,
       session: { userId, status: 'COMPLETED' },
-      sets: { some: { completedAt: { not: null } } },
+      sets: { some: { completedAt: { not: null }, type: { not: 'WARMUP' } } },
     },
     orderBy: { session: { completedAt: 'desc' } },
     select: {
       sets: {
-        where: { completedAt: { not: null } },
+        where: { completedAt: { not: null }, type: { not: 'WARMUP' } },
         orderBy: { setNumber: 'asc' },
         select: { weightKg: true },
       },

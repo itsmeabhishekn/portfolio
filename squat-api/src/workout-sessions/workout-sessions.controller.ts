@@ -16,10 +16,13 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { fromApiSetType } from '../common/domain-map.js';
 import { CurrentUser } from '../current-user/current-user.decorator.js';
 import type { AuthenticatedUser } from '../current-user/authenticated-user.js';
 import { CompleteSessionDto } from './dto/complete-session.dto.js';
 import { AddExercisesDto } from './dto/add-exercises.dto.js';
+import { AddSetDto } from './dto/add-set.dto.js';
+import { UpdateSessionDto } from './dto/update-session.dto.js';
 import { UpdateSetDto } from './dto/update-set.dto.js';
 import { UpdateSessionExerciseDto } from './dto/update-session-exercise.dto.js';
 import { WorkoutSessionResponseDto } from './dto/session-response.dto.js';
@@ -87,7 +90,10 @@ export class WorkoutSessionsController {
 
   @Post(':sessionId/exercises/:sessionExerciseId/sets')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Add a set to a lift in a freestyle session' })
+  @ApiOperation({
+    summary:
+      'Add a set to a lift: a warm-up in any open workout, other sets in freestyle only',
+  })
   @ApiOkResponse({ type: WorkoutSessionResponseDto })
   addSet(
     @CurrentUser() user: AuthenticatedUser,
@@ -95,21 +101,48 @@ export class WorkoutSessionsController {
     sessionId: string,
     @Param('sessionExerciseId', new ParseUUIDPipe({ version: '4' }))
     sessionExerciseId: string,
+    @Body() dto: AddSetDto,
   ): Promise<WorkoutSessionResponseDto> {
-    return this.freestyle.addSet(sessionId, sessionExerciseId, user.id);
+    if (dto.type === 'warmup') {
+      return this.sessions.addWarmup(sessionId, sessionExerciseId, user.id);
+    }
+    return this.freestyle.addSet(
+      sessionId,
+      sessionExerciseId,
+      user.id,
+      dto.type === undefined ? undefined : fromApiSetType(dto.type),
+    );
   }
 
   @Delete(':sessionId/sets/:setId')
-  @ApiOperation({ summary: 'Remove an unlogged set from a freestyle session' })
+  @ApiOperation({
+    summary:
+      'Remove an unlogged set: a warm-up from any open workout, other sets from freestyle only',
+  })
   @ApiOkResponse({ type: WorkoutSessionResponseDto })
-  removeSet(
+  async removeSet(
     @CurrentUser() user: AuthenticatedUser,
     @Param('sessionId', new ParseUUIDPipe({ version: '4' }))
     sessionId: string,
     @Param('setId', new ParseUUIDPipe({ version: '4' }))
     setId: string,
   ): Promise<WorkoutSessionResponseDto> {
-    return this.freestyle.removeSet(sessionId, setId, user.id);
+    return (
+      (await this.sessions.removeWarmup(sessionId, setId, user.id)) ??
+      this.freestyle.removeSet(sessionId, setId, user.id)
+    );
+  }
+
+  @Patch(':sessionId')
+  @ApiOperation({ summary: "Set the workout's note (during or after it)" })
+  @ApiOkResponse({ type: WorkoutSessionResponseDto })
+  updateSession(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('sessionId', new ParseUUIDPipe({ version: '4' }))
+    sessionId: string,
+    @Body() dto: UpdateSessionDto,
+  ): Promise<WorkoutSessionResponseDto> {
+    return this.sessions.updateNote(sessionId, user.id, dto.note ?? null);
   }
 
   @Post(':sessionId/resume')

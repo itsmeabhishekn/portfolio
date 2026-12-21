@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { decimalToNumber } from '../common/domain-map.js';
+import { decimalToNumber, toApiSetType } from '../common/domain-map.js';
 import type { PrismaService } from '../database/prisma.service.js';
 import type { PreviousPerformanceDto } from './dto/session-response.dto.js';
 
@@ -28,11 +28,12 @@ export async function loadPrevious(
         },
         orderBy: { session: { completedAt: 'desc' } },
         select: {
+          note: true,
           session: { select: { completedAt: true } },
           sets: {
             where: { completedAt: { not: null } },
             orderBy: { setNumber: 'asc' },
-            select: { weightKg: true, reps: true, rpe: true },
+            select: { weightKg: true, reps: true, rpe: true, type: true },
           },
         },
       });
@@ -45,7 +46,9 @@ export async function loadPrevious(
                 weightKg: decimalToNumber(set.weightKg),
                 reps: set.reps,
                 rpe: decimalToNumber(set.rpe),
+                type: toApiSetType(set.type),
               })),
+              note: last.note ?? null,
             }
           : null;
       return [exerciseId, previous] as const;

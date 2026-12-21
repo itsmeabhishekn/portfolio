@@ -9,6 +9,7 @@ import type {
 import {
   decimalToNumber,
   toApiSessionStatus,
+  toApiSetType,
 } from '../common/domain-map.js';
 import { freestylePrescription, FREESTYLE_NAME } from './freestyle.js';
 import { canResume } from './resume.js';
@@ -38,6 +39,7 @@ function toSetDto(set: Set): SetResponseDto {
     rpe: decimalToNumber(set.rpe),
     completed: set.completedAt !== null,
     completedAt: set.completedAt?.toISOString() ?? null,
+    type: toApiSetType(set.type),
   };
 }
 
@@ -57,6 +59,7 @@ function toSessionExerciseDto(
       .sort((a, b) => a.setNumber - b.setNumber)
       .map(toSetDto),
     skipped: item.skippedAt != null,
+    note: item.note ?? null,
     ...(previous ? { previous: previous.get(item.exerciseId) ?? null } : {}),
   };
 }
@@ -73,6 +76,7 @@ export function toSessionDto(
     startedAt: session.startedAt.toISOString(),
     completedAt: session.completedAt?.toISOString() ?? null,
     canResume: canResume(session.completedAt),
+    note: session.note ?? null,
     exercises: session.exercises
       .slice()
       .sort((a, b) => a.order - b.order)

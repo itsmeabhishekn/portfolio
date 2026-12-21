@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { ApiSessionStatus } from '../../common/domain-map.js';
+import {
+  API_SET_TYPES,
+  type ApiSessionStatus,
+  type ApiSetType,
+} from '../../common/domain-map.js';
 import {
   ExerciseResponseDto,
   WorkoutExerciseResponseDto,
@@ -26,6 +30,9 @@ export class SetResponseDto {
 
   @ApiPropertyOptional()
   completedAt: string | null;
+
+  @ApiProperty({ enum: API_SET_TYPES })
+  type: ApiSetType;
 }
 
 export class PreviousSetDto {
@@ -37,6 +44,9 @@ export class PreviousSetDto {
 
   @ApiPropertyOptional()
   rpe: number | null;
+
+  @ApiProperty({ enum: API_SET_TYPES })
+  type: ApiSetType;
 }
 
 export class PreviousPerformanceDto {
@@ -45,6 +55,9 @@ export class PreviousPerformanceDto {
 
   @ApiProperty({ type: [PreviousSetDto], description: 'Logged sets, in order' })
   sets: PreviousSetDto[];
+
+  @ApiPropertyOptional({ nullable: true, description: 'The note left on the lift' })
+  note: string | null;
 }
 
 export class SessionExerciseResponseDto {
@@ -65,6 +78,9 @@ export class SessionExerciseResponseDto {
 
   @ApiProperty()
   skipped: boolean;
+
+  @ApiPropertyOptional({ nullable: true })
+  note: string | null;
 
   @ApiPropertyOptional({
     type: PreviousPerformanceDto,
@@ -100,6 +116,9 @@ export class WorkoutSessionResponseDto {
 
   @ApiProperty({ description: 'Finished recently enough to be reopened' })
   canResume: boolean;
+
+  @ApiPropertyOptional({ nullable: true })
+  note: string | null;
 
   @ApiProperty({ type: [SessionExerciseResponseDto] })
   exercises: SessionExerciseResponseDto[];

@@ -12,10 +12,12 @@ describe('loadPrevious', () => {
       return Promise.resolve(
         where.exerciseId === 'squat'
           ? {
+              note: 'Belt from set 2',
               session: { completedAt: new Date('2026-12-15T10:00:00.000Z') },
               sets: [
-                { weightKg: new Prisma.Decimal('100'), reps: 5, rpe: new Prisma.Decimal('8.5') },
-                { weightKg: new Prisma.Decimal('100'), reps: 5, rpe: null },
+                { weightKg: new Prisma.Decimal('60'), reps: 5, rpe: null, type: 'WARMUP' },
+                { weightKg: new Prisma.Decimal('100'), reps: 5, rpe: new Prisma.Decimal('8.5'), type: 'WORKING' },
+                { weightKg: new Prisma.Decimal('100'), reps: 5, rpe: null, type: 'WORKING' },
               ],
             }
           : null,
@@ -34,9 +36,11 @@ describe('loadPrevious', () => {
     expect(result.get('squat')).toEqual({
       date: '2026-12-15T10:00:00.000Z',
       sets: [
-        { weightKg: 100, reps: 5, rpe: 8.5 },
-        { weightKg: 100, reps: 5, rpe: null },
+        { weightKg: 60, reps: 5, rpe: null, type: 'warmup' },
+        { weightKg: 100, reps: 5, rpe: 8.5, type: 'working' },
+        { weightKg: 100, reps: 5, rpe: null, type: 'working' },
       ],
+      note: 'Belt from set 2',
     });
     expect(result.get('row')).toBeNull();
   });

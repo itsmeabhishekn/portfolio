@@ -61,6 +61,25 @@ describe('summarizeSession', () => {
   });
 });
 
+describe('warm-up sets', () => {
+  it('count toward neither history, volume nor records', () => {
+    const logged = session('s1', '2026-12-01', [
+      {
+        exerciseId: 'bench',
+        exerciseName: 'Bench Press',
+        sets: [
+          { weightKg: 140, reps: 5, completedAt: done, warmup: true },
+          { weightKg: 80, reps: 8, completedAt: done },
+        ],
+      },
+    ]);
+    const summary = summarizeSession(logged);
+    expect(summary.setCount).toBe(1);
+    expect(summary.volumeKg).toBe(640);
+    expect(buildProgress([logged]).records[0]?.weightKg).toBe(80);
+  });
+});
+
 describe('buildProgress', () => {
   it('tracks the best set per lift and the latest improvement', () => {
     const result = buildProgress([

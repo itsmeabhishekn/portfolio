@@ -7,15 +7,16 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service.js';
 import type { WorkoutSessionResponseDto } from './dto/session-response.dto.js';
+import type { SetType } from '@prisma/client';
 import {
   FREESTYLE_DEFAULTS,
+  MAX_SETS_PER_LIFT,
   lastLoggedWeights,
   weightForSet,
 } from './freestyle.js';
 import { WorkoutSessionsService } from './workout-sessions.service.js';
 
 const MAX_LIFTS = 30;
-const MAX_SETS_PER_LIFT = 20;
 
 /**
  * Sessions built lift by lift, outside the program. Only these can gain or
@@ -161,6 +162,7 @@ export class FreestyleSessionsService {
     sessionId: string,
     sessionExerciseId: string,
     currentUserId: string,
+    type: SetType = 'WORKING',
   ): Promise<WorkoutSessionResponseDto> {
     await this.prisma.$transaction(async (tx) => {
       await this.lockSession(tx, sessionId, currentUserId);
@@ -182,6 +184,7 @@ export class FreestyleSessionsService {
           sessionExerciseId: lift.id,
           setNumber: (last?.setNumber ?? 0) + 1,
           weightKg: last?.weightKg ?? null,
+          type,
         },
       });
     });

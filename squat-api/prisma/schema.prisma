@@ -30,6 +30,19 @@ enum Equipment {
   OTHER
 }
 
+/// Warm-ups are logged but left out of volume, records and set counts.
+enum SetType {
+  WORKING
+  WARMUP
+  DROP
+  FAILURE
+}
+
+enum WeightUnit {
+  KG
+  LB
+}
+
 enum WorkoutSessionStatus {
   IN_PROGRESS
   COMPLETED
@@ -37,14 +50,16 @@ enum WorkoutSessionStatus {
 }
 
 model User {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String     @id @default(uuid()) @db.Uuid
   /// Supabase Auth user id (`sub` of its access token). The demo account uses "squat-demo";
   /// rows from before Supabase hold a numeric Google subject until their owner signs in again.
-  authSubject String   @unique @map("auth_subject")
-  email       String   @unique
-  displayName String   @map("display_name")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  authSubject String     @unique @map("auth_subject")
+  email       String     @unique
+  displayName String     @map("display_name")
+  /// Display and entry unit only: weights are always stored in kg.
+  weightUnit  WeightUnit @default(KG) @map("weight_unit")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   programs        Program[]
   workoutSessions WorkoutSession[]
@@ -150,6 +165,7 @@ model WorkoutSession {
   status      WorkoutSessionStatus
   startedAt   DateTime             @map("started_at") @db.Timestamptz(3)
   completedAt DateTime?            @map("completed_at") @db.Timestamptz(3)
+  note        String?
   createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -172,6 +188,7 @@ model SessionExercise {
   exerciseId        String    @map("exercise_id") @db.Uuid
   order             Int
   skippedAt         DateTime? @map("skipped_at") @db.Timestamptz(3)
+  note              String?
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -192,6 +209,7 @@ model Set {
   weightKg          Decimal?  @map("weight_kg") @db.Decimal(6, 2)
   reps              Int?
   rpe               Decimal?  @db.Decimal(3, 1)
+  type              SetType   @default(WORKING)
   completedAt       DateTime? @map("completed_at") @db.Timestamptz(3)
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)

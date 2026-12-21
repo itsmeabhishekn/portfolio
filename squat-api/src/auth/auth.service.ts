@@ -6,6 +6,11 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import type { AuthenticatedUser } from '../current-user/authenticated-user.js';
+import {
+  fromApiWeightUnit,
+  toApiWeightUnit,
+  type ApiWeightUnit,
+} from '../common/domain-map.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { DEMO_AUTH_SUBJECT } from './demo-account.js';
 import { SessionTokenService } from './session-token.service.js';
@@ -22,7 +27,10 @@ export { DEMO_AUTH_SUBJECT };
 /** Google subjects are numeric strings; Supabase user ids are UUIDs. */
 const GOOGLE_SUBJECT = /^\d+$/;
 
-export type SessionUser = AuthenticatedUser & { readOnly: boolean };
+export type SessionUser = AuthenticatedUser & {
+  readOnly: boolean;
+  weightUnit: ApiWeightUnit;
+};
 
 export interface SignInResult {
   token: string;
@@ -49,7 +57,7 @@ export class AuthService {
 
     const user = await this.prisma.user.findUnique({
       where: { authSubject: DEMO_AUTH_SUBJECT },
-      select: userFields,
+      select: { ...userFields, weightUnit: true },
     });
     if (!user) {
       throw new NotFoundException('The demo is not available.');
@@ -57,8 +65,29 @@ export class AuthService {
 
     return {
       token: await this.tokens.issueDemo(user.id),
-      user: { ...user, readOnly: true },
+      user: {
+        id: user.id,
+        email: user.email,
+        displayName: user.displayName,
+        readOnly: true,
+        weightUnit: toApiWeightUnit(user.weightUnit),
+      },
     };
+  }
+
+  async weightUnit(userId: string): Promise<ApiWeightUnit> {
+    const row = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { weightUnit: true },
+    });
+    return toApiWeightUnit(row?.weightUnit ?? 'KG');
+  }
+
+  async setWeightUnit(userId: string, unit: ApiWeightUnit): Promise<void> {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { weightUnit: fromApiWeightUnit(unit) },
+    });
   }
 
   async loadUser(userId: string): Promise<AuthenticatedUser> {

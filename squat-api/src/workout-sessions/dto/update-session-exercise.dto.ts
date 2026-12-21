@@ -1,5 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsUUID } from 'class-validator';
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
 
 export class UpdateSessionExerciseDto {
   @ApiPropertyOptional({
@@ -15,4 +22,15 @@ export class UpdateSessionExerciseDto {
   @IsOptional()
   @IsUUID('4')
   exerciseId?: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: 1000,
+    description: 'Note on this lift (cues, pain, setup). Can be edited after the workout.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value: unknown) => value !== null)
+  @IsString()
+  @MaxLength(1000)
+  note?: string | null;
 }

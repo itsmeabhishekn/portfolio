@@ -214,7 +214,10 @@ describe('AuthService', () => {
 
     it('issues a demo-scoped token for the seeded demo account', async () => {
       settings.DEMO_ENABLED = true;
-      prisma.user.findUnique.mockResolvedValue(demoUser as never);
+      prisma.user.findUnique.mockResolvedValue({
+        ...demoUser,
+        weightUnit: 'LB',
+      } as never);
 
       const result = await service.signInAsDemo();
 
@@ -224,7 +227,7 @@ describe('AuthService', () => {
       expect(tokens.issueDemo).toHaveBeenCalledWith('demo-1');
       expect(result).toEqual({
         token: 'demo-token',
-        user: { ...demoUser, readOnly: true },
+        user: { ...demoUser, readOnly: true, weightUnit: 'lb' },
       });
     });
   });

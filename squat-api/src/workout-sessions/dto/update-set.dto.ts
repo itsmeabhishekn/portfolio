@@ -1,4 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { API_SET_TYPES, type ApiSetType } from '../../common/domain-map.js';
 import {
   IsBoolean,
   IsIn,
@@ -40,6 +41,14 @@ export class UpdateSetDto {
   @IsOptional()
   @IsBoolean()
   completed?: boolean;
+
+  @ApiPropertyOptional({
+    enum: API_SET_TYPES,
+    description: 'Warm-up sets count toward nothing in progress and history',
+  })
+  @IsOptional()
+  @IsIn(API_SET_TYPES)
+  type?: ApiSetType;
 
   @ApiPropertyOptional({
     example: '2026-12-21T10:30:00.000Z',

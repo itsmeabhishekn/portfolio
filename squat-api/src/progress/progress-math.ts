@@ -7,6 +7,8 @@ export interface LoggedSet {
   weightKg: number | null;
   reps: number | null;
   completedAt: Date | null;
+  /** Warm-ups are kept in the log but count toward nothing. */
+  warmup?: boolean;
 }
 
 export interface LoggedExercise {
@@ -92,7 +94,12 @@ export function estimateOneRepMax(weightKg: number, reps: number): number {
 function doneSets(sets: readonly LoggedSet[]): DoneSet[] {
   const done: DoneSet[] = [];
   for (const set of sets) {
-    if (set.completedAt !== null && set.weightKg !== null && set.reps !== null) {
+    if (
+      set.completedAt !== null &&
+      set.weightKg !== null &&
+      set.reps !== null &&
+      set.warmup !== true
+    ) {
       done.push({ weightKg: set.weightKg, reps: set.reps });
     }
   }

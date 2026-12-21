@@ -65,6 +65,7 @@ export class ProgressService {
           weightKg: decimalToNumber(set.weightKg),
           reps: set.reps,
           completedAt: set.completedAt,
+          warmup: set.type === 'WARMUP',
         })),
       })),
     }));

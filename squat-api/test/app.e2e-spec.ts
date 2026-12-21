@@ -1017,6 +1017,225 @@ describe('Squat API e2e', () => {
     });
   });
 
+  describe('workout logging: warm-ups, set types, notes, device times, last time', () => {
+    type ApiSet = { id: string; setNumber: number; type: string; completed: boolean };
+    type ApiLift = {
+      id: string;
+      note: string | null;
+      sets: ApiSet[];
+      previous?: {
+        date: string;
+        note: string | null;
+        sets: { weightKg: number | null; reps: number | null; type: string }[];
+      } | null;
+    };
+    let sessionId: string;
+    let lift: ApiLift;
+    const startedAt = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const setTime = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const finishTime = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+
+    const lifts = (body: { data: { exercises: ApiLift[] } }) => body.data.exercises;
+    const shape = (sets: ApiSet[]) => sets.map((set) => [set.setNumber, set.type]);
+
+    it('starts a program day with no last time for a never-done lift', async () => {
+      await clearOwnerSessions({ includeFinished: true });
+      const started = await post(`/api/v1/workouts/${seedIds.workoutPush}/sessions`);
+      expect(started.status).toBe(200);
+      sessionId = started.body.data.id as string;
+      await prisma.workoutSession.update({
+        where: { id: sessionId },
+        data: { startedAt },
+      });
+
+      const open = await get(`/api/v1/workout-sessions/${sessionId}`);
+      lift = lifts(open.body)[0]!;
+      expect(lift.previous).toBeNull();
+      expect(lift.note).toBeNull();
+      expect(open.body.data.note).toBeNull();
+      expect(lift.sets.every((set) => set.type === 'working')).toBe(true);
+    });
+
+    it('inserts warm-ups before the first unlogged set and keeps numbering tight', async () => {
+      const first = await post(
+        `/api/v1/workout-sessions/${sessionId}/exercises/${lift.id}/sets`,
+      ).send({ type: 'warmup' });
+      expect(first.status).toBe(200);
+      lift = lifts(first.body)[0]!;
+      expect(shape(lift.sets)).toEqual([
+        [1, 'warmup'],
+        [2, 'working'],
+        [3, 'working'],
+        [4, 'working'],
+        [5, 'working'],
+      ]);
+
+      const logged = await patch(
+        `/api/v1/workout-sessions/${sessionId}/sets/${lift.sets[0]!.id}`,
+      ).send({ weightKg: 60, reps: 5, completed: true, completedAt: setTime });
+      expect(logged.status).toBe(200);
+
+      const second = await post(
+        `/api/v1/workout-sessions/${sessionId}/exercises/${lift.id}/sets`,
+      ).send({ type: 'warmup' });
+      lift = lifts(second.body)[0]!;
+      expect(shape(lift.sets)).toEqual([
+        [1, 'warmup'],
+        [2, 'warmup'],
+        [3, 'working'],
+        [4, 'working'],
+        [5, 'working'],
+        [6, 'working'],
+      ]);
+      expect(lift.sets[0]!.completed).toBe(true);
+
+      const removed = await del(
+        `/api/v1/workout-sessions/${sessionId}/sets/${lift.sets[1]!.id}`,
+      );
+      expect(removed.status).toBe(200);
+      lift = lifts(removed.body)[0]!;
+      expect(shape(lift.sets)).toEqual([
+        [1, 'warmup'],
+        [2, 'working'],
+        [3, 'working'],
+        [4, 'working'],
+        [5, 'working'],
+      ]);
+    });
+
+    it('keeps the planned working sets of a program day fixed', async () => {
+      const extra = await post(
+        `/api/v1/workout-sessions/${sessionId}/exercises/${lift.id}/sets`,
+      ).send({});
+      expect(extra.status).toBe(409);
+      const removeWorking = await del(
+        `/api/v1/workout-sessions/${sessionId}/sets/${lift.sets[1]!.id}`,
+      );
+      expect(removeWorking.status).toBe(409);
+      const badType = await post(
+        `/api/v1/workout-sessions/${sessionId}/exercises/${lift.id}/sets`,
+      ).send({ type: 'cooldown' });
+      expect(badType.status).toBe(400);
+    });
+
+    it('stores set types and the time the set was logged on the device', async () => {
+      const all = lifts((await get(`/api/v1/workout-sessions/${sessionId}`)).body);
+      for (const item of all) {
+        for (const set of item.sets) {
+          if (set.completed) {
+            continue;
+          }
+          const last = set.id === item.sets.at(-1)!.id && item.id === lift.id;
+          const response = await patch(
+            `/api/v1/workout-sessions/${sessionId}/sets/${set.id}`,
+          ).send({
+            weightKg: 80,
+            reps: 8,
+            completed: true,
+            completedAt: setTime,
+            ...(last ? { type: 'drop' } : {}),
+          });
+          expect(response.status).toBe(200);
+        }
+      }
+
+      const stored = await prisma.set.findMany({
+        where: { sessionExercise: { sessionId } },
+      });
+      expect(stored.every((set) => set.completedAt?.toISOString() === setTime)).toBe(true);
+      expect(stored.filter((set) => set.type === 'DROP')).toHaveLength(1);
+      expect(stored.filter((set) => set.type === 'WARMUP')).toHaveLength(1);
+    });
+
+    it('takes notes on a lift and on the workout, trimmed, and clears them', async () => {
+      const noted = await patch(
+        `/api/v1/workout-sessions/${sessionId}/exercises/${lift.id}`,
+      ).send({ note: '  Belt on the top set  ' });
+      expect(noted.status).toBe(200);
+      expect(lifts(noted.body)[0]!.note).toBe('Belt on the top set');
+
+      const tooLong = await patch(
+        `/api/v1/workout-sessions/${sessionId}`,
+      ).send({ note: 'x'.repeat(1001) });
+      expect(tooLong.status).toBe(400);
+
+      const cleared = await patch(`/api/v1/workout-sessions/${sessionId}`).send({ note: '   ' });
+      expect(cleared.status).toBe(200);
+      expect(cleared.body.data.note).toBeNull();
+    });
+
+    it('finishes at the device time, and notes stay editable afterwards', async () => {
+      const done = await post(`/api/v1/workout-sessions/${sessionId}/complete`).send({
+        completedAt: finishTime,
+      });
+      expect(done.status).toBe(200);
+      expect(done.body.data.status).toBe('completed');
+      expect(done.body.data.completedAt).toBe(finishTime);
+      // Last time is only for an open workout.
+      expect(lifts(done.body)[0]!.previous).toBeUndefined();
+
+      const note = await patch(`/api/v1/workout-sessions/${sessionId}`).send({
+        note: 'Felt strong',
+      });
+      expect(note.body.data.note).toBe('Felt strong');
+      const liftNote = await patch(
+        `/api/v1/workout-sessions/${sessionId}/exercises/${lift.id}`,
+      ).send({ note: 'Belt from set 2' });
+      expect(liftNote.status).toBe(200);
+      const skipAfter = await patch(
+        `/api/v1/workout-sessions/${sessionId}/exercises/${lift.id}`,
+      ).send({ skipped: true });
+      expect(skipAfter.status).toBe(409);
+      const foreign = await patch(`/api/v1/workout-sessions/${sessionId}`, otherToken).send({
+        note: 'not mine',
+      });
+      expect(foreign.status).toBe(404);
+    });
+
+    it('leaves warm-ups out of history and records', async () => {
+      const history = await get('/api/v1/progress/history');
+      const item = (history.body.data as { id: string; setCount: number; volumeKg: number }[]).find(
+        (entry) => entry.id === sessionId,
+      );
+      const stored = await prisma.set.findMany({
+        where: { sessionExercise: { sessionId } },
+      });
+      const working = stored.filter((set) => set.type !== 'WARMUP');
+      expect(item?.setCount).toBe(working.length);
+      expect(item?.volumeKg).toBe(working.length * 80 * 8);
+    });
+
+    it('shows last time, warm-ups and note included, on the next workout', async () => {
+      const next = await post(`/api/v1/workouts/${seedIds.workoutPush}/sessions`);
+      expect(next.status).toBe(200);
+      const previous = lifts(next.body)[0]!.previous;
+      expect(previous?.date).toBe(finishTime);
+      expect(previous?.note).toBe('Belt from set 2');
+      expect(previous?.sets[0]).toEqual({ weightKg: 60, reps: 5, rpe: null, type: 'warmup' });
+      expect(previous?.sets.at(-1)?.type).toBe('drop');
+      await clearOwnerSessions();
+    });
+  });
+
+  describe('weight unit preference', () => {
+    it('defaults to kg, switches to lb, and rejects anything else', async () => {
+      const me = await get('/api/v1/auth/me');
+      expect(me.body.data.weightUnit).toBe('kg');
+
+      const changed = await patch('/api/v1/auth/me/preferences').send({ weightUnit: 'lb' });
+      expect(changed.status).toBe(200);
+      expect(changed.body.data.weightUnit).toBe('lb');
+      expect((await get('/api/v1/auth/me')).body.data.weightUnit).toBe('lb');
+      // Another user is unaffected.
+      expect((await get('/api/v1/auth/me', otherToken)).body.data.weightUnit).toBe('kg');
+
+      const invalid = await patch('/api/v1/auth/me/preferences').send({ weightUnit: 'stone' });
+      expect(invalid.status).toBe(400);
+
+      await patch('/api/v1/auth/me/preferences').send({ weightUnit: 'kg' });
+    });
+  });
+
   async function clearOwnerSessions(
     options: { includeFinished?: boolean } = {},
   ): Promise<void> {

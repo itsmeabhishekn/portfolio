@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { LoadError } from "@/components/feedback/LoadError";
 import { Skeleton } from "@/components/feedback/Spinner";
@@ -19,10 +19,22 @@ import {
 } from "@/features/workouts/setDraft";
 import { useRestTimer } from "@/features/workouts/useRestTimer";
 import { useAsyncValue } from "@/hooks/useAsyncValue";
+import { useAuth } from "@/hooks/useAuth";
 import { BackBar } from "@/components/navigation/BackBar";
 import { useToast } from "@/hooks/useToast";
 import { cx } from "@/lib/cx";
 import { formatDuration, formatKg } from "@/lib/format";
+import {
+  applyOp,
+  loadSnapshot,
+  overlay,
+  pruneSnapshots,
+  removeSnapshot,
+  saveSnapshot,
+  syncQueue,
+  useSyncState,
+  type SetPatch,
+} from "@/lib/sync";
 import { formatMuscleGroup } from "@/lib/workoutMeta";
 import { api } from "@/services/api";
 import { ApiError, loadFailureCopy } from "@/services/api/client";
@@ -64,6 +76,37 @@ function remainingSets(blocks: readonly SessionBlock[]): PerformedSet[] {
     .flatMap((block) => [...block.sets]);
 }
 
+const OFFLINE_MESSAGE = "You're offline. This needs a connection.";
+
+/** Online-only actions say so plainly instead of a generic failure. */
+function messageFor(caught: unknown, fallback: string): string {
+  if (caught instanceof ApiError) {
+    return caught.code === "network" ? OFFLINE_MESSAGE : caught.message;
+  }
+  return fallback;
+}
+
+/**
+ * The session from the server, or the copy kept on this device when there is no
+ * signal. Unsynced writes are sent first so the server copy includes them.
+ */
+async function fetchSession(sessionId: string): Promise<SessionDetail> {
+  if (syncQueue.pendingFor(sessionId).length > 0) {
+    await syncQueue.flush();
+  }
+  try {
+    return await api.sessions.getSessionDetail(sessionId);
+  } catch (caught: unknown) {
+    if (caught instanceof ApiError && caught.code === "network") {
+      const saved = loadSnapshot(sessionId);
+      if (saved) {
+        return saved;
+      }
+    }
+    throw caught;
+  }
+}
+
 function elapsedMinutes(detail: SessionDetail): number | null {
   if (!detail.session.completedAt) {
     return null;
@@ -86,10 +129,15 @@ export function ActiveWorkoutPage() {
     if (!sessionId) {
       return Promise.reject(new Error("Missing session."));
     }
-    return api.sessions.getSessionDetail(sessionId);
+    return fetchSession(sessionId);
   }, sessionId ?? "missing-session");
+  const { user } = useAuth();
+  // The read-only demo cannot write, so it keeps the direct request that tells
+  // the lifter so. Everyone else logs locally and syncs in the background.
+  const direct = user?.readOnly === true;
+  const sync = useSyncState();
 
-  const [patched, setPatched] = useState<SessionDetail | null>(null);
+  const [local, setLocal] = useState<SessionDetail | null>(null);
   const [draft, setDraft] = useState<SetDraft>({
     weightKg: null,
     reps: null,
@@ -102,8 +150,70 @@ export function ActiveWorkoutPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [catalog, setCatalog] = useState<readonly Exercise[] | null>(null);
 
+  /** Server state with the lifter's unsynced writes laid over it. */
+  const adopt = useCallback((detail: SessionDetail) => {
+    setLocal(overlay(detail, syncQueue.pendingFor(detail.session.id)));
+  }, []);
+
+  // A fresh server copy (first load, retry) replaces the local one.
+  const [adoptedData, setAdoptedData] = useState<SessionDetail | null>(null);
+  if (data && data !== adoptedData) {
+    setAdoptedData(data);
+    adopt(data);
+  }
+
   const live =
-    patched && sessionId && patched.session.id === sessionId ? patched : data;
+    local && sessionId && local.session.id === sessionId
+      ? local
+      : data
+        ? overlay(data, syncQueue.pendingFor(data.session.id))
+        : null;
+
+  // Keep the device copy current so the workout reopens with no signal.
+  useEffect(() => {
+    if (!live) {
+      return;
+    }
+    if (live.session.status === "in_progress") {
+      saveSnapshot(live);
+      pruneSnapshots(live.session.id);
+    } else {
+      removeSnapshot(live.session.id);
+    }
+  }, [live]);
+
+  // Once everything has synced (or a write was refused), take the server's word
+  // for the session: it knows if the workout can be resumed, and what it kept.
+  const pendingHere = sessionId ? syncQueue.pendingFor(sessionId).length : 0;
+  const hadPending = useRef(false);
+  const seenRejected = useRef(0);
+  useEffect(() => {
+    if (!sessionId) {
+      return;
+    }
+    const refused = sync.rejected > seenRejected.current;
+    seenRejected.current = sync.rejected;
+    if (pendingHere > 0) {
+      hadPending.current = true;
+      return;
+    }
+    if (!hadPending.current && !refused) {
+      return;
+    }
+    hadPending.current = false;
+    let cancelled = false;
+    void api.sessions
+      .getSessionDetail(sessionId)
+      .then((detail) => {
+        if (!cancelled) {
+          adopt(detail);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [pendingHere, sync.rejected, sessionId, adopt]);
   const inProgress = live?.session.status === "in_progress";
   const cursor = useMemo(
     () => (live && inProgress ? firstIncomplete(live.blocks) : null),
@@ -128,6 +238,20 @@ export function ActiveWorkoutPage() {
     setDraft(next);
   };
 
+  /** Applies a set edit on screen at once and queues it for the server. */
+  const logLocally = (target: SessionDetail, setId: string, patch: SetPatch) => {
+    const op = syncQueue.enqueue({
+      kind: "set",
+      sessionId: target.session.id,
+      setId,
+      patch,
+    });
+    const next = applyOp(target, op);
+    setLocal(next);
+    void syncQueue.flush();
+    return next;
+  };
+
   const completeCurrentSet = async () => {
     if (!sessionId || !live || !currentSet || !currentBlock || busy) {
       return;
@@ -138,31 +262,42 @@ export function ActiveWorkoutPage() {
 
     // Runs inside the tap, which is what lets the end-of-rest beep play later.
     primeRestAlert();
-    setBusy("set");
     setSaveError(null);
-    try {
-      const next = await api.sessions.updateSet(sessionId, currentSet.id, {
-        weightKg: activeDraft.weightKg ?? undefined,
-        reps: activeDraft.reps ?? undefined,
-        rpe: activeDraft.rpe,
-        completed: true,
-      });
-      setPatched(next);
-      const moreWork = firstIncomplete(next.blocks) !== null;
-      if (moreWork && currentBlock.prescription.restSeconds > 0) {
-        timer.start(currentBlock.prescription.restSeconds);
-      } else {
-        timer.skip();
+
+    const patch: SetPatch = {
+      weightKg: activeDraft.weightKg ?? undefined,
+      reps: activeDraft.reps ?? undefined,
+      rpe: activeDraft.rpe,
+      completed: true,
+      completedAt: new Date().toISOString(),
+    };
+
+    let next: SessionDetail;
+    if (direct) {
+      setBusy("set");
+      try {
+        next = await api.sessions.updateSet(sessionId, currentSet.id, patch);
+        adopt(next);
+      } catch (caught: unknown) {
+        const message = messageFor(
+          caught,
+          "We couldn't save that set. Try again.",
+        );
+        setSaveError(message);
+        pushToast(message, "error");
+        return;
+      } finally {
+        setBusy(null);
       }
-    } catch (caught: unknown) {
-      const message =
-        caught instanceof ApiError
-          ? caught.message
-          : "We couldn't save that set. Try again.";
-      setSaveError(message);
-      pushToast(message, "error");
-    } finally {
-      setBusy(null);
+    } else {
+      next = logLocally(live, currentSet.id, patch);
+    }
+
+    const moreWork = firstIncomplete(next.blocks) !== null;
+    if (moreWork && currentBlock.prescription.restSeconds > 0) {
+      timer.start(currentBlock.prescription.restSeconds);
+    } else {
+      timer.skip();
     }
   };
 
@@ -170,22 +305,35 @@ export function ActiveWorkoutPage() {
     if (!sessionId || !live || busy || !inProgress) {
       return;
     }
-    setBusy("workout");
     setSaveError(null);
-    try {
-      const next = await api.sessions.completeSession(sessionId);
-      setPatched(next);
-      timer.skip();
-    } catch (caught: unknown) {
-      const message =
-        caught instanceof ApiError
-          ? caught.message
-          : "We couldn't complete that request. Try again.";
-      setSaveError(message);
-      pushToast(message, "error");
-    } finally {
-      setBusy(null);
+
+    if (direct) {
+      setBusy("workout");
+      try {
+        adopt(await api.sessions.completeSession(sessionId));
+        timer.skip();
+      } catch (caught: unknown) {
+        const message = messageFor(
+          caught,
+          "We couldn't complete that request. Try again.",
+        );
+        setSaveError(message);
+        pushToast(message, "error");
+      } finally {
+        setBusy(null);
+      }
+      return;
     }
+
+    // Finishing is queued behind the sets, so the server sees them first.
+    const op = syncQueue.enqueue({
+      kind: "complete",
+      sessionId,
+      completedAt: new Date().toISOString(),
+    });
+    setLocal(applyOp(live, op));
+    timer.skip();
+    void syncQueue.flush();
   };
 
   const patchLift = async (
@@ -198,19 +346,19 @@ export function ActiveWorkoutPage() {
     setBusy("lift");
     setSaveError(null);
     try {
+      // Sets logged a moment ago may still be on the device; the server needs
+      // them first (a lift with logged sets cannot be swapped).
+      await syncQueue.flush();
       const next = await api.sessions.updateSessionExercise(
         sessionId,
         sessionExerciseId,
         input,
       );
-      setPatched(next);
+      adopt(next);
       setReplaceOpen(false);
       timer.skip();
     } catch (caught: unknown) {
-      const message =
-        caught instanceof ApiError
-          ? caught.message
-          : "We couldn't update that lift. Try again.";
+      const message = messageFor(caught, "We couldn't update that lift. Try again.");
       setSaveError(message);
       pushToast(message, "error");
     } finally {
@@ -226,13 +374,14 @@ export function ActiveWorkoutPage() {
     setBusy("lift");
     setSaveError(null);
     try {
-      setPatched(await request());
+      await syncQueue.flush();
+      adopt(await request());
       setAddOpen(false);
     } catch (caught: unknown) {
-      const message =
-        caught instanceof ApiError
-          ? caught.message
-          : "We couldn't update this workout. Try again.";
+      const message = messageFor(
+        caught,
+        "We couldn't update this workout. Try again.",
+      );
       setSaveError(message);
       pushToast(message, "error");
     } finally {
@@ -251,13 +400,12 @@ export function ActiveWorkoutPage() {
     setBusy("workout");
     try {
       await api.sessions.discardSession(sessionId);
+      removeSnapshot(sessionId);
       timer.skip();
       navigate(paths.dashboard, { replace: true });
     } catch (caught: unknown) {
       pushToast(
-        caught instanceof ApiError
-          ? caught.message
-          : "We couldn't discard this workout. Try again.",
+        messageFor(caught, "We couldn't discard this workout. Try again."),
         "error",
       );
       setBusy(null);
@@ -265,28 +413,32 @@ export function ActiveWorkoutPage() {
   };
 
   const reopenSet = async (set: PerformedSet) => {
-    if (!sessionId || busy || !inProgress) {
+    if (!sessionId || !live || busy || !inProgress) {
       return;
     }
-    setBusy("set");
     setSaveError(null);
-    try {
-      const next = await api.sessions.updateSet(sessionId, set.id, {
-        completed: false,
-      });
-      setPatched(next);
-      // Start the reopened set from its logged numbers, not a stale draft.
-      setDraftSetId(null);
-    } catch (caught: unknown) {
-      const message =
-        caught instanceof ApiError
-          ? caught.message
-          : "We couldn't reopen that set. Try again.";
-      setSaveError(message);
-      pushToast(message, "error");
-    } finally {
-      setBusy(null);
+    if (direct) {
+      setBusy("set");
+      try {
+        adopt(
+          await api.sessions.updateSet(sessionId, set.id, { completed: false }),
+        );
+        setDraftSetId(null);
+      } catch (caught: unknown) {
+        const message = messageFor(
+          caught,
+          "We couldn't reopen that set. Try again.",
+        );
+        setSaveError(message);
+        pushToast(message, "error");
+      } finally {
+        setBusy(null);
+      }
+      return;
     }
+    logLocally(live, set.id, { completed: false });
+    // Start the reopened set from its logged numbers, not a stale draft.
+    setDraftSetId(null);
   };
 
   const skipLift = (block: SessionBlock) => {
@@ -309,8 +461,8 @@ export function ActiveWorkoutPage() {
       const list = catalog ?? (await api.exercises.listExercises());
       setCatalog(list);
       show();
-    } catch {
-      pushToast("Couldn't load the catalog.", "error");
+    } catch (caught: unknown) {
+      pushToast(messageFor(caught, "Couldn't load the catalog."), "error");
     } finally {
       setBusy(null);
     }
@@ -388,7 +540,7 @@ export function ActiveWorkoutPage() {
             <ResumeWorkoutButton
               sessionId={live.session.id}
               name={live.session.name}
-              onResumed={setPatched}
+              onResumed={adopt}
             />
           ) : null}
         </section>

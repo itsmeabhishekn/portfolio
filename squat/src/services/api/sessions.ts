@@ -24,6 +24,8 @@ export interface UpdateSetInput {
   reps?: number;
   rpe?: number | null;
   completed?: boolean;
+  /** When the set was logged on the device. */
+  completedAt?: string;
 }
 
 export function updateSet(
@@ -58,9 +60,13 @@ export function updateSessionExercise(
   );
 }
 
-export function completeSession(sessionId: string): Promise<SessionDetail> {
+export function completeSession(
+  sessionId: string,
+  completedAt?: string,
+): Promise<SessionDetail> {
   return apiRequest(`/workout-sessions/${sessionId}/complete`, {
     method: "POST",
+    body: completedAt === undefined ? undefined : { completedAt },
     parse: parseSessionDetail,
   });
 }

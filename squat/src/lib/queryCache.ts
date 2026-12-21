@@ -45,12 +45,20 @@ export function clearCache(): void {
   entries.clear();
 }
 
-/** Forget everything and tell live subscribers to refetch. */
+let notifyTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Forget everything and tell live subscribers to refetch. Subscribers are told
+ * once per burst, so a queue of synced sets causes one refetch, not one each.
+ */
 export function invalidateCache(): void {
   clearCache();
-  for (const listener of listeners) {
-    listener();
-  }
+  clearTimeout(notifyTimer);
+  notifyTimer = setTimeout(() => {
+    for (const listener of listeners) {
+      listener();
+    }
+  }, 400);
 }
 
 export function onInvalidate(listener: Listener): () => void {

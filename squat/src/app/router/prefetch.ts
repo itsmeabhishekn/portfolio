@@ -10,6 +10,8 @@ const loaders = [
   () => import("@/pages/ProfilePage"),
   () => import("@/features/workouts/WorkoutTemplatePage"),
   () => import("@/pages/WorkoutPages"),
+  () => import("@/pages/ExercisePages"),
+  () => import("@/pages/ProgramPages"),
 ];
 
 /** Returns a cleanup that cancels anything not yet started. */

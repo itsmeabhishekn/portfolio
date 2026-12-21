@@ -2,8 +2,10 @@ import { useEffect } from "react";
 import { Outlet } from "react-router-dom";
 import { BottomNav } from "@/components/navigation/BottomNav";
 import { SiteHeader } from "@/app/layout/SiteHeader";
+import { SyncBanner } from "@/app/layout/SyncBanner";
 import { prefetchRoutes } from "@/app/router/prefetch";
 import { useAsyncValue } from "@/hooks/useAsyncValue";
+import { startSync } from "@/lib/sync";
 import { api } from "@/services/api";
 import styles from "./AppShell.module.css";
 
@@ -17,6 +19,7 @@ export function AppShell() {
   );
 
   useEffect(() => prefetchRoutes(), []);
+  useEffect(() => startSync(), []);
   const activeSessionId = data?.activeSessionId ?? null;
   const upcomingWorkoutId = data?.upcomingWorkoutId ?? null;
 
@@ -25,6 +28,7 @@ export function AppShell() {
       <SiteHeader nav={{ activeSessionId, upcomingWorkoutId }} />
       <main className={styles.main}>
         <div className={styles.content}>
+          <SyncBanner />
           <Outlet />
         </div>
       </main>

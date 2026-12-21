@@ -119,6 +119,44 @@ function logFailure(path: string, error: ApiError): void {
   console.error(`[Squat API] ${path} ${error.status} ${error.code}: ${error.debug}`);
 }
 
+interface Fetched {
+  status: number;
+  ok: boolean;
+  statusText: string;
+  /** The parsed body, or why it could not be read. */
+  payload: unknown;
+  unreadable: ApiError | null;
+}
+
+async function send(url: string, init: RequestInit): Promise<Fetched> {
+  const response = await fetch(url, init);
+  try {
+    const payload = await readJson(response);
+    return {
+      status: response.status,
+      ok: response.ok,
+      statusText: response.statusText,
+      payload,
+      unreadable: null,
+    };
+  } catch (caught: unknown) {
+    if (!(caught instanceof ApiError)) {
+      throw caught;
+    }
+    return {
+      status: response.status,
+      ok: response.ok,
+      statusText: response.statusText,
+      payload: null,
+      unreadable: caught,
+    };
+  }
+}
+
+// Reads already on their way: screens that ask for the same thing at the same
+// moment (the header and Home both want the open workout) share one request.
+const inFlight = new Map<string, Promise<Fetched>>();
+
 export async function apiRequest<T>(
   path: string,
   options: {
@@ -126,16 +164,21 @@ export async function apiRequest<T>(
     body?: unknown;
     parse: (value: unknown) => T;
     notFoundValue?: T;
+    /**
+     * Whether a successful write should make other screens refetch. Off for
+     * writes nothing else shows (a set or a note mid-workout).
+     */
+    invalidates?: boolean;
   },
 ): Promise<T> {
   const url = joinUrl(path);
   const method = options.method ?? "GET";
-  let response: Response;
+  let fetched: Fetched;
 
   const token = await getAccessToken();
 
   try {
-    response = await fetch(url, {
+    const init: RequestInit = {
       method,
       headers: {
         Accept: "application/json",
@@ -146,7 +189,18 @@ export async function apiRequest<T>(
       },
       body:
         options.body === undefined ? undefined : JSON.stringify(options.body),
-    });
+    };
+    if (method === "GET") {
+      const key = `${token ?? ""} ${url}`;
+      let shared = inFlight.get(key);
+      if (shared === undefined) {
+        shared = send(url, init).finally(() => inFlight.delete(key));
+        inFlight.set(key, shared);
+      }
+      fetched = await shared;
+    } else {
+      fetched = await send(url, init);
+    }
   } catch (caught: unknown) {
     const debug =
       caught instanceof Error ? caught.message : "Network request failed";
@@ -155,7 +209,12 @@ export async function apiRequest<T>(
     throw error;
   }
 
-  const payload = await readJson(response);
+  const response = fetched;
+  if (fetched.unreadable !== null) {
+    logFailure(path, fetched.unreadable);
+    throw fetched.unreadable;
+  }
+  const payload = fetched.payload;
 
   if (response.status === 404 && options.notFoundValue !== undefined) {
     return options.notFoundValue;
@@ -198,7 +257,7 @@ export async function apiRequest<T>(
   }
 
   // Any write may change what other screens show; make them refetch.
-  if (method !== "GET") {
+  if (method !== "GET" && options.invalidates !== false) {
     invalidateCache();
   }
 

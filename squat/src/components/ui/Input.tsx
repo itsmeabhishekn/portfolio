@@ -97,6 +97,11 @@ export function NumberInput({
             if (!(integer ? PARTIAL_INTEGER : PARTIAL_DECIMAL).test(raw)) {
               return;
             }
+            // Past the limit the keystroke is ignored, so a slipped extra
+            // digit can't be logged (the server would refuse it later).
+            if (raw !== "" && raw !== "." && Number(raw) > max) {
+              return;
+            }
             setTyped(raw);
             if (raw === "" || raw === ".") {
               onChange(null);

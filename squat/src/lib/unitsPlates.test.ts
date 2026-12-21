@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { platesPerSide, PLATES } from "@/lib/plates";
-import { formatWeight, formatWeightDelta, fromDisplay, toDisplay } from "@/lib/units";
+import {
+  formatWeight,
+  formatWeightDelta,
+  fromDisplay,
+  loadableKg,
+  toDisplay,
+} from "@/lib/units";
 
 describe("unit conversion", () => {
   it("round-trips common lb loads without drift", () => {
@@ -44,5 +50,23 @@ describe("platesPerSide", () => {
   it("handles the empty bar and less", () => {
     expect(platesPerSide(20, 20, PLATES.kg)).toEqual({ perSide: [], leftOver: 0 });
     expect(platesPerSide(15, 20, PLATES.kg)).toBeNull();
+  });
+});
+
+describe("loadableKg", () => {
+  it("turns a kg plan into a weight that loads in pounds", () => {
+    expect(toDisplay(loadableKg(80, "lb"), "lb")).toBe(175);
+    expect(toDisplay(loadableKg(100, "lb"), "lb")).toBe(220);
+  });
+
+  it("keeps weights typed in pounds, 2.5 lb steps included", () => {
+    for (const lb of [135, 137.5, 225, 47.5]) {
+      const kg = fromDisplay(lb, "lb");
+      expect(loadableKg(kg, "lb")).toBe(kg);
+    }
+  });
+
+  it("leaves kg alone", () => {
+    expect(loadableKg(81.25, "kg")).toBe(81.25);
   });
 });

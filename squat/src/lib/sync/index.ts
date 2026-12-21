@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
-import { createSyncQueue, type SyncLock, type SyncState } from "@/lib/sync/queue";
+import { createLeaseLock } from "@/lib/sync/lease";
+import type { PendingOp } from "@/lib/sync/ops";
+import { createSyncQueue, type SyncState } from "@/lib/sync/queue";
 import { api } from "@/services/api";
 import { ApiError } from "@/services/api/client";
 
@@ -16,60 +18,85 @@ export {
 
 const STORAGE_KEY = "squat.sync-queue";
 
-/**
- * One tab sends at a time (the app and a browser tab share the queue). A tab
- * that finds another sending leaves the work to it instead of waiting.
- */
-const lock: SyncLock | undefined =
-  typeof navigator !== "undefined" && "locks" in navigator
-    ? async (work) => {
-        await navigator.locks.request(
-          "squat-sync",
-          { ifAvailable: true },
-          async (held) => {
-            if (held !== null) {
-              await work();
-            }
-          },
-        );
-      }
-    : undefined;
+const lock = createLeaseLock({
+  storage: localStorage,
+  tabId: crypto.randomUUID(),
+});
 
 export const syncQueue = createSyncQueue({
   storage: localStorage,
   storageKey: STORAGE_KEY,
   lock,
   send: async (op) => {
-    switch (op.kind) {
-      case "set":
-        await api.sessions.updateSet(op.sessionId, op.setId, op.patch);
-        return;
-      case "complete":
-        await api.sessions.completeSession(op.sessionId, op.completedAt);
-        return;
-      case "liftNote":
-        await api.sessions.updateSessionExercise(
-          op.sessionId,
-          op.sessionExerciseId,
-          { note: op.note },
-        );
-        return;
-      case "sessionNote":
-        await api.sessions.updateSessionNote(op.sessionId, op.note);
-        return;
-      case "removeSet":
-        try {
-          await api.sessions.removeSet(op.sessionId, op.setId);
-        } catch (caught: unknown) {
-          // Already gone is what was asked for.
-          if (!(caught instanceof ApiError && caught.status === 404)) {
-            throw caught;
-          }
-        }
-        return;
+    try {
+      await sendOp(op);
+    } catch (caught: unknown) {
+      throw plainRefusal(op, caught);
     }
   },
 });
+
+/** What the lifter reads when the server refuses a write: no API wording. */
+function plainRefusal(op: PendingOp, caught: unknown): unknown {
+  if (
+    !(caught instanceof ApiError) ||
+    caught.status < 400 ||
+    caught.status >= 500 ||
+    caught.status === 401 ||
+    caught.status === 408 ||
+    caught.status === 429
+  ) {
+    return caught;
+  }
+  const what =
+    op.kind === "set"
+      ? "A set wasn't saved"
+      : op.kind === "complete"
+        ? "Finishing the workout wasn't saved"
+        : op.kind === "removeSet"
+          ? "A warm-up wasn't removed"
+          : "A note wasn't saved";
+  const why =
+    caught.status === 404
+      ? "that workout no longer exists"
+      : caught.status === 409
+        ? "the workout was already finished or changed"
+        : caught.status === 403
+          ? "this account can't make changes"
+          : "the server didn't accept it";
+  return new ApiError(`${what}: ${why}.`, caught.code, caught.status, caught.debug);
+}
+
+async function sendOp(op: PendingOp): Promise<void> {
+  switch (op.kind) {
+    case "set":
+      await api.sessions.updateSet(op.sessionId, op.setId, op.patch);
+      return;
+    case "complete":
+      await api.sessions.completeSession(op.sessionId, op.completedAt);
+      return;
+    case "liftNote":
+      await api.sessions.updateSessionExercise(
+        op.sessionId,
+        op.sessionExerciseId,
+        { note: op.note },
+      );
+      return;
+    case "sessionNote":
+      await api.sessions.updateSessionNote(op.sessionId, op.note);
+      return;
+    case "removeSet":
+      try {
+        await api.sessions.removeSet(op.sessionId, op.setId);
+      } catch (caught: unknown) {
+        // Already gone is what was asked for.
+        if (!(caught instanceof ApiError && caught.status === 404)) {
+          throw caught;
+        }
+      }
+      return;
+  }
+}
 
 const RETRY_MS = 10_000;
 

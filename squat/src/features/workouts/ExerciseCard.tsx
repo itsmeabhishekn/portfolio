@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { formatWeight } from "@/lib/units";
+import { formatWeight, loadableKg } from "@/lib/units";
 import { paths } from "@/config/paths";
 import { formatRepTarget } from "@/lib/format";
 import { formatMuscleGroup } from "@/lib/workoutMeta";
@@ -38,7 +38,7 @@ export function ExerciseCard({
           </strong>
           <span>
             {prescription.targetWeightKg != null
-              ? formatWeight(prescription.targetWeightKg)
+              ? formatWeight(loadableKg(prescription.targetWeightKg))
               : "reps"}
           </span>
         </span>

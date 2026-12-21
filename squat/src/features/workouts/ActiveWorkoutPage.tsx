@@ -192,9 +192,15 @@ export function ActiveWorkoutPage() {
     }
   }, [live]);
 
-  // Once everything has synced (or a write was refused), take the server's word
-  // for the session: it knows if the workout can be resumed, and what it kept.
-  const pendingHere = sessionId ? syncQueue.pendingFor(sessionId).length : 0;
+  // Once a finish or a removed set has synced (or a write was refused), take
+  // the server's word for the session: it knows if the workout can be resumed,
+  // and what it kept. Sets and notes need no reload: the screen already shows
+  // what the server stored.
+  const pendingOps = sessionId ? syncQueue.pendingFor(sessionId) : [];
+  const pendingHere = pendingOps.length;
+  const reshapes = pendingOps.some(
+    (op) => op.kind === "complete" || op.kind === "removeSet",
+  );
   const hadPending = useRef(false);
   const seenRejected = useRef(0);
   useEffect(() => {
@@ -204,7 +210,7 @@ export function ActiveWorkoutPage() {
     const refused = sync.rejected > seenRejected.current;
     seenRejected.current = sync.rejected;
     if (pendingHere > 0) {
-      hadPending.current = true;
+      hadPending.current ||= reshapes;
       return;
     }
     if (!hadPending.current && !refused) {
@@ -223,7 +229,7 @@ export function ActiveWorkoutPage() {
     return () => {
       cancelled = true;
     };
-  }, [pendingHere, sync.rejected, sessionId, adopt]);
+  }, [pendingHere, reshapes, sync.rejected, sessionId, adopt]);
   const inProgress = live?.session.status === "in_progress";
   const cursor = useMemo(
     () => (live && inProgress ? firstIncomplete(live.blocks) : null),
@@ -870,10 +876,19 @@ export function ActiveWorkoutPage() {
                       </Button>
                       <Button
                         variant="secondary"
-                        disabled={busy !== null || block.sets.length === 1}
+                        disabled={
+                          busy !== null ||
+                          // Warm-ups have their own button, and a lift keeps
+                          // at least one working set.
+                          block.sets.filter((set) => set.type !== "warmup")
+                            .length <= 1 ||
+                          !block.sets.some(
+                            (set) => !set.completed && set.type !== "warmup",
+                          )
+                        }
                         onClick={() => {
                           const last = block.sets.findLast(
-                            (set) => !set.completed,
+                            (set) => !set.completed && set.type !== "warmup",
                           );
                           if (last) {
                             void editSession(() =>

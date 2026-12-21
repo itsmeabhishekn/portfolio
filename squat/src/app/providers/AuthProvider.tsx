@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { AuthContext, type AuthStatus } from "@/app/providers/auth-context";
 import { clearCache } from "@/lib/queryCache";
 import { pruneSnapshots, syncQueue } from "@/lib/sync";
-import { applyAccountWeightUnit } from "@/lib/units";
+import { applyAccountWeightUnit, getWeightUnit } from "@/lib/units";
 import { api } from "@/services/api";
 import { ApiError } from "@/services/api/client";
 import {
@@ -11,7 +11,12 @@ import {
   onRejected,
   setDemoToken,
 } from "@/services/api/session";
-import { readSession, signInWithGoogle, supabase } from "@/services/supabase";
+import {
+  readSession,
+  signInWithGoogle,
+  storedSignIn,
+  supabase,
+} from "@/services/supabase";
 import type { User } from "@/types/domain";
 
 const USER_KEY = "squat.user";
@@ -64,9 +69,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       const before = readCachedUser();
-      if (next === null || (before !== null && before.id !== next.id)) {
+      const switched = next !== null && before !== null && before.id !== next.id;
+      if (next === null || switched) {
         // Another account (or none): nothing of the last one stays on screen.
         clearCache();
+      }
+      if (switched) {
+        // The workout kept for offline use was the other lifter's. (On a
+        // sign-out it stays: the same lifter may sign back in with no signal.)
         pruneSnapshots(null);
       }
       if (next !== null && !next.readOnly) {
@@ -80,45 +90,71 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStatus(next === null ? "anonymous" : "authenticated");
     };
 
-    /** No signal: a lifter seen here before stays in, with what the device has. */
-    const stayOffline = (): boolean => {
-      const cached = readCachedUser();
-      if (cached === null) {
-        return false;
+    /**
+     * No answer from the API (no signal, or the API is down or restarting): a
+     * stored sign-in is still a signed-in lifter. Stay in the app with what the
+     * device has, and check again once the connection is back.
+     */
+    const stayIn = () => {
+      if (run !== latest.current) {
+        return;
       }
-      if (run === latest.current) {
+      const cached = readCachedUser();
+      const stored = storedSignIn();
+      if (cached !== null && (stored === null || stored.email === cached.email)) {
         syncQueue.setOwner(cached.id);
         setUser(cached);
-        setProblem(null);
-        setStatus("authenticated");
+      } else {
+        // Never confirmed on this device (or a different account): show who
+        // is signed in; writes wait, unowned, until the API confirms them.
+        syncQueue.setOwner(null);
+        setUser({
+          id: "",
+          displayName: stored?.name ?? stored?.email ?? "Signed in",
+          email: stored?.email ?? "",
+          readOnly: false,
+          weightUnit: getWeightUnit(),
+        });
       }
-      return true;
+      setProblem(null);
+      setStatus("authenticated");
     };
 
     let hasSession = getDemoToken() !== null;
+    let sessionEmail: string | null = null;
     if (!hasSession) {
       const read = await readSession();
-      hasSession = read.state === "signed-in";
-      // An expired token can't be renewed with no signal. That is still a
-      // signed-in lifter, not a sign-out.
-      if (read.state === "unreachable" && stayOffline()) {
+      if (read.state === "unreachable") {
+        // An expired token can't be renewed with no signal. That is still a
+        // signed-in lifter, not a sign-out.
+        stayIn();
         return;
       }
+      hasSession = read.state === "signed-in";
+      sessionEmail =
+        read.state === "signed-in" ? (read.session.user.email ?? null) : null;
     }
     if (!hasSession) {
       land(null);
       return;
     }
 
-    // Writes queued now belong to the last confirmed lifter (checked below).
+    // Writes queued now belong to the last confirmed lifter, if the stored
+    // sign-in is still theirs (the login is shared with the portfolio's other
+    // apps, where another account may have signed in).
     const cached = readCachedUser();
-    if (cached !== null && run === latest.current) {
-      syncQueue.setOwner(cached.id);
+    if (run === latest.current) {
+      const same =
+        cached !== null && (sessionEmail === null || sessionEmail === cached.email);
+      syncQueue.setOwner(same ? cached.id : null);
+      if (cached !== null && !same) {
+        clearCache();
+      }
     }
 
     // A stored session is trusted for the first paint: screens start loading
     // their data now instead of waiting on /auth/me. The API still has the last
-    // word: a rejected token or a failed check sends the app back to login.
+    // word: a refused token sends the app back to login.
     if (run === latest.current) {
       setStatus((current) => (current === "loading" ? "authenticated" : current));
     }
@@ -126,22 +162,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       land(await api.auth.getCurrentUser());
     } catch (caught: unknown) {
-      const offline = caught instanceof ApiError && caught.code === "network";
-      if (offline) {
-        // A stored session with no signal is still a signed-in lifter: stay in
-        // the app (workouts are kept on the device) and check again once the
-        // connection is back. A refused token still signs out.
-        if (!stayOffline() && run === latest.current) {
-          setUser(null);
-          setProblem(null);
-          setStatus("authenticated");
-        }
+      // Only a refusal is a sign-out. No signal, a server error, a restart
+      // mid-deploy or an unreadable answer says nothing about the sign-in.
+      const refused =
+        caught instanceof ApiError &&
+        caught.status >= 400 &&
+        caught.status < 500 &&
+        caught.status !== 408 &&
+        caught.status !== 429;
+      if (!refused) {
+        stayIn();
         return;
       }
-      land(
-        null,
-        getDemoToken() === null ? REJECTED : null,
-      );
+      land(null, getDemoToken() === null ? REJECTED : null);
     }
   }, []);
 
@@ -158,7 +191,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "TOKEN_REFRESHED") {
+      // The first event repeats what the check above already read.
+      if (event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") {
         return;
       }
       // Deferred: calling back into supabase-js inside this callback can deadlock.

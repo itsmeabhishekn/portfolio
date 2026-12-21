@@ -5,11 +5,14 @@ import { PLATES, platesPerSide, useBarWeight } from "@/lib/plates";
 import {
   formatWeight,
   fromDisplay,
+  loadableKg,
   toDisplay,
   useWeightUnit,
   weightStep,
 } from "@/lib/units";
 import {
+  MAX_REPS,
+  MAX_WEIGHT_KG,
   RPE_OPTIONS,
   SET_TYPE_LABELS,
   type SetDraft,
@@ -100,7 +103,12 @@ export function SetRow({
           {tag}
         </span>
         <span className="t-body">
-          {set.weightKg == null ? "—" : formatWeight(set.weightKg, unit)}
+          {set.weightKg == null
+            ? "—"
+            : formatWeight(
+                set.completed ? set.weightKg : loadableKg(set.weightKg, unit),
+                unit,
+              )}
         </span>
         <span className="t-body">
           {set.reps != null
@@ -145,7 +153,7 @@ export function SetRow({
           suffix={unit}
           value={draft.weightKg === null ? null : toDisplay(draft.weightKg, unit)}
           min={0}
-          max={unit === "kg" ? 999 : 2200}
+          max={toDisplay(MAX_WEIGHT_KG, unit)}
           step={weightStep(unit)}
           disabled={disabled}
           onChange={(value) =>
@@ -159,7 +167,7 @@ export function SetRow({
           label="Reps"
           value={draft.reps}
           min={1}
-          max={99}
+          max={MAX_REPS}
           step={1}
           integer
           disabled={disabled}

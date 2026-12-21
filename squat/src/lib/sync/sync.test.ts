@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createLeaseLock } from "@/lib/sync/lease";
 import { applyOp, overlay, type SetPatch } from "@/lib/sync/ops";
 import { createSyncQueue, MAX_RETRY_MS, type KeyValueStorage } from "@/lib/sync/queue";
 import { loadSnapshot, saveSnapshot } from "@/lib/sync/snapshot";
@@ -380,5 +381,37 @@ describe("snapshot", () => {
     done.session.status = "completed";
     saveSnapshot(done, storage);
     expect(loadSnapshot("s2", storage)).toBeNull();
+  });
+});
+
+describe("lease lock", () => {
+  it("lets one tab send, and hands over once a frozen tab's lease runs out", async () => {
+    const storage = memory();
+    let clock = 0;
+    const tabA = createLeaseLock({ storage, tabId: "a", now: () => clock, ttlMs: 15_000 });
+    const tabB = createLeaseLock({ storage, tabId: "b", now: () => clock, ttlMs: 15_000 });
+
+    let release: () => void = () => undefined;
+    const busy = tabA(() => new Promise<void>((resolve) => (release = resolve)));
+    let ranB = false;
+    await tabB(async () => void (ranB = true));
+    expect(ranB).toBe(false);
+
+    // Tab A froze: it stops renewing, and the lease runs out.
+    clock = 16_000;
+    await tabB(async () => void (ranB = true));
+    expect(ranB).toBe(true);
+    release();
+    await busy;
+  });
+
+  it("frees the lease when the work is done", async () => {
+    const storage = memory();
+    const tabA = createLeaseLock({ storage, tabId: "a" });
+    const tabB = createLeaseLock({ storage, tabId: "b" });
+    await tabA(async () => undefined);
+    let ranB = false;
+    await tabB(async () => void (ranB = true));
+    expect(ranB).toBe(true);
   });
 });

@@ -38,6 +38,8 @@ export function updateSet(
     method: "PATCH",
     body: input,
     parse: parseSessionDetail,
+    // Mid-workout, no other screen shows a single set; finishing refreshes them.
+    invalidates: false,
   });
 }
 
@@ -56,6 +58,7 @@ export function updateSessionNote(
     method: "PATCH",
     body: { note },
     parse: parseSessionDetail,
+    invalidates: false,
   });
 }
 
@@ -70,6 +73,12 @@ export function updateSessionExercise(
       method: "PATCH",
       body: input,
       parse: parseSessionDetail,
+      // A note alone changes nothing another screen shows.
+      invalidates: !(
+        input.note !== undefined &&
+        input.skipped === undefined &&
+        input.exerciseId === undefined
+      ),
     },
   );
 }

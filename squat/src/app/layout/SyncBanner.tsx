@@ -54,8 +54,8 @@ export function SyncBanner() {
       ) : null}
       {rejected > 0 ? (
         <p className={styles.syncWarn}>
-          {rejected} {rejected === 1 ? "change" : "changes"} couldn't be saved
-          {lastRejection ? `: ${lastRejection}` : "."}{" "}
+          {lastRejection ?? "A change wasn't saved."}
+          {rejected > 1 ? ` (${rejected} changes in all.)` : ""}{" "}
           <button
             type="button"
             className={styles.syncAction}

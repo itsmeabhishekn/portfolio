@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { draftForSet, setLabels } from "@/features/workouts/setDraft";
+import { canCompleteSet, draftForSet, setLabels } from "@/features/workouts/setDraft";
+import { toDisplay } from "@/lib/units";
 import { formatPreviousSets } from "@/lib/format";
 import type {
   PerformedSet,
@@ -151,5 +152,21 @@ describe("formatPreviousSets", () => {
         "kg",
       ),
     ).toBe("— × 12");
+  });
+});
+
+describe("limits and units", () => {
+  it("refuses a set past what the server accepts", () => {
+    const ok = { weightKg: 100, reps: 5, rpe: null, type: "working" as const };
+    expect(canCompleteSet(ok)).toBe(true);
+    expect(canCompleteSet({ ...ok, weightKg: 1000 })).toBe(false);
+    expect(canCompleteSet({ ...ok, reps: 100 })).toBe(false);
+  });
+
+  it("starts a kg plan at a loadable pound weight", () => {
+    const sets = [set(1)];
+    const plan = { ...prescription, targetWeightKg: 80 };
+    const draft = draftForSet(sets[0]!, sets, plan, null, "lb");
+    expect(toDisplay(draft.weightKg!, "lb")).toBe(175);
   });
 });

@@ -1,4 +1,10 @@
-import { fromDisplay, getWeightUnit, toDisplay, weightStep } from "@/lib/units";
+import {
+  fromDisplay,
+  getWeightUnit,
+  loadableKg,
+  toDisplay,
+  weightStep,
+} from "@/lib/units";
 import type {
   PerformedSet,
   PreviousPerformance,
@@ -38,13 +44,19 @@ function warmupWeight(targetKg: number, unit: WeightUnit): number {
   return fromDisplay(Math.round(half / step) * step, unit);
 }
 
+/** What a set can hold; the inputs stop here too. */
+export const MAX_WEIGHT_KG = 999;
+export const MAX_REPS = 99;
+
 export function canCompleteSet(draft: SetDraft): boolean {
   return (
     draft.weightKg !== null &&
     draft.weightKg >= 0 &&
+    draft.weightKg <= MAX_WEIGHT_KG &&
     draft.reps !== null &&
     Number.isInteger(draft.reps) &&
-    draft.reps >= 1
+    draft.reps >= 1 &&
+    draft.reps <= MAX_REPS
   );
 }
 
@@ -84,9 +96,13 @@ export function draftForSet(
         item.completed && item.setNumber < set.setNumber && sameKind(item, set),
     )
     .at(-1);
+  // A default weight is one that loads in the lifter's unit: a kg plan shown
+  // in pounds starts at 175 lb, not 176.4.
+  const loadable = (kg: number | null) => (kg === null ? null : loadableKg(kg, unit));
+
   if (previous) {
     return {
-      weightKg: previous.weightKg ?? set.weightKg,
+      weightKg: loadable(previous.weightKg ?? set.weightKg),
       reps: previous.reps,
       rpe: null,
       type,
@@ -101,10 +117,11 @@ export function draftForSet(
   const lastTime = pastOfKind[Math.max(0, position)] ?? pastOfKind.at(-1);
   if (lastTime && lastTime.reps !== null) {
     return {
-      weightKg:
+      weightKg: loadable(
         lastTime.weightKg ??
-        set.weightKg ??
-        (isWarmup(set) ? null : prescription.targetWeightKg),
+          set.weightKg ??
+          (isWarmup(set) ? null : prescription.targetWeightKg),
+      ),
       reps: lastTime.reps,
       rpe: null,
       type,
@@ -115,7 +132,7 @@ export function draftForSet(
     const target = prescription.targetWeightKg;
     return {
       weightKg:
-        set.weightKg ??
+        loadable(set.weightKg) ??
         (target === null ? null : warmupWeight(target, unit)),
       reps: WARMUP_REPS,
       rpe: null,
@@ -125,7 +142,7 @@ export function draftForSet(
 
   const target = prescription.targetReps;
   return {
-    weightKg: set.weightKg ?? prescription.targetWeightKg,
+    weightKg: loadable(set.weightKg ?? prescription.targetWeightKg),
     reps: typeof target === "number" ? target : target.min,
     rpe: null,
     type,

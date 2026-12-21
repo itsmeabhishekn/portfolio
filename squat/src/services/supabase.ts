@@ -45,20 +45,62 @@ export type SessionRead =
 
 const UNREACHABLE = { state: "unreachable" } as const;
 
+const isOffline = (): boolean =>
+  typeof navigator !== "undefined" && navigator.onLine === false;
+
 function waitLimitMs(): number {
-  return typeof navigator !== "undefined" && navigator.onLine === false
-    ? 1_500
-    : 8_000;
+  return isOffline() ? 1_500 : 8_000;
 }
 
-export async function readSession(): Promise<SessionRead> {
+/** For requests: short with no signal (they would fail anyway), else unlimited. */
+export function tokenWaitMs(): number {
+  return isOffline() ? 1_500 : Number.POSITIVE_INFINITY;
+}
+
+/**
+ * Who the stored sign-in belongs to, read straight from storage: with no
+ * signal supabase-js may not hand the session over (see readSession).
+ */
+export function storedSignIn(): { email: string; name: string | null } | null {
+  try {
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (!key || !/^sb-.+-auth-token$/.test(key)) {
+        continue;
+      }
+      const parsed = JSON.parse(localStorage.getItem(key) ?? "null") as {
+        user?: { email?: unknown; user_metadata?: { full_name?: unknown; name?: unknown } };
+      } | null;
+      const email = parsed?.user?.email;
+      if (typeof email !== "string") {
+        continue;
+      }
+      const meta = parsed?.user?.user_metadata;
+      const name =
+        typeof meta?.full_name === "string"
+          ? meta.full_name
+          : typeof meta?.name === "string"
+            ? meta.name
+            : null;
+      return { email, name };
+    }
+  } catch {
+    // Unreadable storage: no stored sign-in to show.
+  }
+  return null;
+}
+
+/**
+ * @param waitMs How long to wait for supabase-js. Requests that need the token
+ *   wait it out online (a token renewing on a slow connection is still coming);
+ *   the sign-in check does not, so the app opens on time.
+ */
+export async function readSession(
+  waitMs: number = waitLimitMs(),
+): Promise<SessionRead> {
   if (supabase === null) {
     return { state: "signed-out" };
   }
-  let timer = 0;
-  const timeout = new Promise<typeof UNREACHABLE>((resolve) => {
-    timer = window.setTimeout(() => resolve(UNREACHABLE), waitLimitMs());
-  });
   const read = supabase.auth.getSession().then(({ data, error }): SessionRead => {
     if (data.session !== null) {
       return { state: "signed-in", session: data.session };
@@ -66,6 +108,13 @@ export async function readSession(): Promise<SessionRead> {
     return error !== null && isAuthRetryableFetchError(error)
       ? UNREACHABLE
       : { state: "signed-out" };
+  });
+  if (!Number.isFinite(waitMs)) {
+    return read;
+  }
+  let timer = 0;
+  const timeout = new Promise<typeof UNREACHABLE>((resolve) => {
+    timer = window.setTimeout(() => resolve(UNREACHABLE), waitMs);
   });
   try {
     return await Promise.race([read, timeout]);

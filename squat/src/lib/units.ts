@@ -103,6 +103,22 @@ export function formatWeightDelta(kg: number, unit: WeightUnit = current): strin
   })} ${unit}`;
 }
 
+/**
+ * A weight as it can be loaded in the unit. Plans are stored in kg, so 80 kg
+ * reads 176.4 lb; in pounds that becomes 175 lb (5 lb jumps: a pair of 2.5 lb
+ * plates). A weight already on a 2.5 lb mark (typed in pounds) is kept.
+ */
+export function loadableKg(kg: number, unit: WeightUnit = current): number {
+  if (unit === "kg") {
+    return kg;
+  }
+  const lb = kg / KG_PER_LB;
+  if (Math.abs(lb - Math.round(lb / 2.5) * 2.5) < 0.06) {
+    return kg;
+  }
+  return fromDisplay(Math.round(lb / 5) * 5, "lb");
+}
+
 /** Smallest sensible jump for the weight input. */
 export function weightStep(unit: WeightUnit = current): number {
   return unit === "kg" ? 2.5 : 5;

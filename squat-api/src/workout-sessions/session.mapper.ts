@@ -14,6 +14,7 @@ import { freestylePrescription, FREESTYLE_NAME } from './freestyle.js';
 import { canResume } from './resume.js';
 import { toExerciseDto, toWorkoutExerciseDto } from '../workouts/workout.mapper.js';
 import type {
+  PreviousPerformanceDto,
   SessionExerciseResponseDto,
   SetResponseDto,
   WorkoutSessionResponseDto,
@@ -42,6 +43,7 @@ function toSetDto(set: Set): SetResponseDto {
 
 function toSessionExerciseDto(
   item: SessionGraph['exercises'][number],
+  previous?: ReadonlyMap<string, PreviousPerformanceDto | null>,
 ): SessionExerciseResponseDto {
   return {
     id: item.id,
@@ -55,10 +57,14 @@ function toSessionExerciseDto(
       .sort((a, b) => a.setNumber - b.setNumber)
       .map(toSetDto),
     skipped: item.skippedAt != null,
+    ...(previous ? { previous: previous.get(item.exerciseId) ?? null } : {}),
   };
 }
 
-export function toSessionDto(session: SessionGraph): WorkoutSessionResponseDto {
+export function toSessionDto(
+  session: SessionGraph,
+  previous?: ReadonlyMap<string, PreviousPerformanceDto | null>,
+): WorkoutSessionResponseDto {
   return {
     id: session.id,
     workoutId: session.workoutId,
@@ -70,6 +76,6 @@ export function toSessionDto(session: SessionGraph): WorkoutSessionResponseDto {
     exercises: session.exercises
       .slice()
       .sort((a, b) => a.order - b.order)
-      .map(toSessionExerciseDto),
+      .map((item) => toSessionExerciseDto(item, previous)),
   };
 }

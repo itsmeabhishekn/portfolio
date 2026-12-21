@@ -28,6 +28,25 @@ export class SetResponseDto {
   completedAt: string | null;
 }
 
+export class PreviousSetDto {
+  @ApiPropertyOptional()
+  weightKg: number | null;
+
+  @ApiPropertyOptional()
+  reps: number | null;
+
+  @ApiPropertyOptional()
+  rpe: number | null;
+}
+
+export class PreviousPerformanceDto {
+  @ApiProperty({ description: 'When that workout was finished' })
+  date: string;
+
+  @ApiProperty({ type: [PreviousSetDto], description: 'Logged sets, in order' })
+  sets: PreviousSetDto[];
+}
+
 export class SessionExerciseResponseDto {
   @ApiProperty()
   id: string;
@@ -46,6 +65,14 @@ export class SessionExerciseResponseDto {
 
   @ApiProperty()
   skipped: boolean;
+
+  @ApiPropertyOptional({
+    type: PreviousPerformanceDto,
+    nullable: true,
+    description:
+      'The last time this lift was done. Only sent for an open session; null if never done.',
+  })
+  previous?: PreviousPerformanceDto | null;
 }
 
 export class WorkoutSessionResponseDto {

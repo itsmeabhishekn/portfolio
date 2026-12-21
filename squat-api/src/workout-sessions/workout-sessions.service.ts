@@ -15,6 +15,7 @@ import type { UpdateSetDto } from './dto/update-set.dto.js';
 import type { UpdateSessionExerciseDto } from './dto/update-session-exercise.dto.js';
 import type { WorkoutSessionResponseDto } from './dto/session-response.dto.js';
 import { lastLoggedWeights, weightForSet } from './freestyle.js';
+import { loadPrevious } from './previous.js';
 import { canResume } from './resume.js';
 import { toSessionDto } from './session.mapper.js';
 
@@ -51,7 +52,17 @@ export class WorkoutSessionsService {
       throw new NotFoundException('Workout session not found');
     }
 
-    return toSessionDto(session);
+    // Only an open workout is being logged, so only it needs last time's numbers.
+    if (session.status !== 'IN_PROGRESS') {
+      return toSessionDto(session);
+    }
+    const previous = await loadPrevious(
+      this.prisma,
+      currentUserId,
+      session.exercises.map((item) => item.exerciseId),
+      session.startedAt,
+    );
+    return toSessionDto(session, previous);
   }
 
   async getInProgress(

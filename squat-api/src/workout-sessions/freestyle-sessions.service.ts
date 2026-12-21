@@ -204,10 +204,14 @@ export class FreestyleSessionsService {
       if (!target) {
         throw new NotFoundException('Set not found');
       }
+      // Warm-ups don't count: a lift keeps at least one working set.
       const siblings = await tx.set.count({
-        where: { sessionExerciseId: target.sessionExerciseId },
+        where: {
+          sessionExerciseId: target.sessionExerciseId,
+          type: { not: 'WARMUP' },
+        },
       });
-      if (siblings === 1) {
+      if (target.type !== 'WARMUP' && siblings <= 1) {
         throw new ConflictException(
           'A lift needs at least one set. Remove the lift instead',
         );

@@ -941,6 +941,21 @@ describe('Squat API e2e', () => {
         ),
       ).toEqual([72.5, 72.5, 72.5]);
 
+      // A warm-up doesn't count as the set a lift must keep.
+      let sets = swapped.body.data.exercises[0].sets as { id: string; type: string }[];
+      for (const set of sets.slice(1)) {
+        await del(`${BASE}/${secondId}/sets/${set.id}`).expect(200);
+      }
+      const warmed = await post(
+        `${BASE}/${secondId}/exercises/${otherLift.id}/sets`,
+      ).send({ type: 'warmup' });
+      sets = warmed.body.data.exercises[0].sets;
+      expect(sets.map((set) => set.type)).toEqual(['warmup', 'working']);
+      const lastWorking = await del(`${BASE}/${secondId}/sets/${sets[1]!.id}`);
+      expect(lastWorking.status).toBe(409);
+      const warmupGone = await del(`${BASE}/${secondId}/sets/${sets[0]!.id}`);
+      expect(warmupGone.status).toBe(200);
+
       const discarded = await post(`${BASE}/${secondId}/discard`);
       expect(discarded.body.data.status).toBe('abandoned');
       expect((await get(`${BASE}/in-progress`)).status).toBe(404);
@@ -1165,11 +1180,24 @@ describe('Squat API e2e', () => {
     });
 
     it('finishes at the device time, and notes stay editable afterwards', async () => {
-      // A warm-up added and never done does not hold the workout up; it goes.
-      const spare = await post(
+      // Every set is logged: there is nothing left to warm up for.
+      const late = await post(
         `/api/v1/workout-sessions/${sessionId}/exercises/${lift.id}/sets`,
       ).send({ type: 'warmup' });
-      expect(spare.status).toBe(200);
+      expect(late.status).toBe(409);
+
+      // A warm-up added and never done does not hold the workout up; it goes.
+      const spareAt = await prisma.set.aggregate({
+        where: { sessionExerciseId: lift.id },
+        _max: { setNumber: true },
+      });
+      await prisma.set.create({
+        data: {
+          sessionExerciseId: lift.id,
+          setNumber: (spareAt._max.setNumber ?? 0) + 1,
+          type: 'WARMUP',
+        },
+      });
 
       const done = await post(`/api/v1/workout-sessions/${sessionId}/complete`).send({
         completedAt: finishTime,

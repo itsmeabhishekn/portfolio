@@ -461,9 +461,14 @@ export class WorkoutSessionsService {
           `A lift can have at most ${MAX_SETS_PER_LIFT} sets`,
         );
       }
-      const at =
-        lift.sets.find((set) => set.completedAt === null)?.setNumber ??
-        (lift.sets.at(-1)?.setNumber ?? 0) + 1;
+      // A warm-up comes before work still to do; after the last set there is
+      // nothing left to warm up for.
+      const at = lift.sets.find((set) => set.completedAt === null)?.setNumber;
+      if (at === undefined) {
+        throw new ConflictException(
+          'Every set of this lift is logged; there is nothing left to warm up for',
+        );
+      }
       // (lift, set number) is unique, so make room in two moves: out of the
       // way, then back one higher. Neither move can collide.
       await tx.set.updateMany({

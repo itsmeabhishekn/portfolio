@@ -33,4 +33,20 @@ if ! grep -qF "$CDN" "$OUT/index.html"; then
   exit 1
 fi
 sed -i.bak "s#${CDN}#three.min.js#" "$OUT/index.html" && rm "$OUT/index.html.bak"
-echo "Throttle Club built into out/throttle/"
+
+# Stamp every script the page loads with this build's version (?v=…). Cloudflare tells browsers to keep
+# .js files for hours, and a new page running an old cached game.js stops at "Loading…" with every button grey.
+# All game files load through pack() in index.html (s.src=name), plus the preload tag and Three.js.
+V="$(cat "$OUT/game.js" "$OUT/three.min.js" "$OUT"/packs/*.js | sha256sum | cut -c1-10)"
+for want in 's.src=name;' '<link rel="preload" as="script" href="game.js">' '<script src="three.min.js"></script>'; do
+  if [[ "$(grep -cF "$want" "$OUT/index.html")" != 1 ]]; then
+    echo "Expected one '$want' in throttle/index.html to add the version to; it changed." >&2
+    exit 1
+  fi
+done
+sed -i.bak \
+  -e "s#s.src=name;#s.src=name+'?v=${V}';#" \
+  -e "s#<link rel=\"preload\" as=\"script\" href=\"game.js\">#<link rel=\"preload\" as=\"script\" href=\"game.js?v=${V}\">#" \
+  -e "s#<script src=\"three.min.js\"></script>#<script src=\"three.min.js?v=${V}\"></script>#" \
+  "$OUT/index.html" && rm "$OUT/index.html.bak"
+echo "Throttle Club built into out/throttle/ (version ${V})"

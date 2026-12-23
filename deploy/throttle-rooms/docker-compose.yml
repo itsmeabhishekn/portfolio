@@ -1,0 +1,21 @@
+# The Throttle Club room server (throttle/server), next to squat-api on the API host.
+# scripts/deploy-rooms.sh builds and starts it. Reachable only from this machine; nginx passes /rooms to it.
+services:
+  throttle-rooms:
+    build: ../../throttle/server
+    image: throttle-rooms:latest
+    container_name: throttle-rooms
+    environment:
+      ORIGINS: https://abhishekn.dev,https://www.abhishekn.dev
+      # nginx sets X-Real-IP from Cloudflare's CF-Connecting-IP (deploy/nginx/cloudflare-realip.conf)
+      IP_HEADER: x-real-ip
+    ports:
+      - "127.0.0.1:3002:3002"
+    restart: unless-stopped
+    # it uses about 15 MB; the box has 1 GB shared with squat-api
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "2"

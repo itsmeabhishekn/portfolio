@@ -210,6 +210,28 @@ npm run crawl:local      # real run against Supabase
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Throttle Club
+
+The game lives in the `throttle/` submodule (github.com/itsmeabhishekn/Throttle-club) and is served at `/throttle/`: `npm run build` writes a minified copy to `out/throttle/` (`scripts/throttle-build.sh`). After cloning, run `git submodule update --init throttle` once.
+
+**Rooms (multiplayer and voice).** The room server is `throttle/server`, run on the API host next to squat-api. The game connects to `wss://api.abhishekn.dev/rooms`: Cloudflare, then nginx, then the container on `127.0.0.1:3002`. Voice goes between browsers; the server only passes on the messages that set it up.
+
+One-time setup on the host:
+
+1. The host needs read access to the Throttle-club repo to fetch the submodule (a read-only deploy key, or a public repo).
+2. nginx: copy the two files from `deploy/nginx/`, include the snippet in the 443 server block of `/etc/nginx/sites-enabled/squat-api`, then reload:
+   ```bash
+   sudo cp deploy/nginx/cloudflare-realip.conf /etc/nginx/conf.d/
+   sudo cp deploy/nginx/throttle-rooms.conf /etc/nginx/snippets/
+   # in the listen 443 block, above "location / {":   include snippets/throttle-rooms.conf;
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+   `cloudflare-realip.conf` makes nginx trust the visitor address only from Cloudflare's ranges (refresh it from cloudflare.com/ips if they change). squat-api does not use visitor addresses, so it is unaffected.
+
+Deploy or update: `bash scripts/deploy-rooms.sh` on the host (pulls, fetches the submodule, rebuilds the container, waits for `/health`). Settings are in `deploy/throttle-rooms/docker-compose.yml`; the server's own README section (`throttle/README.md`, Multiplayer) lists them all.
+
+Check from anywhere: `curl -i https://api.abhishekn.dev/rooms` answers 404 from the room server, not squat-api (it only speaks WebSocket); on the host, `curl 127.0.0.1:3002/health` gives the number of rooms and riders.
+
 ## Monitoring
 
 Logs, metrics, alerts and uptime checks for the crawler, the news digest and the

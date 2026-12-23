@@ -20,6 +20,10 @@ export function Footer() {
         <Link href={APPS_HUB_PATH} className={linkClass}>
           Apps
         </Link>
+        {/* A separate static game, so a full page load. */}
+        <a href="/throttle/" className={linkClass}>
+          Throttle Club
+        </a>
         <Link href="/writing/" className={linkClass}>
           Writing
         </Link>

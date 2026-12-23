@@ -1,0 +1,3 @@
+[submodule "throttle"]
+	path = throttle
+	url = git@github.com:itsmeabhishekn/Throttle-club.git

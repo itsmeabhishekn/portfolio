@@ -5,11 +5,12 @@
   "scripts": {
     "dev": "bash scripts/dev-site.sh",
     "dev:next": "next dev",
-    "build": "next build && npm run squat:build",
+    "build": "next build && npm run squat:build && npm run throttle:build",
     "start": "next start",
     "lint": "eslint",
     "deploy:s3": "bash scripts/deploy-s3.sh",
     "squat:dev": "npm run dev --prefix squat",
+    "throttle:build": "bash scripts/throttle-build.sh",
     "squat:build": "npm run build --prefix squat && rm -rf out/squat && mkdir -p out/squat && cp -a squat/dist/. out/squat/ && bash scripts/squat-spa-shells.sh"
   },
   "dependencies": {
@@ -28,6 +29,8 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.4",
     "tailwindcss": "^4",
+    "terser": "^5.51.4",
+    "three": "^0.128.0",
     "typescript": "^5"
   }
 }

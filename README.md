@@ -232,6 +232,16 @@ Deploy or update: `bash scripts/deploy-rooms.sh` on the host (pulls, fetches the
 
 Check from anywhere: `curl -i https://api.abhishekn.dev/rooms` answers 404 from the room server, not squat-api (it only speaks WebSocket); on the host, `curl 127.0.0.1:3002/health` gives the number of rooms and riders.
 
+**Sign-in (saved progress).** Riders can sign in with Google to keep their settings, credits, bikes and best scores in Supabase. Playing without signing in still works and saves on the device. `scripts/throttle-build.sh` puts the portfolio's `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` into the game page as `window.SUPABASE`; without them the game builds with no sign-in. The game shares the Supabase session with the site's other apps.
+
+One-time setup in Supabase:
+
+1. Run `supabase/migrations/20261224100000_throttle_profiles.sql` in the SQL editor (or `npx supabase db push`). It makes `throttle_profiles`, one row per rider, which only that rider can read or change.
+2. Authentication → URL Configuration → Redirect URLs: add `https://abhishekn.dev/throttle/` and `https://www.abhishekn.dev/throttle/`.
+3. Authentication → Sign In / Providers: Google is already on for the other apps. "Allow new users to sign up" must be on, because any Google account can sign in to the game. The habit and job trackers still let in only their allowlists.
+
+Riders delete their own save from the game (Settings → Account → Delete my saved data).
+
 ## Monitoring
 
 Logs, metrics, alerts and uptime checks for the crawler, the news digest and the

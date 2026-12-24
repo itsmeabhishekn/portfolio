@@ -7,13 +7,13 @@ import { contact, site } from "@/data/portfolio";
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "Privacy Policy for Abhishek's Apps: Squat, Habit Logs and the job tracker at abhishekn.dev.",
+    "Privacy Policy for Abhishek's Apps: Squat, Habit Logs, the job tracker and Throttle Club at abhishekn.dev.",
   alternates: { canonical: "/privacy/" },
 };
 
 /** Must match the app name on the Google OAuth consent screen (Branding page). */
 const APP_NAME = "Abhishek's Apps";
-const UPDATED = "10 December 2026";
+const UPDATED = "24 December 2026";
 const GOOGLE_POLICY =
   "https://developers.google.com/terms/api-services-user-data-policy";
 
@@ -34,6 +34,12 @@ const apps = [
     name: "Job tracker",
     url: "https://abhishekn.dev/job-tracker/",
     what: "Your job search profile (keywords, skills, preferred locations) and the jobs you track, with their status and your notes.",
+    where: "Supabase, a hosted PostgreSQL database.",
+  },
+  {
+    name: "Throttle Club",
+    url: "https://abhishekn.dev/throttle/",
+    what: "Nothing unless you sign in, which is optional. Signed in, it keeps your game settings (such as sound, weather and riding help), your progress (credits, bikes and paint), your best scores and your rider name. Graphics and controls stay on your device.",
     where: "Supabase, a hosted PostgreSQL database.",
   },
 ];
@@ -158,7 +164,7 @@ export default function PrivacyPage() {
           <ul>
             <li>create your account and sign you in</li>
             <li>show your name and email inside the app so you know which account is signed in</li>
-            <li>store, display and chart the data you enter (programs, workouts, habits, tasks and jobs)</li>
+            <li>store, display and chart the data you enter (programs, workouts, habits, tasks, jobs and game progress)</li>
             <li>keep the apps secure and fix problems</li>
             <li>reply when you contact us</li>
           </ul>
@@ -253,6 +259,11 @@ export default function PrivacyPage() {
             delete your account, email {mail} from the address you sign in
             with. We will delete your account and all data linked to it,
             including information received from Google, within 30 days.
+          </p>
+          <p>
+            In Throttle Club you can delete your saved game data yourself:
+            Settings, Account, Delete my saved data. It is removed straight
+            away and you are signed out.
           </p>
           <p>
             You can also remove {APP_NAME}&apos;s access to your Google account

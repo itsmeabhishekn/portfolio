@@ -49,4 +49,35 @@ sed -i.bak \
   -e "s#<link rel=\"preload\" as=\"script\" href=\"game.js\">#<link rel=\"preload\" as=\"script\" href=\"game.js?v=${V}\">#" \
   -e "s#<script src=\"three.min.js\"></script>#<script src=\"three.min.js?v=${V}\"></script>#" \
   "$OUT/index.html" && rm "$OUT/index.html.bak"
+
+# Sign-in: the game keeps a signed-in rider's save in Supabase when the page sets window.SUPABASE.
+# Same project and public anon key as the portfolio's apps: from the environment, else the .env
+# files Next reads, in Next's order. Without them the game is built with no sign-in.
+ROOT="$ROOT" OUT="$OUT" node - <<'JS'
+const fs = require("fs"), path = require("path");
+const files = [".env.production.local", ".env.local", ".env.production", ".env"].map((f) => path.join(process.env.ROOT, f));
+const find = (name) => {
+  if (process.env[name]) return process.env[name].trim();
+  for (const f of files) {
+    if (!fs.existsSync(f)) continue;
+    const line = fs.readFileSync(f, "utf8").split("\n").find((l) => l.startsWith(name + "="));
+    if (line) return line.slice(name.length + 1).trim().replace(/^(['"])(.*)\1$/, "$2");
+  }
+  return "";
+};
+const url = find("NEXT_PUBLIC_SUPABASE_URL"), key = find("NEXT_PUBLIC_SUPABASE_ANON_KEY");
+if (!url || !key) {
+  console.warn("No NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY: Throttle Club is built without sign-in.");
+  process.exit(0);
+}
+const page = path.join(process.env.OUT, "index.html"), html = fs.readFileSync(page, "utf8");
+const at = '<link rel="preload" as="script" href="game.js';
+if (html.split(at).length !== 2) {
+  console.error("Expected one game.js preload tag in throttle/index.html to put the sign-in settings before; it changed.");
+  process.exit(1);
+}
+const config = JSON.stringify({ url, key }).replace(/</g, "\\u003c");
+fs.writeFileSync(page, html.replace(at, `<script>window.SUPABASE=${config}</script>\n${at}`));
+console.log("Throttle Club sign-in uses " + new URL(url).host);
+JS
 echo "Throttle Club built into out/throttle/ (version ${V})"

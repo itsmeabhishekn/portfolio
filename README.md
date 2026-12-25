@@ -240,7 +240,9 @@ One-time setup in Supabase:
 2. Authentication → URL Configuration → Redirect URLs: add `https://abhishekn.dev/throttle/` and `https://www.abhishekn.dev/throttle/`.
 3. Authentication → Sign In / Providers: Google is already on for the other apps. "Allow new users to sign up" must be on, because any Google account can sign in to the game. The habit and job trackers still let in only their allowlists.
 
-Riders delete their own save from the game (Settings → Account → Delete my saved data).
+4. Run `supabase/migrations/20261225100000_throttle_track_board.sql` the same way for the Apex Park record board. Only signed-in riders can see it, race the record or hand in a lap. Until it is run, the game says the board is not open yet.
+
+Riders delete their own save from the game (Settings → Account → Delete my saved data). Their laps on the record board go with it.
 
 ## Monitoring
 

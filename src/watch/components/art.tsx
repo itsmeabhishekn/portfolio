@@ -23,7 +23,7 @@ export function factsOf(title: Title): string {
     .join(" · ");
 }
 
-export const imageUrl = (path: string, size: "w342" | "w500" | "w780" | "w1280") => `https://image.tmdb.org/t/p/${size}${path}`;
+export const imageUrl = (path: string, size: "w92" | "w300" | "w342" | "w500" | "w780" | "w1280") => `https://image.tmdb.org/t/p/${size}${path}`;
 
 /** A title without a poster gets its name on a colour of its own. */
 export function Poster({ title, large = false }: { title: Title; large?: boolean }) {
@@ -42,6 +42,7 @@ export function Poster({ title, large = false }: { title: Title; large?: boolean
       src={imageUrl(title.poster, large ? "w500" : "w342")}
       alt=""
       draggable={false}
+      decoding="async"
       loading={large ? "eager" : "lazy"}
       onLoad={() => setState("ready")}
       onError={() => setState("failed")}
@@ -50,6 +51,20 @@ export function Poster({ title, large = false }: { title: Title; large?: boolean
         if (img?.complete && img.naturalWidth && state === "loading") setState("ready");
       }}
     />
+  );
+}
+
+/** The wide size that fits the screen, for the slideshow to fetch early. */
+export const backdropUrl = (path: string) => imageUrl(path, matchMedia("(max-width: 759px)").matches ? "w780" : "w1280");
+
+/** A wash of a title's colours. Its smallest artwork, stretched, is soft already: a live blur makes phones stutter. */
+export function Wash({ title, className = "" }: { title: Title; className?: string }) {
+  const path = title.backdrop ?? title.poster;
+  return (
+    <div className={`wt-backdrop ${className}`} aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element -- static export: next/image cannot resize */}
+      {path ? <img className="is-ready" src={imageUrl(path, title.backdrop ? "w300" : "w92")} alt="" decoding="async" draggable={false} /> : null}
+    </div>
   );
 }
 
@@ -68,6 +83,7 @@ export function Backdrop({ title, className = "" }: { title: Title; className?: 
         sizes="(max-width: 759px) 50vw, 100vw"
         alt=""
         draggable={false}
+        decoding="async"
         onLoad={() => setReady(true)}
         ref={(img) => {
           if (img?.complete && img.naturalWidth && !ready) setReady(true);

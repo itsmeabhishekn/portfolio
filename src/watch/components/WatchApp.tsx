@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import Link from "next/link";
 import { Bookmark, History as HistoryIcon, Layers, Sparkles } from "lucide-react";
@@ -171,6 +171,8 @@ function Header({ children, end }: { children?: ReactNode; end?: ReactNode }) {
 function WatchBoard({ supabase, userId, email, onExit }: { supabase: SupabaseClient | null; userId: string; email?: string; onExit: () => void }) {
   const [today, setToday] = useState(() => dayKey());
   const [view, setView] = useState<View>("tonight");
+  // The tab lights up at once; its page follows without holding up the tap.
+  const scene = useDeferredValue(view);
   const [opened, setOpened] = useState<Opened | null>(null);
   const log = useWatchLog(supabase, userId, today);
 
@@ -225,8 +227,8 @@ function WatchBoard({ supabase, userId, email, onExit }: { supabase: SupabaseCli
         {!log.loaded ? (
           log.poolError ? null : <p className="wt-splash">What to watch</p>
         ) : (
-          <div key={view} className="wt-scene">
-            {view === "tonight" ? (
+          <div key={scene} className="wt-scene">
+            {scene === "tonight" ? (
               <Tonight
                 log={log}
                 today={today}
@@ -235,9 +237,9 @@ function WatchBoard({ supabase, userId, email, onExit }: { supabase: SupabaseCli
                 onOpen={open}
                 onQuiz={() => go("deck")}
               />
-            ) : view === "deck" ? (
+            ) : scene === "deck" ? (
               <Deck log={log} paused={opened !== null} />
-            ) : view === "saved" ? (
+            ) : scene === "saved" ? (
               <Saved log={log} onOpen={open} />
             ) : (
               <History log={log} supabase={supabase} onOpen={open} />

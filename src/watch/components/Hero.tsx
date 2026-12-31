@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Info, Pause, Play, Plus, X } from "lucide-react";
-import { Backdrop, factsOf, imageUrl } from "@watch/components/art";
+import { Backdrop, backdropUrl, factsOf } from "@watch/components/art";
 import { titleKey, type Pick } from "@watch/lib/engine";
 import type { Title } from "@watch/lib/types";
 import type { WatchLog } from "@watch/lib/useWatchLog";
@@ -28,7 +28,7 @@ export function Hero({ log, picks, paused, onOpen }: { log: WatchLog; picks: Pic
   // The next slide's artwork is fetched early, so the change is a fade and not a wait.
   const next = picks[(index + 1) % picks.length]?.title.backdrop;
   useEffect(() => {
-    if (turning && next) new Image().src = imageUrl(next, "w1280");
+    if (turning && next) new Image().src = backdropUrl(next);
   }, [next, turning]);
 
   const step = (by: 1 | -1) => setAt((index + by + picks.length) % picks.length);

@@ -27,6 +27,10 @@ body:has(.wt-root) {
   background: #0c0b0e;
 }
 
+html:has(.wt-root) {
+  scroll-behavior: auto;
+}
+
 html:has(.wt-dialog[open]) {
   overflow: hidden;
   scrollbar-gutter: stable;
@@ -120,8 +124,7 @@ html:has(.wt-dialog[open]) {
 .wt-btn.is-glass,
 .wt-round {
   border: 1px solid var(--wt-line);
-  background: rgb(60 54 62 / 0.62);
-  backdrop-filter: blur(12px);
+  background: rgb(54 49 57 / 0.88);
 }
 
 @media (hover: hover) {
@@ -169,7 +172,6 @@ html:has(.wt-dialog[open]) {
 .wt-round.is-bare {
   border: 0;
   background: none;
-  backdrop-filter: none;
 }
 
 .wt-link {
@@ -326,7 +328,7 @@ html:has(.wt-dialog[open]) {
 }
 
 .wt-scene {
-  animation: wt-fade 0.5s ease both;
+  animation: wt-fade 0.2s ease both;
 }
 
 .wt-splash {
@@ -372,7 +374,7 @@ html:has(.wt-dialog[open]) {
   object-fit: cover;
   object-position: center 20%;
   opacity: 0;
-  transition: opacity 0.7s ease;
+  transition: opacity 0.35s ease;
 }
 
 .wt-backdrop img.is-ready {
@@ -395,7 +397,7 @@ html:has(.wt-dialog[open]) {
 
 img.wt-poster {
   opacity: 0;
-  transition: opacity 0.45s ease;
+  transition: opacity 0.2s ease;
 }
 
 img.wt-poster.is-ready {
@@ -446,11 +448,7 @@ img.wt-poster.is-ready {
 
 .wt-hero-art {
   z-index: -1;
-  animation: wt-fade 1s ease both;
-}
-
-.wt-hero-art img {
-  animation: wt-drift 14s ease-out both;
+  animation: wt-fade 0.5s ease both;
 }
 
 .wt-hero-art::after,
@@ -469,19 +467,19 @@ img.wt-poster.is-ready {
 
 .wt-hero-text > *,
 .wt-deck-text > * {
-  animation: wt-rise 0.8s var(--wt-out) both;
+  animation: wt-rise 0.4s var(--wt-out) both;
 }
 
 :is(.wt-hero-text, .wt-deck-text) > :nth-child(2) {
-  animation-delay: 0.07s;
+  animation-delay: 0.03s;
 }
 
 :is(.wt-hero-text, .wt-deck-text) > :nth-child(3) {
-  animation-delay: 0.14s;
+  animation-delay: 0.06s;
 }
 
 :is(.wt-hero-text, .wt-deck-text) > :nth-child(n + 4) {
-  animation-delay: 0.21s;
+  animation-delay: 0.09s;
 }
 
 .wt-hero h1 {
@@ -545,15 +543,15 @@ img.wt-poster.is-ready {
 
 .wt-row {
   min-width: 0;
-  animation: wt-rise 0.8s var(--wt-out) both;
+  animation: wt-rise 0.4s var(--wt-out) both;
 }
 
 .wt-row:nth-of-type(2) {
-  animation-delay: 0.08s;
+  animation-delay: 0.04s;
 }
 
 .wt-row:nth-of-type(3) {
-  animation-delay: 0.16s;
+  animation-delay: 0.08s;
 }
 
 .wt-row > h2,
@@ -584,7 +582,6 @@ img.wt-poster.is-ready {
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-padding-inline: var(--wt-gutter);
-  scroll-snap-type: x proximity;
   scrollbar-width: none;
 }
 
@@ -632,6 +629,12 @@ img.wt-poster.is-ready {
   .wt-arrow {
     display: none;
   }
+
+  /* Rows that are off the screen are not drawn. With a mouse, this would cut the posters that grow. */
+  .wt-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 16rem;
+  }
 }
 
 /* ---------- Tiles ---------- */
@@ -639,7 +642,6 @@ img.wt-poster.is-ready {
   position: relative;
   flex: none;
   width: clamp(7.25rem, 12vw, 13rem);
-  scroll-snap-align: start;
 }
 
 .wt-posters .wt-tile {
@@ -830,7 +832,6 @@ img.wt-poster.is-ready {
   min-height: 19rem;
   overflow: hidden;
   border-radius: 0.875rem;
-  scroll-snap-align: start;
   isolation: isolate;
 }
 
@@ -957,12 +958,7 @@ img.wt-poster.is-ready {
 
 .wt-deck-art {
   z-index: -1;
-  animation: wt-fade 0.9s ease both;
-}
-
-.wt-deck-art img {
-  filter: blur(22px) saturate(1.3);
-  transform: scale(1.12);
+  animation: wt-fade 0.4s ease both;
 }
 
 .wt-deck-art::after {
@@ -985,7 +981,7 @@ img.wt-poster.is-ready {
   inset: 0;
   border-radius: 1rem;
   box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
-  transition: transform 0.5s var(--wt-spring), filter 0.4s ease;
+  transition: transform 0.5s var(--wt-spring);
   user-select: none;
 }
 
@@ -998,13 +994,24 @@ img.wt-poster.is-ready {
   font-size: 2rem;
 }
 
+/* The cards behind are darker. A layer over them costs less than a filter. */
+.wt-card.is-behind-1::after,
+.wt-card.is-behind-2::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #0c0b0e;
+  opacity: var(--shade);
+}
+
 .wt-card.is-behind-1 {
-  filter: brightness(0.55);
+  --shade: 0.45;
   transform: translateX(6%) scale(0.95) rotate(3deg);
 }
 
 .wt-card.is-behind-2 {
-  filter: brightness(0.35);
+  --shade: 0.65;
   transform: translateX(11%) scale(0.9) rotate(6deg);
 }
 
@@ -1148,8 +1155,7 @@ img.wt-poster.is-ready {
   padding: 0.5rem 0.25rem;
   border: 1px solid var(--wt-line);
   border-radius: 0.875rem;
-  background: rgb(40 36 42 / 0.6);
-  backdrop-filter: blur(14px);
+  background: rgb(38 34 41 / 0.88);
   font-weight: 600;
   line-height: 1.15;
   transition: transform 0.25s var(--wt-spring), background-color 0.2s ease, border-color 0.2s ease;
@@ -1403,12 +1409,11 @@ img.wt-poster.is-ready {
 }
 
 .wt-dialog[open] {
-  animation: wt-zoom 0.45s var(--wt-out);
+  animation: wt-zoom 0.28s var(--wt-out);
 }
 
 .wt-dialog::backdrop {
   background: rgb(5 4 6 / 0.78);
-  backdrop-filter: blur(6px);
   animation: wt-fade 0.3s ease both;
 }
 
@@ -1562,9 +1567,8 @@ img.wt-poster.is-ready {
   padding: 0.4rem 0.4rem 0.4rem 1.25rem;
   border: 1px solid var(--wt-line);
   border-radius: 1.75rem;
-  background: rgb(38 34 41 / 0.94);
+  background: #262229;
   box-shadow: 0 16px 48px rgb(0 0 0 / 0.6);
-  backdrop-filter: blur(20px);
   transform: translateX(-50%);
   translate: 0 var(--dy, 0);
   transition: translate 0.22s var(--wt-out), opacity 0.22s ease;
@@ -2241,13 +2245,7 @@ img.wt-poster.is-ready {
 @keyframes wt-rise {
   from {
     opacity: 0;
-    transform: translateY(1.75rem);
-  }
-}
-
-@keyframes wt-drift {
-  from {
-    transform: scale(1.12);
+    transform: translateY(0.75rem);
   }
 }
 
@@ -2303,7 +2301,6 @@ img.wt-poster.is-ready {
 
 @keyframes wt-card-in {
   from {
-    filter: brightness(0.55);
     transform: translateX(6%) scale(0.95) rotate(3deg);
   }
 }

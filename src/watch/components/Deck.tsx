@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Bookmark, EyeOff, Heart, ThumbsDown, ThumbsUp, X, type LucideIcon } from "lucide-react";
-import { Backdrop, factsOf, Poster } from "@watch/components/art";
+import { factsOf, Poster, Wash } from "@watch/components/art";
 import { nextQuestions, titleKey } from "@watch/lib/engine";
 import type { Title } from "@watch/lib/types";
 import type { Answer, WatchLog } from "@watch/lib/useWatchLog";
@@ -117,7 +117,7 @@ export function Deck({ log, paused }: { log: WatchLog; paused: boolean }) {
 
   return (
     <section className="wt-deck" aria-labelledby="wt-deck-title">
-      <Backdrop key={titleKey(title)} title={title} className="wt-deck-art" />
+      <Wash key={titleKey(title)} title={title} className="wt-deck-art" />
 
       <div className="wt-cards">
         {behind.toReversed().map(({ title: next }, i) => (

@@ -32,6 +32,13 @@ export function Deck({ log, paused }: { log: WatchLog; paused: boolean }) {
   // Keep the open card while new titles arrive, so a tap never lands on another film.
   const [heldKey, setHeldKey] = useState<string | null>(null);
   const [heldReason, setHeldReason] = useState("");
+  // The last answer. When Undo takes it back, that card returns to the top.
+  const [answered, setAnswered] = useState<{ key: string; reason: string } | null>(() => (log.last ? { key: log.last.key, reason: "" } : null));
+  if (answered && !entries.has(answered.key) && pool.has(answered.key)) {
+    setHeldKey(answered.key);
+    setHeldReason(answered.reason || (questions.find((q) => titleKey(q.title) === answered.key)?.reason ?? ""));
+    setAnswered(null);
+  }
   const held = heldKey && !entries.has(heldKey) ? pool.get(heldKey) : undefined;
   const title = held?.title ?? questions[0]?.title;
   if (!held && title) {
@@ -64,6 +71,7 @@ export function Deck({ log, paused }: { log: WatchLog; paused: boolean }) {
     setDrag(0, false);
     setLeaving((all) => [...all, { id, title, value, from }]);
     setTimeout(() => setLeaving((all) => all.filter((l) => l.id !== id)), EXIT_MS);
+    setAnswered({ key: titleKey(title), reason: heldReason });
     log.answer(title, value);
   }
 

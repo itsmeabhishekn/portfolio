@@ -7,13 +7,13 @@ import { contact, site } from "@/data/portfolio";
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "Privacy Policy for Abhishek's Apps: Squat, Habit Logs, the job tracker and Throttle Club at abhishekn.dev.",
+    "Privacy Policy for Abhishek's Apps: Squat, Habit Logs, the job tracker, the watch log and Throttle Club at abhishekn.dev.",
   alternates: { canonical: "/privacy/" },
 };
 
 /** Must match the app name on the Google OAuth consent screen (Branding page). */
 const APP_NAME = "Abhishek's Apps";
-const UPDATED = "24 December 2026";
+const UPDATED = "29 December 2026";
 const GOOGLE_POLICY =
   "https://developers.google.com/terms/api-services-user-data-policy";
 
@@ -35,6 +35,12 @@ const apps = [
     url: "https://abhishekn.dev/job-tracker/",
     what: "Your job search profile (keywords, skills, preferred locations) and the jobs you track, with their status and your notes.",
     where: "Supabase, a hosted PostgreSQL database.",
+  },
+  {
+    name: "Watch log",
+    url: "https://abhishekn.dev/watch/",
+    what: "The films and series you mark as seen, saved or not for you, with your ratings and when you watched them.",
+    where: "Supabase, a hosted PostgreSQL database. Your last recommendations are also kept in your browser, so the next visit can ask about them.",
   },
   {
     name: "Throttle Club",
@@ -208,7 +214,14 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>Supabase</strong>: hosts sign-in and the database for
-              Habit Logs and the job tracker.
+              Habit Logs, the job tracker and the watch log.
+            </li>
+            <li>
+              <strong>TMDB</strong>: supplies film data and posters for the
+              watch log. Your browser loads posters from TMDB directly, so TMDB
+              sees your IP address. It is not sent your account details or
+              ratings. Trailers play from YouTube, and only when you press
+              Trailer.
             </li>
             <li>
               <strong>GitHub</strong>: runs the scheduled job tracker crawler,

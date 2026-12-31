@@ -4,6 +4,7 @@ Next.js static export served from S3 + CloudFront (`npm run deploy:s3`). Private
 
 - `/htracker/` – habit tracker (Supabase)
 - `/job-tracker/` – job application board with a daily crawler (Supabase + GitHub Actions), described below
+- `/watch/` – film and series log with recommendations (Supabase + TMDB), described below
 - `/squat/` – separate Vite app with its own API (`squat/`, `squat-api/`)
 
 ## Habit tracker accounts
@@ -26,6 +27,33 @@ A Home and Lock Screen widget that runs in the Claude app (iOS 26.4 or later). I
    npx supabase functions deploy habit-widget --no-verify-jwt
    ```
 3. Deploy the site, add the widget from the Claude app, and tap Connect on it.
+
+## Watch log
+
+`/watch/` asks "have you seen this?" one title at a time and builds a watch history from the answers. Everything is in `src/watch/`, plus one Edge Function and one table. It has no tab and is not on `/apps/`, because it is private. `/watch/?demo=1` runs on sample data.
+
+- **Questions** start with famous titles in several languages, then follow the answers: sequels, the same director or lead, similar titles, and the languages that get a "seen".
+- **Dates** are guessed from the release date and can be corrected with one tap.
+- **Recommendations** are scored in the browser from genre, language, TMDB rating and ties to titles you liked. No AI.
+- **Rewatches** come up 2 years after a title you loved and 4 years after one you liked (`REWATCH_YEARS`). Disliked titles never do.
+- **Series** are tracked by season. TMDB is asked again after 14 days, so new seasons show up.
+
+The rules are in `src/watch/lib/engine.ts`. Tests:
+
+```bash
+node --test src/watch/lib/engine.test.mjs supabase/functions/watch-titles/tmdb.test.ts
+```
+
+Setup:
+
+1. Run `supabase/migrations/20261229090000_watch_log.sql` in the SQL editor. Accounts with `job_tracker = true` get access; the file shows how to invite others.
+2. Supabase → Authentication → URL Configuration → Redirect URLs: add `https://abhishekn.dev/watch/` and `http://localhost:3000/watch/`.
+3. Get a free key at [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) (non-commercial use), then:
+   ```bash
+   npx supabase secrets set TMDB_API_KEY=<key>
+   npx supabase functions deploy watch-titles
+   ```
+4. Deploy the site with `npm run deploy:s3`.
 
 ## Job tracker
 

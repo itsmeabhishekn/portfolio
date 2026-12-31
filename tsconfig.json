@@ -22,7 +22,8 @@
       "@/*": ["./src/*"],
       "@htracker/*": ["./src/htracker/*"],
       "@job-tracker/*": ["./src/job-tracker/*"],
-      "@news/*": ["./src/news/*"]
+      "@news/*": ["./src/news/*"],
+      "@watch/*": ["./src/watch/*"]
     }
   },
   "include": [

@@ -16,7 +16,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/htracker/", "/job-tracker/"],
+      disallow: ["/htracker/", "/job-tracker/", "/watch/"],
     },
     sitemap: `${url}/sitemap.xml`,
     host: url,

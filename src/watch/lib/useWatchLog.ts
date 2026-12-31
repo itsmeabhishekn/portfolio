@@ -1,0 +1,288 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { browseTitles, deleteEntry, loadDetails, loadEntries, saveEntry } from "@watch/lib/api";
+import { demoDetails, demoEntries, demoPool } from "@watch/lib/demo-data";
+import {
+  addToPool,
+  entryKey,
+  guessViewing,
+  nextBrowse,
+  pickSeeds,
+  staleEntries,
+  titleKey,
+  type Pool,
+} from "@watch/lib/engine";
+import type { Entry, Rating, Title, TitleDetails, Viewing } from "@watch/lib/types";
+
+const SEEDS_PER_ROUND = 8;
+
+export type Answer = Rating | "want" | "unseen" | "skip";
+/** The last answer, so it can be corrected or undone. `before` is null for a new title. */
+export type LastAnswer = { key: string; before: Entry | null };
+
+const blank = (title: Title): Entry => ({
+  media: title.media,
+  tmdb_id: title.id,
+  state: "unseen",
+  rating: null,
+  viewings: [],
+  seasons_seen: null,
+  snoozed_until: null,
+  muted: false,
+  picked_at: null,
+  meta: title,
+  meta_at: new Date().toISOString(),
+});
+
+/**
+ * The entries and the pool of candidate titles for one account. Mount it with a
+ * new key to switch account. Without `supabase` (the demo) it runs on sample
+ * data in memory and saves nothing.
+ */
+export function useWatchLog(supabase: SupabaseClient | null, userId: string, today: string) {
+  const demo = !supabase;
+  const [entries, setEntries] = useState<ReadonlyMap<string, Entry>>(
+    () => new Map(demo ? demoEntries(today).map((e) => [entryKey(e), e]) : []),
+  );
+  const [pool, setPool] = useState<Pool>(() => (demo ? demoPool() : new Map()));
+  const [loaded, setLoaded] = useState(demo);
+  /** Suggestions: "loading" until the first round is in, so they do not jump about. */
+  const [fetching, setFetching] = useState(false);
+  const [rounds, setRounds] = useState(0);
+  /** Rounds in a row that brought nothing new. */
+  const [dryRounds, setDryRounds] = useState(0);
+  const [message, setMessage] = useState("");
+  const [poolError, setPoolError] = useState("");
+  const [last, setLast] = useState<LastAnswer | null>(null);
+
+  // The newest entries, for work that finishes after several quick taps.
+  const latest = useRef(entries);
+  const seeded = useRef(new Set<string>());
+  const opened = useRef(new Map<string, Promise<TitleDetails>>());
+  const busy = useRef(false);
+  /** Saves run one after another, so quick changes to a title land in order. */
+  const saves = useRef<Promise<unknown>>(Promise.resolve());
+
+  const show = useCallback((next: ReadonlyMap<string, Entry>) => {
+    latest.current = next;
+    setEntries(next);
+  }, []);
+
+  const reload = useCallback(async () => {
+    if (!supabase) return;
+    const rows = await loadEntries(supabase, userId);
+    show(new Map(rows.map((e) => [entryKey(e), e])));
+  }, [show, supabase, userId]);
+
+  /** Shows the change at once, then saves it. A failed save is taken back, unless the title changed again since. */
+  const put = useCallback(
+    (key: string, entry: Entry | null) => {
+      const old = latest.current.get(key);
+      const next = new Map(latest.current);
+      if (entry) next.set(key, entry);
+      else next.delete(key);
+      show(next);
+      if (!supabase) return;
+      saves.current = saves.current.then(async () => {
+        try {
+          if (entry) await saveEntry(supabase, userId, entry);
+          else if (old) await deleteEntry(supabase, userId, old.media, old.tmdb_id);
+        } catch (error) {
+          setMessage(`That change was not saved: ${(error as Error).message}`);
+          if (latest.current.get(key) !== (entry ?? undefined)) return;
+          const back = new Map(latest.current);
+          if (old) back.set(key, old);
+          else back.delete(key);
+          show(back);
+        }
+      });
+    },
+    [show, supabase, userId],
+  );
+
+  /** Fresh TMDB data: updates the stored title and adds its related titles to the pool. */
+  const absorb = useCallback(
+    (details: TitleDetails[], titles: Title[] = []) => {
+      for (const { title } of details) {
+        const key = titleKey(title);
+        const entry = latest.current.get(key);
+        if (!entry) continue;
+        // Marked as seen before the season count was known: that meant all of it.
+        const seasons_seen =
+          entry.state === "seen" && entry.media === "tv" ? (entry.seasons_seen ?? title.seasons ?? null) : entry.seasons_seen;
+        put(key, { ...entry, seasons_seen, meta: title, meta_at: new Date().toISOString() });
+      }
+      setPool((p) => addToPool(p, titles, details.map((d) => ({ from: titleKey(d.title), items: d.related }))));
+    },
+    [put],
+  );
+
+  const fetchMore = useCallback(async () => {
+    if (!supabase || busy.current) return;
+    busy.current = true;
+    setFetching(true);
+    setPoolError("");
+    try {
+      const all = [...latest.current.values()];
+      const seeds = pickSeeds(all, seeded.current, SEEDS_PER_ROUND, Math.random);
+      const stale = staleEntries(all, Date.now(), 10 - seeds.length).filter((e) => !seeds.includes(e));
+      const items = [...seeds, ...stale].map((e) => ({ media: e.media, id: e.tmdb_id }));
+      const [titles, details] = await Promise.all([
+        browseTitles(supabase, nextBrowse(all, rounds, today)),
+        items.length ? loadDetails(supabase, items) : [],
+      ]);
+      for (const seed of seeds) seeded.current.add(entryKey(seed));
+      absorb(details, titles);
+      const found = [...titles, ...details.flatMap((d) => d.related.map((r) => r.title))];
+      const fresh = found.some((t) => !pool.has(titleKey(t)) && !latest.current.has(titleKey(t)));
+      setDryRounds((n) => (fresh ? 0 : n + 1));
+      setRounds((r) => r + 1);
+    } catch (error) {
+      setPoolError((error as Error).message);
+    } finally {
+      busy.current = false;
+      setFetching(false);
+    }
+  }, [absorb, pool, rounds, supabase, today]);
+
+  const start = useCallback(async () => {
+    try {
+      await reload();
+      setLoaded(true);
+    } catch (error) {
+      setPoolError((error as Error).message);
+    }
+  }, [reload]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state changes only after the request
+    void start();
+  }, [start]);
+
+  /** A title was just marked as seen: learn from it while the next question is open. */
+  const learnFrom = useCallback(
+    async (title: Title) => {
+      const key = titleKey(title);
+      if (!supabase || seeded.current.has(key)) return;
+      seeded.current.add(key);
+      try {
+        absorb(await loadDetails(supabase, [{ media: title.media, id: title.id }]));
+      } catch {
+        // Only makes later suggestions weaker; the next round tries again.
+        seeded.current.delete(key);
+      }
+    },
+    [absorb, supabase],
+  );
+
+  /** `viewing` is when it was watched; without it, a guess from the release date. */
+  const answer = useCallback(
+    (title: Title, value: Answer, viewing?: Viewing) => {
+      const key = titleKey(title);
+      const before = latest.current.get(key) ?? null;
+      const entry = before ?? blank(title);
+      if (value === "want" || value === "unseen" || value === "skip") {
+        put(key, { ...entry, state: value, rating: null, viewings: [], seasons_seen: null, picked_at: null });
+      } else {
+        const viewings = viewing
+          ? [...entry.viewings, viewing]
+          : entry.viewings.length
+            ? entry.viewings
+            : [guessViewing(title, today)];
+        put(key, {
+          ...entry,
+          state: "seen",
+          rating: value,
+          viewings,
+          seasons_seen: title.media === "tv" ? (entry.seasons_seen ?? entry.meta.seasons ?? null) : null,
+          picked_at: null,
+          snoozed_until: null,
+        });
+        void learnFrom(title);
+      }
+      setLast({ key, before });
+    },
+    [learnFrom, put, today],
+  );
+
+  /** Trailer, cast and related titles for the details view, kept for this visit. */
+  const details = useCallback(
+    (title: Title): Promise<TitleDetails> => {
+      const key = titleKey(title);
+      const known = opened.current.get(key);
+      if (known) return known;
+      const loading = supabase
+        ? loadDetails(supabase, [{ media: title.media, id: title.id }]).then(([found]) => {
+            if (!found) throw new Error("TMDB has no details for this title.");
+            return found;
+          })
+        : Promise.resolve(demoDetails(title));
+      opened.current.set(key, loading);
+      loading.catch(() => opened.current.delete(key));
+      return loading;
+    },
+    [supabase],
+  );
+
+  /** Any other change to a stored title. */
+  const change = useCallback(
+    (key: string, patch: Partial<Entry>) => {
+      const entry = latest.current.get(key);
+      if (entry) put(key, { ...entry, ...patch });
+    },
+    [put],
+  );
+
+  /** "Watching tonight": the next visit asks how it was. */
+  const pickTonight = useCallback(
+    (title: Title) => {
+      const key = titleKey(title);
+      const before = latest.current.get(key) ?? null;
+      const entry = before ?? blank(title);
+      put(key, { ...entry, state: entry.state === "seen" ? "seen" : "want", picked_at: new Date().toISOString() });
+      setLast({ key, before });
+    },
+    [put],
+  );
+
+  const undo = useCallback(() => {
+    if (last) put(last.key, last.before);
+    setLast(null);
+  }, [last, put]);
+
+  const remove = useCallback(
+    (key: string) => {
+      const before = latest.current.get(key) ?? null;
+      put(key, null);
+      setLast(before ? { key, before } : null);
+    },
+    [put],
+  );
+
+  return {
+    entries,
+    pool,
+    loaded,
+    fetching,
+    /** At least one round of suggestions is in. */
+    poolReady: demo || rounds > 0,
+    canFetch: !demo && dryRounds < 3,
+    message,
+    poolError,
+    last,
+    setMessage,
+    clearLast: () => setLast(null),
+    fetchMore,
+    start,
+    answer,
+    details,
+    change,
+    pickTonight,
+    undo,
+    remove,
+  };
+}
+
+export type WatchLog = ReturnType<typeof useWatchLog>;

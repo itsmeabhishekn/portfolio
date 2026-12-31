@@ -5,16 +5,25 @@ import { BellOff, Clock, Plus, X } from "lucide-react";
 import { Backdrop, languageName, Poster, RatingButtons } from "@watch/components/art";
 import { Hero } from "@watch/components/Hero";
 import { LoadingRows, Row, Tile } from "@watch/components/Row";
-import { addMonths, buildRows, dueRewatches, entryKey, newSeasons, titleKey, type Pick, type PickRow } from "@watch/lib/engine";
+import { addMonths, buildRows, dueRewatches, entryKey, isCrimeThriller, newSeasons, slideshow, titleKey, type Pick, type PickRow } from "@watch/lib/engine";
 import { GENRE_NAMES } from "@watch/lib/genres";
-import type { Entry, Media, Title } from "@watch/lib/types";
+import type { Entry, Title } from "@watch/lib/types";
 import type { WatchLog } from "@watch/lib/useWatchLog";
 
-const SLIDES = 5;
+const SLIDES = 12;
 const REWATCHES = 15;
 const FOLLOW_UPS = 3;
 /** Long enough to have watched it. */
 const ASK_AFTER_MS = 3 * 3_600_000;
+
+const FILTERS = [
+  { id: "all", label: "All" },
+  { id: "crime", label: "Crime thrillers" },
+  { id: "movie", label: "Films" },
+  { id: "tv", label: "Series" },
+] as const;
+type Filter = (typeof FILTERS)[number]["id"];
+const passes = (title: Title, filter: Filter) => filter === "all" || (filter === "crime" ? isCrimeThriller(title) : title.media === filter);
 
 type Shown = { day: string; titles: Title[] };
 
@@ -48,7 +57,7 @@ export function Tonight({
 }) {
   const { entries, pool, poolReady, poolError, fetching, fetchMore } = log;
   const all = useMemo(() => [...entries.values()], [entries]);
-  const [media, setMedia] = useState<Media | "all">("all");
+  const [filter, setFilter] = useState<Filter>("all");
   const [openedAt] = useState(() => Date.now());
 
   useEffect(() => {
@@ -73,18 +82,18 @@ export function Tonight({
   const isOpen = ({ title }: Pick) => {
     const key = titleKey(title);
     const state = entries.get(key)?.state;
-    return (!state || state === "unseen") && !asking.has(key) && (media === "all" || title.media === media);
+    return (!state || state === "unseen") && !asking.has(key) && passes(title, filter);
   };
   const rows = (layout ?? []).map((row) => ({ ...row, picks: row.picks.filter(isOpen) })).filter((row) => row.picks.length > 0);
-  const slides = rows.flatMap((row) => row.picks).filter((p) => p.title.backdrop).slice(0, SLIDES);
+  const slides = slideshow(rows, SLIDES);
 
   const rewatches = dueRewatches(all, today)
-    .filter((r) => !r.entry.picked_at && (media === "all" || r.entry.media === media))
+    .filter((r) => !r.entry.picked_at && passes(r.entry.meta, filter))
     .slice(0, REWATCHES);
-  const seasons = newSeasons(all, today).filter((e) => !e.picked_at && media !== "movie");
+  const seasons = newSeasons(all, today).filter((e) => !e.picked_at && passes(e.meta, filter));
 
   // Remember today's picks, so the next visit can ask about them.
-  const remembered = media === "all" ? JSON.stringify((rows[0]?.picks ?? []).slice(0, FOLLOW_UPS).map((p) => p.title)) : "[]";
+  const remembered = filter === "all" ? JSON.stringify((rows[0]?.picks ?? []).slice(0, FOLLOW_UPS).map((p) => p.title)) : "[]";
   useEffect(() => {
     if (!storageKey || remembered === "[]") return;
     try {
@@ -100,7 +109,7 @@ export function Tonight({
   return (
     <>
       {slides.length ? (
-        <Hero log={log} picks={slides} paused={dialogOpen} onOpen={onOpen} />
+        <Hero key={filter} log={log} picks={slides} paused={dialogOpen} onOpen={onOpen} />
       ) : (
         <div className="wt-hero is-empty">{poolReady || poolError ? null : <span className="wt-hero-loading" />}</div>
       )}
@@ -108,9 +117,9 @@ export function Tonight({
       <div className="wt-rows">
         <div className="wt-filter">
           <div className="wt-chips" role="group" aria-label="Show">
-            {(["all", "movie", "tv"] as const).map((value) => (
-              <button key={value} type="button" className="wt-chip" aria-pressed={media === value} onClick={() => setMedia(value)}>
-                {value === "all" ? "All" : value === "movie" ? "Films" : "Series"}
+            {FILTERS.map(({ id, label }) => (
+              <button key={id} type="button" className="wt-chip" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+                {label}
               </button>
             ))}
           </div>

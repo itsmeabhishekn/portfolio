@@ -235,8 +235,8 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
     [put],
   );
 
-  /** "Watching tonight": the next visit asks how it was. */
-  const pickTonight = useCallback(
+  /** "I’ll watch this": a later visit asks how it was. */
+  const pick = useCallback(
     (title: Title) => {
       const key = titleKey(title);
       const before = latest.current.get(key) ?? null;
@@ -279,7 +279,7 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
     answer,
     details,
     change,
-    pickTonight,
+    pick,
     undo,
     remove,
   };

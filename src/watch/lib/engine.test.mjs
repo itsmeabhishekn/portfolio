@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  addMonths, addToPool, buildRows, dueRewatches, guessViewing, newSeasons, nextBrowse, nextQuestions, recommend, staleEntries,
+  addMonths, addToPool, buildRows, dueRewatches, guessViewing, newSeasons, nextBrowse, nextQuestions, recommend, slideshow, staleEntries,
+  isCrimeThriller, whenSteps, whenStepOf,
 } from "./engine.ts";
 
 const TODAY = "2026-12-29";
@@ -123,4 +124,39 @@ test("series are refreshed after two weeks, films after four months", () => {
     entry(1, "loved", { media: "tv", meta_at: at(15) }), entry(2, "loved", { meta_at: at(15) }), entry(3, "loved", { meta_at: at(121) }),
   ];
   assert.deepEqual(ids(staleEntries(rows, Date.parse("2026-12-29"), 5)), [3, 1]);
+});
+
+test("the slider starts at the nearest stop and never goes back before the release", () => {
+  const steps = whenSteps(title(1, { released: "2021-06-01" }), TODAY);
+  assert.equal(steps.at(-1).label, "5 years ago");
+  assert.equal(steps[whenStepOf(steps, "2023-11-01", TODAY)].label, "3 years ago");
+  assert.equal(whenStepOf(steps, TODAY, TODAY), 0);
+  assert.equal(whenSteps(title(1, { released: TODAY }), TODAY).length, 1);
+});
+
+test("a rewatch comes sooner when barely remembered, later when every scene is", () => {
+  const due = (on, memory) => dueRewatches([entry(1, "loved", { viewings: [{ on, about: true, memory }] })], TODAY).length === 1;
+  assert.equal(due("2025-12-29", 1), true);
+  assert.equal(due("2025-12-29", 3), false);
+  assert.equal(due("2024-06-01", undefined), true);
+  assert.equal(due("2024-06-01", 5), false);
+});
+
+test("crime thrillers get a row and win over an equal title", () => {
+  const crime = (id, over) => title(id, { genres: [80, 53], ...over });
+  assert.ok(isCrimeThriller(crime(1)) && !isCrimeThriller(title(2, { genres: [80] })));
+  assert.ok(isCrimeThriller(title(3, { media: "tv", genres: [80, 18] })) && !isCrimeThriller(title(4, { media: "tv", genres: [80, 35] })));
+  const pool = addToPool(new Map(), [title(1), ...Array.from({ length: 14 }, (_, i) => crime(10 + i))]);
+  const picks = recommend(pool, [], {}, 15);
+  assert.equal(picks.at(-1).title.id, 1);
+  assert.equal(picks[0].reason, "A crime thriller, your favourite kind");
+  assert.equal(buildRows(pool, [], {}, (c) => c, TODAY)[1].heading, "Crime thrillers");
+});
+
+test("the slideshow takes turns between rows and skips titles without artwork", () => {
+  const row = (id, ...titles) => ({ id, heading: id, picks: titles.map((t) => ({ title: t, score: 1, reason: "" })) });
+  const art = (id) => title(id, { backdrop: "/x.jpg" });
+  const slides = slideshow([row("a", art(1), art(2), art(3)), row("b", title(9), art(4))], 3);
+  assert.deepEqual(ids(slides), [1, 4, 2]);
+  assert.deepEqual(slideshow([], 5), []);
 });

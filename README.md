@@ -33,9 +33,9 @@ A Home and Lock Screen widget that runs in the Claude app (iOS 26.4 or later). I
 `/watch/` asks "have you seen this?" one title at a time and builds a watch history from the answers. Everything is in `src/watch/`, plus one Edge Function and one table. It has no tab and is not on `/apps/`, because it is private. `/watch/?demo=1` runs on sample data.
 
 - **Questions** start with famous titles in several languages, then follow the answers: sequels, the same director or lead, similar titles, and the languages that get a "seen".
-- **Dates** are guessed from the release date and can be corrected with one tap.
-- **Recommendations** are scored in the browser from genre, language, TMDB rating and ties to titles you liked. No AI.
-- **Rewatches** come up 2 years after a title you loved and 4 years after one you liked (`REWATCH_YEARS`). Disliked titles never do.
+- **Dates** are guessed from the release date. After a "seen" answer, one slider corrects how long ago it was and another says how well you remember it. The memory score is stored with the viewing in `viewings`.
+- **Recommendations** are scored in the browser from genre, language, TMDB rating and ties to titles you liked. Crime thrillers get a head start, a row and a filter of their own (`isCrimeThriller`). No AI.
+- **Rewatches** come up 2 years after a title you loved and 4 years after one you liked (`REWATCH_YEARS`), sooner if you barely remember it and later if you remember every scene. Disliked titles never do.
 - **Series** are tracked by season. TMDB is asked again after 14 days, so new seasons show up.
 
 The rules are in `src/watch/lib/engine.ts`. Tests:

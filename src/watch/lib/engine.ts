@@ -19,14 +19,29 @@ export function addMonths(day: string, months: number): string {
 
 const yearsBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / (365.25 * 86_400_000);
 
-/** Quick answers to "around when?", as months ago. */
-export const WHEN_CHOICES = [
+type WhenStep = { label: string; months: number };
+
+const WHEN_STEPS: WhenStep[] = [
   { label: "This month", months: 0 },
-  { label: "This year", months: 6 },
-  { label: "1–3 years ago", months: 24 },
-  { label: "3–5 years ago", months: 48 },
-  { label: "Longer ago", months: 96 },
-] as const;
+  { label: "3 months ago", months: 3 },
+  { label: "6 months ago", months: 6 },
+  { label: "A year ago", months: 12 },
+  ...[2, 3, 4, 5, 7, 10, 15, 20, 30].map((years) => ({ label: `${years} years ago`, months: years * 12 })),
+];
+
+/** The stops of the "when did you see it?" slider, none from before the title came out. */
+export const whenSteps = (title: Title, today: string): WhenStep[] =>
+  WHEN_STEPS.filter((s) => s.months === 0 || !title.released || addMonths(today, -s.months) >= title.released);
+
+/** The stop nearest to a date. */
+export function whenStepOf(steps: WhenStep[], on: string, today: string): number {
+  const months = yearsBetween(on, today) * 12;
+  const off = (i: number) => Math.abs(steps[i].months - months);
+  return steps.reduce((best, _, i) => (off(i) < off(best) ? i : best), 0);
+}
+
+/** The stops of the "how well do you remember it?" slider. The first means not answered. */
+export const MEMORY_STEPS = ["Not set", "Barely", "Bits of it", "The main story", "Most of it", "Every scene"] as const;
 
 /** Most people see a title within months of release, but not decades ago for an old classic. */
 export function guessViewing(title: Title, today: string): Viewing {
@@ -57,6 +72,19 @@ export function addToPool(pool: Pool, titles: Title[], related: { from: string; 
   for (const { from, items } of related) for (const { relation, title } of items) put(title, { from, relation });
   return next;
 }
+
+/* ---------- The favourite kind ---------- */
+
+const CRIME = 80;
+const THRILLER = 53;
+const COMEDY = 35;
+
+/** Crime thrillers. TMDB has no thriller genre for series, so there it is crime without comedy. */
+export const isCrimeThriller = (t: Title) =>
+  t.genres.includes(CRIME) && (t.media === "tv" ? !t.genres.includes(COMEDY) : t.genres.includes(THRILLER));
+
+/** Added to the score of a favourite: ahead of an equal title, not of a much better one. */
+const FAVOURITE_BONUS = 0.4;
 
 /* ---------- Taste ---------- */
 
@@ -131,6 +159,7 @@ function whyPicked(item: PoolItem, taste: Taste, genreNames: Record<number, stri
     if (best.relation === "cast") return `Same lead as ${name}, which you ${verb}`;
     return `Because you ${verb} ${name}`;
   }
+  if (isCrimeThriller(item.title)) return "A crime thriller, your favourite kind";
   const top = item.title.genres
     .filter((g) => genreNames[g] && (taste.genres.get(g) ?? 0) > 0.1)
     .sort((a, b) => taste.genres.get(b)! - taste.genres.get(a)!)[0];
@@ -153,7 +182,8 @@ function rank(pool: Pool, entries: Entry[], taste: Taste): { item: PoolItem; sco
         2 * bestLink(item, taste).total +
         1.5 * genreFit(item.title, taste) +
         0.6 * (taste.langs.get(item.title.lang) ?? 0) +
-        2.5 * (quality(item.title) - 0.63);
+        2.5 * (quality(item.title) - 0.63) +
+        (isCrimeThriller(item.title) ? FAVOURITE_BONUS : 0);
       return [{ item, score }];
     })
     .sort((a, b) => b.score - a.score);
@@ -182,7 +212,7 @@ const TOP_PICKS = 10;
 const ROW_MIN = 5;
 const ROW_MAX = 18;
 
-/** The Tonight page: the top picks, then rows by favourite, kind, genre and language. A title appears once. */
+/** The For you page: the top picks, crime thrillers, then rows by favourite, kind, genre and language. A title appears once. */
 export function buildRows(
   pool: Pool,
   entries: Entry[],
@@ -196,9 +226,9 @@ export function buildRows(
   const used = new Set(top.map((p) => titleKey(p.title)));
   const ranked = rank(pool, entries, taste);
 
-  const add = (id: string, heading: string, fits: (item: PoolItem) => boolean) => {
+  const add = (id: string, heading: string, fits: (item: PoolItem) => boolean, min = ROW_MIN) => {
     const found = ranked.filter(({ item }) => !used.has(titleKey(item.title)) && fits(item)).slice(0, ROW_MAX);
-    if (found.length < ROW_MIN) return false;
+    if (found.length < min) return false;
     for (const { item } of found) used.add(titleKey(item.title));
     rows.push({
       id,
@@ -213,6 +243,7 @@ export function buildRows(
     for (const option of options) if (left > 0 && attempt(option)) left--;
   };
 
+  add("crime", "Crime thrillers", (item) => isCrimeThriller(item.title), 2);
   const favourites = [...taste.seen.values()].filter((e) => e.rating !== "disliked").sort((a, b) => Number(b.rating === "loved") - Number(a.rating === "loved"));
   const because = (e: Entry) =>
     add(`seed:${entryKey(e)}`, `Because you ${e.rating} ${e.meta.title}`, (item) => item.links.some((l) => l.from === entryKey(e)));
@@ -226,6 +257,15 @@ export function buildRows(
   addSome(2, favourites, because);
   add("popular", "Widely seen", () => true);
   return rows;
+}
+
+/** Films for the slideshow: the best of each row in turn, so the slides differ in kind. */
+export function slideshow(rows: PickRow[], count: number): Pick[] {
+  const queues = rows.map((row) => row.picks.filter((p) => p.title.backdrop));
+  const longest = Math.max(0, ...queues.map((q) => q.length));
+  const slides: Pick[] = [];
+  for (let i = 0; i < longest; i++) for (const queue of queues) if (queue[i]) slides.push(queue[i]);
+  return slides.slice(0, count);
 }
 
 /* ---------- "Have you seen this?" ---------- */
@@ -311,6 +351,8 @@ export function nextBrowse(entries: Entry[], round: number, today: string): Brow
     // Recent releases, so new films get asked about too.
     ...ranked.slice(0, 2).map((lang) => ({ media: "movie" as const, lang, page: 1 + round, since: addMonths(today, -12) })),
     { media: "movie" as const, lang: wild, page: 1 },
+    // Crime thrillers, in each of the top languages in turn.
+    { media: "movie" as const, lang: ranked[round % 3], page: 1 + Math.floor(round / 3), genres: [CRIME, THRILLER] },
   ];
 }
 
@@ -329,6 +371,12 @@ export function pickSeeds(entries: Entry[], loaded: ReadonlySet<string>, count: 
 /** Years before a rewatch is suggested. Disliked titles never come back. */
 export const REWATCH_YEARS = { loved: 2, liked: 4 } as const;
 
+/** Hardly remembered comes back in half the time; every scene still in mind, in half as much again. */
+function rewatchMonths(rating: keyof typeof REWATCH_YEARS, memory: number | undefined): number {
+  const pace = !memory ? 1 : memory <= 2 ? 0.5 : memory === 5 ? 1.5 : 1;
+  return REWATCH_YEARS[rating] * 12 * pace;
+}
+
 export type Rewatch = { entry: Entry; years: number };
 
 /** Titles due for another watch, the most overdue favourites first. */
@@ -340,9 +388,11 @@ export function dueRewatches(entries: Entry[], today: string): Rewatch[] {
       // A series left halfway is not a rewatch.
       if (hasNewSeason(entry)) return [];
       const last = lastViewing(entry);
-      if (!last || addMonths(last.on, REWATCH_YEARS[entry.rating] * 12) > today) return [];
+      if (!last) return [];
+      const wait = rewatchMonths(entry.rating, last.memory);
+      if (addMonths(last.on, wait) > today) return [];
       const years = yearsBetween(last.on, today);
-      return [{ entry, years, rank: Math.min(years / REWATCH_YEARS[entry.rating], 4) + dayJitter(entryKey(entry), today) }];
+      return [{ entry, years, rank: Math.min((years * 12) / wait, 4) + dayJitter(entryKey(entry), today) }];
     })
     .sort((a, b) => b.rank - a.rank)
     .map(({ entry, years }) => ({ entry, years }));

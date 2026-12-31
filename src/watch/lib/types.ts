@@ -39,9 +39,10 @@ export type TitleDetails = {
 };
 
 /** One TMDB discover call: well-known titles in a language. */
-export type BrowseQuery = { media: Media; lang: string; page: number; since?: string };
+export type BrowseQuery = { media: Media; lang: string; page: number; since?: string; genres?: number[] };
 
-export type Viewing = { on: string; about: boolean };
+/** `memory`: how well it is remembered, 1 (barely) to 5 (every scene). Missing until the slider is used. */
+export type Viewing = { on: string; about: boolean; memory?: number };
 
 export type Entry = {
   media: Media;

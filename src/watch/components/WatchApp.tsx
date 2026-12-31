@@ -24,7 +24,7 @@ const APP_PATH = "/watch/";
 type Status = "boot" | "setup" | "guest" | "blocked" | "ready" | "error";
 
 const VIEWS = [
-  { id: "tonight", label: "Tonight", Icon: Sparkles },
+  { id: "tonight", label: "For you", Icon: Sparkles },
   { id: "deck", label: "Seen it?", Icon: Layers },
   { id: "saved", label: "Saved", Icon: Bookmark },
   { id: "history", label: "History", Icon: HistoryIcon },

@@ -506,49 +506,18 @@ img.wt-poster.is-ready {
   margin-top: 1.5rem;
 }
 
-.wt-dots {
+.wt-slides {
   position: absolute;
-  right: var(--wt-gutter);
+  right: calc(var(--wt-gutter) - 0.5rem);
   bottom: clamp(7rem, 15vh, 11rem);
   display: flex;
   align-items: center;
+  font-variant-numeric: tabular-nums;
 }
 
-.wt-dot,
-.wt-dots-pause {
-  display: grid;
-  place-items: center;
-  min-width: 2.75rem;
-  height: 2.75rem;
-  padding: 0 0.25rem;
-  border: 0;
-  background: none;
-}
-
-.wt-dots-pause svg {
-  width: 1rem;
-}
-
-.wt-dot::before,
-.wt-dot span {
-  grid-area: 1 / 1;
-  width: 2.25rem;
-  height: 4px;
-  border-radius: 4px;
-}
-
-.wt-dot::before {
-  content: "";
-  background: rgb(255 255 255 / 0.35);
-}
-
-.wt-dot[aria-current] span {
-  background: var(--wt-ink);
-}
-
-.wt-dot span.is-running {
-  transform-origin: left;
-  animation: wt-fill linear both;
+.wt-slides span {
+  min-width: 4.5rem;
+  text-align: center;
 }
 
 /* ---------- Rows ---------- */
@@ -1362,7 +1331,7 @@ img.wt-poster.is-ready {
   pointer-events: none;
 }
 
-.wt-root :is(input:not([type="checkbox"]), select) {
+.wt-root :is(input:not(:where([type="checkbox"], [type="range"])), select) {
   box-sizing: border-box;
   min-width: 0;
   min-height: 2.875rem;
@@ -1597,12 +1566,50 @@ img.wt-poster.is-ready {
   animation: wt-toast 0.5s var(--wt-spring);
 }
 
-.wt-last .wt-chip {
-  padding: 0 0.875rem;
+.wt-last > label {
+  white-space: nowrap;
 }
 
-.wt-last label {
-  white-space: nowrap;
+.wt-sliders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+}
+
+.wt-slider {
+  display: grid;
+  flex: 1 1 13rem;
+  min-width: 0;
+  max-width: 24rem;
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+.wt-slider label {
+  color: var(--wt-soft);
+  white-space: normal;
+}
+
+.wt-slider output {
+  font-weight: 600;
+}
+
+.wt-slider input {
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  accent-color: var(--wt-rose);
+  cursor: pointer;
+  /* A drag along the slider must not swipe or scroll the page. */
+  touch-action: none;
+}
+
+.wt-last .wt-sliders {
+  flex-wrap: nowrap;
+}
+
+.wt-last .wt-slider {
+  flex: 0 1 13rem;
 }
 
 .wt-credit {
@@ -1625,14 +1632,18 @@ img.wt-poster.is-ready {
     flex: 1;
   }
 
-  .wt-last .wt-chips {
+  .wt-last .wt-sliders {
     order: 1;
     flex: 1 0 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
+    gap: 1rem;
   }
 
-  .wt-last label {
+  .wt-last .wt-slider {
+    flex: 1 1 0;
+    max-width: none;
+  }
+
+  .wt-last > label {
     order: 2;
   }
 }
@@ -1723,9 +1734,9 @@ img.wt-poster.is-ready {
     border-radius: 1rem;
   }
 
-  .wt-last .wt-chips {
-    margin-left: -0.5rem;
-    padding-bottom: 0.25rem;
+  .wt-last .wt-sliders {
+    box-sizing: border-box;
+    padding: 0 0.75rem 0.25rem 0;
   }
 
   /* On the deck the answers are at the bottom, so the bar goes to the top. */
@@ -1748,10 +1759,6 @@ img.wt-poster.is-ready {
     background: linear-gradient(rgb(12 11 14 / 0.2), rgb(12 11 14 / 0.55) 50%, var(--wt-bg) 96%);
   }
 
-  .wt-hero .is-extra {
-    display: none;
-  }
-
   .wt-hero .wt-actions {
     gap: 0.5rem;
   }
@@ -1765,10 +1772,18 @@ img.wt-poster.is-ready {
     -webkit-line-clamp: 2;
   }
 
-  .wt-dots {
+  .wt-slides {
     right: auto;
     bottom: clamp(4.25rem, 10vh, 7rem);
-    left: calc(var(--wt-gutter) - 0.25rem);
+    left: calc(var(--wt-gutter) - 0.75rem);
+  }
+
+  .wt-filter .wt-chips {
+    max-width: calc(100% + 2 * var(--wt-gutter));
+    margin-inline: calc(-1 * var(--wt-gutter));
+    padding-inline: var(--wt-gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .wt-chip.is-nudge {
@@ -2015,7 +2030,7 @@ img.wt-poster.is-ready {
     margin-top: 0.75rem;
   }
 
-  .wt-dots {
+  .wt-slides {
     bottom: 4.5rem;
   }
 
@@ -2072,10 +2087,23 @@ img.wt-poster.is-ready {
     white-space: nowrap;
   }
 
-  .wt-last .wt-chips {
-    flex: 0 1 auto;
+  .wt-last .wt-sliders {
+    flex: 1 1 auto;
     order: 0;
     min-width: 0;
+  }
+
+  /* The value says enough here; the question stays for screen readers. */
+  .wt-last .wt-slider label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .wt-last .wt-slider input {
+    height: 2rem;
   }
 
   .wt-page,
@@ -2110,12 +2138,6 @@ img.wt-poster.is-ready {
 @keyframes wt-drift {
   from {
     transform: scale(1.12);
-  }
-}
-
-@keyframes wt-fill {
-  from {
-    transform: scaleX(0);
   }
 }
 

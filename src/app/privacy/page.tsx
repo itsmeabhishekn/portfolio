@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 /** Must match the app name on the Google OAuth consent screen (Branding page). */
 const APP_NAME = "Abhishek's Apps";
-const UPDATED = "29 December 2026";
+const UPDATED = "1 January 2027";
 const GOOGLE_POLICY =
   "https://developers.google.com/terms/api-services-user-data-policy";
 
@@ -39,7 +39,7 @@ const apps = [
   {
     name: "Watch log",
     url: "https://abhishekn.dev/watch/",
-    what: "The films and series you mark as seen, saved or not for you, with your ratings and when you watched them.",
+    what: "The films and series you mark as seen, saved or not for you, with your ratings, when you watched them and how well you remember them.",
     where: "Supabase, a hosted PostgreSQL database. Your last recommendations are also kept in your browser, so the next visit can ask about them.",
   },
   {

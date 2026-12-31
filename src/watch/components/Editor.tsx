@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { WatchSliders } from "@watch/components/Sliders";
 import { entryKey } from "@watch/lib/engine";
 import type { Entry, Viewing } from "@watch/lib/types";
 import type { WatchLog } from "@watch/lib/useWatchLog";
@@ -35,6 +36,7 @@ export function EntryEditor({ entry, log, today, onRemoved }: { entry: Entry; lo
           </li>
         ))}
       </ul>
+      <WatchSliders entry={entry} log={log} today={today} />
       <div className="wt-actions">
         <label>
           Date <input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} />
@@ -48,7 +50,7 @@ export function EntryEditor({ entry, log, today, onRemoved }: { entry: Entry; lo
           Watched it again
         </button>
         {entry.viewings.length === 1 ? (
-          <button type="button" className="wt-btn is-glass" disabled={badDay} onClick={() => log.change(key, { viewings: [{ on: day, about: false }] })}>
+          <button type="button" className="wt-btn is-glass" disabled={badDay} onClick={() => log.change(key, { viewings: [{ ...entry.viewings[0], on: day, about: false }] })}>
             Correct the date
           </button>
         ) : null}

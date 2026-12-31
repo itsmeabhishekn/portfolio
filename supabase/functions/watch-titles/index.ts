@@ -3,7 +3,7 @@
 // The site is a static export, so it cannot hold the TMDB key. This function
 // checks the caller is signed in and invited, then answers one of:
 //   {"action": "search", "query": "drishyam"}                          -> {titles}
-//   {"action": "browse", "queries": [{media, lang, page, since?}]}      -> {titles}
+//   {"action": "browse", "queries": [{media, lang, page, since?, genres?}]} -> {titles}
 //   {"action": "details", "items": [{media, id}]}                       -> {details, failed}
 //
 // Nothing about the person is sent to TMDB: only title, language and people ids.
@@ -66,12 +66,14 @@ async function search(query: string): Promise<Title[]> {
   return toTitles(found.results);
 }
 
-async function browse({ media, lang, page, since }: BrowseQuery): Promise<Title[]> {
+async function browse({ media, lang, page, since, genres }: BrowseQuery): Promise<Title[]> {
   const found = await tmdb(`/discover/${media}`, {
     with_original_language: lang,
     page,
     include_adult: "false",
     sort_by: "vote_count.desc",
+    // Joined with commas, TMDB wants all of them.
+    ...(genres ? { with_genres: genres.join(",") } : {}),
     ...(since ? { [media === "movie" ? "primary_release_date.gte" : "first_air_date.gte"]: since } : {}),
   });
   return toTitles(found.results, media);
@@ -116,7 +118,8 @@ const isItem = (item: any) => isMedia(item?.media) && Number.isInteger(item.id) 
 // deno-lint-ignore no-explicit-any
 const isBrowse = (q: any) =>
   isMedia(q?.media) && /^[a-z]{2}$/.test(q.lang) && Number.isInteger(q.page) && q.page >= 1 && q.page <= 500 &&
-  (q.since === undefined || DATE.test(q.since));
+  (q.since === undefined || DATE.test(q.since)) &&
+  (q.genres === undefined || (Array.isArray(q.genres) && q.genres.length > 0 && q.genres.length <= 5 && q.genres.every(Number.isInteger)));
 
 function corsHeaders(origin: string | null): Record<string, string> {
   const allowed = (Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((o) => o.trim()).filter(Boolean);

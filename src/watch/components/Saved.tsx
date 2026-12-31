@@ -24,10 +24,10 @@ export function Saved({ log, onOpen }: { log: WatchLog; onOpen: (title: Title, n
           <Tile
             key={entryKey(e)}
             title={e.meta}
-            caption={e.picked_at ? "Picked for tonight" : undefined}
+            caption={e.picked_at ? "You picked this" : undefined}
             onOpen={onOpen}
             quick={[
-              ...(e.picked_at ? [] : [{ label: "Watching tonight", Icon: Play, run: () => log.pickTonight(e.meta) }]),
+              ...(e.picked_at ? [] : [{ label: "I’ll watch this", Icon: Play, run: () => log.pick(e.meta) }]),
               { label: "Remove", Icon: X, run: () => log.answer(e.meta, "unseen") },
             ]}
           />

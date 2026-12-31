@@ -113,9 +113,9 @@ function Content({ title, note, log, today, onOpen, close }: Opened & { log: Wat
           <RatingButtons name={title.title} value={entry.rating} onRate={(rating) => log.answer(title, rating)} />
         ) : null}
         <div className="wt-actions">
-          <button type="button" className="wt-btn is-solid" disabled={Boolean(entry?.picked_at)} onClick={act(() => log.pickTonight(title))}>
+          <button type="button" className="wt-btn is-solid" disabled={Boolean(entry?.picked_at)} onClick={act(() => log.pick(title))}>
             <Play aria-hidden="true" fill="currentColor" />
-            {entry?.picked_at ? "Picked for tonight" : "Watching tonight"}
+            {entry?.picked_at ? "You picked this" : "I’ll watch this"}
           </button>
           {details?.trailer && !playing ? (
             <button type="button" className="wt-btn is-glass" onClick={() => setPlaying(true)}>

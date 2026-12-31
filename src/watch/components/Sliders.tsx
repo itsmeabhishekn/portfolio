@@ -55,14 +55,14 @@ export function WatchSliders({ entry, log, today }: { entry: Entry; log: WatchLo
       {/* With several viewings, moving the last one could put them out of order. */}
       {entry.viewings.length === 1 && when.length > 1 ? (
         <StepSlider
-          label="When did you see it?"
+          label="When was it?"
           steps={when.map((s) => s.label)}
           value={whenStepOf(when, last.on, today)}
           onCommit={(step) => save({ on: addMonths(today, -when[step].months), about: true })}
         />
       ) : null}
       <StepSlider
-        label="How well do you remember it?"
+        label="Remember it?"
         steps={MEMORY_STEPS}
         value={last.memory ?? 0}
         onCommit={(step) => save({ memory: step || undefined })}

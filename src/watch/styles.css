@@ -169,6 +169,7 @@ html:has(.wt-dialog[open]) {
 .wt-round.is-bare {
   border: 0;
   background: none;
+  backdrop-filter: none;
 }
 
 .wt-link {
@@ -1604,6 +1605,11 @@ img.wt-poster.is-ready {
   touch-action: none;
 }
 
+/* Inside the box, so the ring does not cover the value above it. */
+.wt-slider input:focus-visible {
+  outline-offset: -4px;
+}
+
 .wt-last .wt-sliders {
   flex-wrap: nowrap;
 }
@@ -1749,6 +1755,7 @@ img.wt-poster.is-ready {
   /* ----- Tonight ----- */
   .wt-hero {
     min-height: 82dvh;
+    padding-bottom: calc(clamp(7rem, 15vh, 11rem) + 0.75rem);
   }
 
   .wt-hero-art img {

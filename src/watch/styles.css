@@ -1566,7 +1566,46 @@ img.wt-poster.is-ready {
   box-shadow: 0 16px 48px rgb(0 0 0 / 0.6);
   backdrop-filter: blur(20px);
   transform: translateX(-50%);
+  translate: 0 var(--dy, 0);
+  transition: translate 0.22s var(--wt-out), opacity 0.22s ease;
   animation: wt-toast 0.5s var(--wt-spring);
+  /* A swipe down dismisses it, so it must not scroll the page. */
+  touch-action: none;
+}
+
+.wt-last[data-live] {
+  transition: none;
+}
+
+.wt-last.is-leaving {
+  opacity: 0;
+  translate: 0 calc(var(--dy, 0px) + 3rem);
+  pointer-events: none;
+}
+
+/* The handle to swipe, which also runs down as the time left. */
+.wt-last-time {
+  position: absolute;
+  top: 0.3rem;
+  left: calc(50% - 1.25rem);
+  width: 2.5rem;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--wt-line);
+}
+
+.wt-last-time span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--wt-soft);
+  transition: transform 0.2s linear;
+}
+
+/* Only where there is no room for everything at once. */
+.wt-last-more {
+  display: none;
 }
 
 .wt-last > label {
@@ -1747,11 +1786,17 @@ img.wt-poster.is-ready {
     padding: 0 0.75rem 0.25rem 0;
   }
 
-  /* On the deck the answers are at the bottom, so the bar goes to the top. */
-  .wt-root:has(.wt-deck) .wt-last {
-    top: calc(var(--header) + 0.25rem);
-    bottom: auto;
-    animation-name: wt-toast-down;
+  .wt-last .wt-slider input {
+    height: 2.25rem;
+  }
+
+  /* On the deck it must stay below the answers, so the seasons wait behind "More". */
+  .wt-root:has(.wt-deck) .wt-last.has-seasons:not(.is-more) > label {
+    display: none;
+  }
+
+  .wt-root:has(.wt-deck) .wt-last.has-seasons .wt-last-more {
+    display: block;
   }
 
   /* ----- Tonight ----- */
@@ -1820,15 +1865,22 @@ img.wt-poster.is-ready {
   /* ----- Deck: the card takes the height that the text and answers leave. ----- */
   .wt-deck {
     grid-template-columns: minmax(0, 1fr);
+    /* The poster takes what is left, so the answers stay in one place whatever the title. */
+    grid-template-rows: minmax(6.5rem, 1fr) auto;
     gap: 0.875rem;
-    align-content: start;
-    min-height: calc(100dvh - var(--tabs));
+    align-content: stretch;
+    box-sizing: border-box;
+    height: calc(100dvh - var(--tabs));
+    min-height: 0;
     padding-top: calc(var(--header) + 0.5rem);
-    padding-bottom: 1rem;
+    padding-bottom: 0;
   }
 
   .wt-cards {
-    width: clamp(7rem, (100dvh - var(--header) - var(--tabs) - 20.5rem) / 1.5, 66vw);
+    width: auto;
+    max-width: 66vw;
+    height: 100%;
+    min-height: 0;
   }
 
   .wt-deck-text {
@@ -1852,9 +1904,38 @@ img.wt-poster.is-ready {
     display: none;
   }
 
+  .wt-deck .wt-hero-reason,
+  .wt-deck .wt-facts {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .wt-answers {
     gap: 0.5rem;
     margin-bottom: 0.5rem;
+  }
+
+  /* The bar with the last answer lies over this, never over the answers. */
+  .wt-deck-body > :last-child {
+    box-sizing: border-box;
+    align-content: start;
+    height: 9rem;
+    margin: 0;
+    padding-top: 0.5rem;
+  }
+
+  /* One line: a long title is cut, the answer is not. */
+  .wt-last p {
+    display: flex;
+    gap: 0.35em;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .wt-last p strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .wt-root .wt-answer {
@@ -2010,6 +2091,21 @@ img.wt-poster.is-ready {
   .wt-answer svg {
     width: 1.25rem;
     height: 1.25rem;
+  }
+}
+
+/* Too short for the sliders below the answers: one line, and "More" opens it. */
+@media (max-width: 759px) and (max-height: 640px) {
+  .wt-root:has(.wt-deck) .wt-last:not(.is-more) .wt-sliders {
+    display: none;
+  }
+
+  .wt-root:has(.wt-deck) .wt-last.has-sliders .wt-last-more {
+    display: block;
+  }
+
+  .wt-deck-body > :last-child {
+    height: 4.25rem;
   }
 }
 
@@ -2202,13 +2298,6 @@ img.wt-poster.is-ready {
   from {
     opacity: 0;
     transform: translate(-50%, 2rem) scale(0.95);
-  }
-}
-
-@keyframes wt-toast-down {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -2rem) scale(0.95);
   }
 }
 

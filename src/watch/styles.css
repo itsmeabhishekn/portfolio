@@ -425,6 +425,8 @@ img.wt-poster.is-ready {
   padding: calc(var(--header) + 2rem) var(--wt-gutter) clamp(7rem, 15vh, 11rem);
   box-sizing: border-box;
   isolation: isolate;
+  /* Sideways swipes turn the slides; without this the browser takes them as "back". */
+  touch-action: pan-y pinch-zoom;
 }
 
 .wt-hero.is-empty {
@@ -2083,6 +2085,7 @@ img.wt-poster.is-ready {
   .wt-last {
     bottom: max(0.25rem, env(safe-area-inset-bottom));
     flex-wrap: nowrap;
+    width: calc(100vw - 2rem);
     padding-block: 0.125rem;
   }
 
@@ -2100,16 +2103,20 @@ img.wt-poster.is-ready {
     min-width: 0;
   }
 
-  /* The value says enough here; the question stays for screen readers. */
+  /* Question and value on one line, to stay clear of the answers. */
+  .wt-last .wt-slider {
+    grid-template-columns: auto minmax(0, 1fr);
+    flex: 1 1 0;
+    column-gap: 0.5rem;
+    white-space: nowrap;
+  }
+
   .wt-last .wt-slider label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .wt-last .wt-slider input {
+    grid-column: 1 / -1;
     height: 2rem;
   }
 

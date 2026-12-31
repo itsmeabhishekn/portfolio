@@ -164,6 +164,12 @@ function Content({ title, note, log, today, onOpen, close }: Opened & { log: Wat
                 <dd>{details.director}</dd>
               </div>
             ) : null}
+            {details?.services ? (
+              <div>
+                <dt>Where to watch in India</dt>
+                <dd>{details.services.map((s) => s.name).join(", ") || "Not on a streaming service"}</dd>
+              </div>
+            ) : null}
             {details?.cast.length ? (
               <div>
                 <dt>Cast</dt>

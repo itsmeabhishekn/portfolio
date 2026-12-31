@@ -217,8 +217,8 @@ export default function PrivacyPage() {
               Habit Logs, the job tracker and the watch log.
             </li>
             <li>
-              <strong>TMDB</strong>: supplies film data and posters for the
-              watch log. Your browser loads posters from TMDB directly, so TMDB
+              <strong>TMDB</strong>: supplies film data, streaming services and posters
+              for the watch log. Your browser loads posters from TMDB directly, so TMDB
               sees your IP address. It is not sent your account details or
               ratings. Trailers play from YouTube, and only when you press
               Trailer.

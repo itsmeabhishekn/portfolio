@@ -3,7 +3,7 @@
 import { useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import Link from "next/link";
-import { Bookmark, History as HistoryIcon, Layers, Sparkles } from "lucide-react";
+import { Bookmark, History as HistoryIcon, Layers, ListChecks, Sparkles, Tv } from "lucide-react";
 import { APPS_HUB_PATH } from "@/data/apps";
 import { isDemoUrl, setDemoUrl, subscribeDemo } from "@/lib/demo";
 import { signInWithGoogle, useAuthSession } from "@/lib/supabase/auth";
@@ -13,10 +13,13 @@ import { dayKey } from "@htracker/lib/dates";
 import { Deck } from "@watch/components/Deck";
 import { History } from "@watch/components/History";
 import { LastAnswerBar } from "@watch/components/LastAnswerBar";
+import { Lists } from "@watch/components/Lists";
+import { NewFilms } from "@watch/components/NewFilms";
 import { Saved } from "@watch/components/Saved";
 import { TitleDialog, type Opened } from "@watch/components/TitleDialog";
 import { Tonight } from "@watch/components/Tonight";
 import type { Title } from "@watch/lib/types";
+import { useCatalog } from "@watch/lib/useCatalog";
 import { useWatchLog } from "@watch/lib/useWatchLog";
 
 const APP_PATH = "/watch/";
@@ -25,6 +28,8 @@ type Status = "boot" | "setup" | "guest" | "blocked" | "ready" | "error";
 
 const VIEWS = [
   { id: "tonight", label: "For you", Icon: Sparkles },
+  { id: "new", label: "New", Icon: Tv },
+  { id: "lists", label: "Lists", Icon: ListChecks },
   { id: "deck", label: "Seen it?", Icon: Layers },
   { id: "saved", label: "Saved", Icon: Bookmark },
   { id: "history", label: "History", Icon: HistoryIcon },
@@ -175,6 +180,7 @@ function WatchBoard({ supabase, userId, email, onExit }: { supabase: SupabaseCli
   const scene = useDeferredValue(view);
   const [opened, setOpened] = useState<Opened | null>(null);
   const log = useWatchLog(supabase, userId, today);
+  const catalog = useCatalog(supabase, today);
 
   useEffect(() => {
     const timer = setInterval(() => setToday(dayKey()), 60_000);
@@ -237,6 +243,10 @@ function WatchBoard({ supabase, userId, email, onExit }: { supabase: SupabaseCli
                 onOpen={open}
                 onQuiz={() => go("deck")}
               />
+            ) : scene === "new" ? (
+              <NewFilms log={log} catalog={catalog} onOpen={open} />
+            ) : scene === "lists" ? (
+              <Lists log={log} catalog={catalog} onOpen={open} />
             ) : scene === "deck" ? (
               <Deck log={log} paused={opened !== null} />
             ) : scene === "saved" ? (

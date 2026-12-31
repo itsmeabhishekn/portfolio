@@ -36,10 +36,17 @@ export type TitleDetails = {
   trailer: string | null;
   director: string | null;
   cast: string[];
+  /** Subscription and free services that have it in India. Missing when it was not asked for. */
+  services?: Service[];
 };
 
-/** One TMDB discover call: well-known titles in a language. */
-export type BrowseQuery = { media: Media; lang: string; page: number; since?: string; genres?: number[] };
+/** A streaming service. `logo` is a TMDB image path. */
+export type Service = { name: string; logo: string | null };
+/** A recent film that can be streamed. `since` is the day it came to streaming, when TMDB knows it. */
+export type NewFilm = { title: Title; since: string | null; services: Service[] };
+
+/** One TMDB discover call: the best-known titles, or with `minVotes` the best rated ones that have that many votes. */
+export type BrowseQuery = { media: Media; lang?: string; page: number; since?: string; genres?: number[]; minVotes?: number };
 
 /** `memory`: how well it is remembered, 1 (barely) to 5 (every scene). Missing until the slider is used. */
 export type Viewing = { on: string; about: boolean; memory?: number };

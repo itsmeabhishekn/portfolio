@@ -1,5 +1,5 @@
 import { addMonths, addToPool, titleKey, type Pool } from "@watch/lib/engine";
-import type { Entry, Media, Rating, Relation, Title, TitleDetails } from "@watch/lib/types";
+import type { BrowseQuery, Entry, Media, NewFilm, Rating, Relation, Title, TitleDetails } from "@watch/lib/types";
 
 /* Sample data for ?demo=1. The short numbers only tie the lists below together; votes and scores are rough. */
 
@@ -125,3 +125,29 @@ export function demoDetails(title: Title): TitleDetails {
     .map((t) => ({ relation: "similar" as const, title: t }));
   return { title, related: [...near, ...alike].slice(0, 8), trailer: null, director: null, cast: [] };
 }
+
+/** Not really new, and the services are examples: the demo has no live data. */
+const NEW: [row: number, service: string, daysAgo: number][] = [
+  [2, "Service A", 4],
+  [15, "Service B", 19],
+  [17, "Service A", 33],
+  [18, "Service C", 8],
+  [19, "Service B", 27],
+  [24, "Service A", 12],
+  [7, "Service C", 40],
+  [23, "Service A", 6],
+  [21, "Service B", 22],
+];
+
+export function demoNewFilms(lang: string, today: string): NewFilm[] {
+  return NEW.flatMap(([row, name, daysAgo]) => {
+    const title = TITLES.get(row)!;
+    const since = new Date(Date.parse(today) - daysAgo * 86_400_000).toISOString().slice(0, 10);
+    return title.lang === lang ? [{ title, since, services: [{ name, logo: null }] }] : [];
+  });
+}
+
+export const demoBest = ({ lang, genres = [] }: Pick<BrowseQuery, "lang" | "genres">): Title[] =>
+  [...TITLES.values()]
+    .filter((t) => t.media === "movie" && (!lang || t.lang === lang) && genres.every((g) => t.genres.includes(g)))
+    .sort((a, b) => b.score - a.score);

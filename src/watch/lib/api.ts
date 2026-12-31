@@ -1,5 +1,5 @@
 import { FunctionsFetchError, FunctionsHttpError, type SupabaseClient } from "@supabase/supabase-js";
-import { ENTRY_COLUMNS, type BrowseQuery, type Entry, type Media, type Title, type TitleDetails } from "@watch/lib/types";
+import { ENTRY_COLUMNS, type BrowseQuery, type Entry, type Media, type NewFilm, type Title, type TitleDetails } from "@watch/lib/types";
 
 const PAGE = 1000;
 
@@ -24,6 +24,14 @@ export const browseTitles = async (supabase: SupabaseClient, queries: BrowseQuer
 
 export const loadDetails = async (supabase: SupabaseClient, items: { media: Media; id: number }[]) =>
   (await call<{ details: TitleDetails[] }>(supabase, { action: "details", items })).details;
+
+/** Films by TMDB id, at most 25 at a time. */
+export const loadFilms = async (supabase: SupabaseClient, ids: number[]) =>
+  (await call<{ titles: Title[] }>(supabase, { action: "films", ids })).titles;
+
+/** Recent films in a language that can be streamed in India. */
+export const loadNewFilms = async (supabase: SupabaseClient, lang: string) =>
+  (await call<{ films: NewFilm[] }>(supabase, { action: "new", lang })).films;
 
 /** Every entry; Supabase returns at most 1000 rows at a time. */
 export async function loadEntries(supabase: SupabaseClient, userId: string): Promise<Entry[]> {

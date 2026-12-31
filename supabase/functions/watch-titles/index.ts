@@ -3,10 +3,12 @@
 // The site is a static export, so it cannot hold the TMDB key. This function
 // checks the caller is signed in and invited, then answers one of:
 //   {"action": "search", "query": "drishyam"}                          -> {titles}
-//   {"action": "browse", "queries": [{media, lang, page, since?, genres?}]} -> {titles}
+//   {"action": "browse", "queries": [{media, lang, page, ...}]}            -> {titles}
 //   {"action": "details", "items": [{media, id}]}                       -> {details, failed}
+//   {"action": "films", "ids": [27205]}                                 -> {titles}
+//   {"action": "new", "lang": "ml"}                                     -> {films}
 //
-// Nothing about the person is sent to TMDB: only title, language and people ids.
+// Nothing about the person is sent to TMDB: only title, language and people ids, and the country India.
 //
 // Secrets (supabase secrets set ...):
 //   TMDB_API_KEY      either kind from themoviedb.org/settings/api: "API Key" or "Read Access Token"
@@ -14,16 +16,21 @@
 // SUPABASE_URL and SUPABASE_ANON_KEY are provided by Supabase.
 
 import { createClient } from "@supabase/supabase-js";
-import type { BrowseQuery, Media, Title, TitleDetails } from "@watch/lib/types";
+import type { BrowseQuery, Media, NewFilm, Title, TitleDetails } from "@watch/lib/types";
 import { edgeTelemetry } from "../_shared/telemetry.ts";
-import { keyPeople, mergeRelated, toDetailedTitle, toExtras, toTitles } from "./tmdb.ts";
+import { keyPeople, mergeRelated, REGION, toDetailedTitle, toExtras, toNewFilm, toTitle, toTitles } from "./tmdb.ts";
 
 const telemetry = edgeTelemetry("watch-titles");
 
 const MAX_ITEMS = 10;
+const MAX_FILMS = 25;
+/** How far back "new" goes: Indian films reach streaming one to three months after cinemas. */
+const NEW_DAYS = 180;
+const NEW_FILMS = 18;
 const TIMEOUT_MS = 8_000;
 /** Without this, TMDB leaves out trailers that are not in English. */
 const VIDEO_LANGUAGES = "en,hi,ml,ta,te,kn,bn,mr,ko,ja,zh,es,fr,de,it,tr,null";
+const LANG = /^[a-z]{2}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 class TmdbError extends Error {
@@ -66,12 +73,13 @@ async function search(query: string): Promise<Title[]> {
   return toTitles(found.results);
 }
 
-async function browse({ media, lang, page, since, genres }: BrowseQuery): Promise<Title[]> {
+async function browse({ media, lang, page, since, genres, minVotes }: BrowseQuery): Promise<Title[]> {
   const found = await tmdb(`/discover/${media}`, {
-    with_original_language: lang,
     page,
     include_adult: "false",
-    sort_by: "vote_count.desc",
+    sort_by: minVotes ? "vote_average.desc" : "vote_count.desc",
+    ...(minVotes ? { "vote_count.gte": minVotes } : {}),
+    ...(lang ? { with_original_language: lang } : {}),
     // Joined with commas, TMDB wants all of them.
     ...(genres ? { with_genres: genres.join(",") } : {}),
     ...(since ? { [media === "movie" ? "primary_release_date.gte" : "first_air_date.gte"]: since } : {}),
@@ -81,7 +89,7 @@ async function browse({ media, lang, page, since, genres }: BrowseQuery): Promis
 
 async function details(media: Media, id: number, today: string): Promise<TitleDetails> {
   const raw = await tmdb(`/${media}/${id}`, {
-    append_to_response: "recommendations,similar,credits,videos",
+    append_to_response: "recommendations,similar,credits,videos,watch/providers",
     include_video_language: VIDEO_LANGUAGES,
   });
   const title = toDetailedTitle(raw, media, today);
@@ -110,14 +118,47 @@ async function details(media: Media, id: number, today: string): Promise<TitleDe
   };
 }
 
+/** What succeeded. One title TMDB has removed must not hide the others, but if all failed, say so. */
+async function settle<T>(work: Promise<T>[]): Promise<T[]> {
+  const results = await Promise.allSettled(work);
+  const done = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  const firstError = results.find((r) => r.status === "rejected");
+  if (done.length === 0 && firstError) throw firstError.reason;
+  return done;
+}
+
+const films = async (ids: number[]): Promise<Title[]> =>
+  (await settle(ids.map((id) => tmdb(`/movie/${id}`)))).flatMap((raw) => toTitle(raw, "movie") ?? []);
+
+/** The most popular recent films in a language that can be streamed, newest first. */
+async function newFilms(lang: string, today: string): Promise<NewFilm[]> {
+  const from = new Date(Date.parse(today) - NEW_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const found = await tmdb("/discover/movie", {
+    with_original_language: lang,
+    watch_region: REGION,
+    with_watch_monetization_types: "flatrate|free|ads",
+    "primary_release_date.gte": from,
+    "primary_release_date.lte": today,
+    include_adult: "false",
+    sort_by: "popularity.desc",
+  });
+  const ids: number[] = toTitles(found.results, "movie").slice(0, NEW_FILMS).map((t) => t.id);
+  const raws = await settle(ids.map((id) => tmdb(`/movie/${id}`, { append_to_response: "watch/providers,release_dates" })));
+  const day = (f: NewFilm) => f.since ?? f.title.released;
+  return raws.flatMap((raw) => toNewFilm(raw, today) ?? []).sort((a, b) => day(b).localeCompare(day(a)));
+}
+
 const isMedia = (value: unknown): value is Media => value === "movie" || value === "tv";
 
+const isId = (id: unknown): id is number => Number.isInteger(id) && (id as number) > 0;
+
 // deno-lint-ignore no-explicit-any
-const isItem = (item: any) => isMedia(item?.media) && Number.isInteger(item.id) && item.id > 0;
+const isItem = (item: any) => isMedia(item?.media) && isId(item.id);
 
 // deno-lint-ignore no-explicit-any
 const isBrowse = (q: any) =>
-  isMedia(q?.media) && /^[a-z]{2}$/.test(q.lang) && Number.isInteger(q.page) && q.page >= 1 && q.page <= 500 &&
+  isMedia(q?.media) && (q.lang === undefined || LANG.test(q.lang)) &&
+  (q.minVotes === undefined || (Number.isInteger(q.minVotes) && q.minVotes > 0)) && Number.isInteger(q.page) && q.page >= 1 && q.page <= 500 &&
   (q.since === undefined || DATE.test(q.since)) &&
   (q.genres === undefined || (Array.isArray(q.genres) && q.genres.length > 0 && q.genres.length <= 5 && q.genres.every(Number.isInteger)));
 
@@ -158,6 +199,11 @@ Deno.serve(telemetry.serve(async (req) => {
     if (body?.action === "search" && typeof body.query === "string" && body.query.trim()) {
       return reply(200, { titles: await search(body.query.trim().slice(0, 100)) });
     }
+    const today = new Date().toISOString().slice(0, 10);
+    if (body?.action === "new" && LANG.test(body.lang)) return reply(200, { films: await newFilms(body.lang, today) });
+    if (body?.action === "films" && Array.isArray(body.ids) && body.ids.length > 0 && body.ids.length <= MAX_FILMS && body.ids.every(isId)) {
+      return reply(200, { titles: await films(body.ids) });
+    }
     const list = body?.action === "browse" ? body.queries : body?.action === "details" ? body.items : null;
     if (!Array.isArray(list) || list.length === 0 || list.length > MAX_ITEMS) return reply(400, { error: "Bad request." });
 
@@ -167,13 +213,8 @@ Deno.serve(telemetry.serve(async (req) => {
     }
 
     if (!list.every(isItem)) return reply(400, { error: "Bad request." });
-    const today = new Date().toISOString().slice(0, 10);
-    const results = await Promise.allSettled(list.map((item) => details(item.media, item.id, today)));
-    const done = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
-    // One title TMDB has removed must not hide the others.
-    const firstError = results.find((r) => r.status === "rejected");
-    if (done.length === 0 && firstError) throw firstError.reason;
-    return reply(200, { details: done, failed: results.length - done.length });
+    const done = await settle(list.map((item) => details(item.media, item.id, today)));
+    return reply(200, { details: done, failed: list.length - done.length });
   } catch (error) {
     telemetry.log("error", (error as Error).message, { event: "tmdb", outcome: "failed" });
     if (error instanceof TmdbError && error.status === 401) return reply(502, { error: "TMDB refused the key. Check TMDB_API_KEY." });

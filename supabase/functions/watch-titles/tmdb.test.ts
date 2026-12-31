@@ -1,7 +1,7 @@
 // node --test supabase/functions/watch-titles/tmdb.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keyPeople, mergeRelated, toDetailedTitle, toExtras, toTitle, toTitles } from "./tmdb.ts";
+import { keyPeople, mergeRelated, toDetailedTitle, toExtras, toNewFilm, toServices, toTitle, toTitles } from "./tmdb.ts";
 
 const film = (id: number, over = {}) => ({ id, title: `F${id}`, release_date: "2020-01-01", genre_ids: [18], original_language: "ml", ...over });
 
@@ -36,11 +36,26 @@ test("prefers an official trailer, and copes with none", () => {
   const results = [video("teaser1", "Teaser", true), video("vimeo01", "Trailer", true, "Vimeo"), video("fanmade", "Trailer"), video("officia", "Trailer", true)];
   assert.equal(toExtras({ videos: { results } }).trailer, "officia");
   assert.equal(toExtras({ videos: { results: [video("clip001", "Clip", true)] } }).trailer, null);
-  assert.deepEqual(toExtras({ created_by: [{ name: "V" }] }), { trailer: null, director: "V", cast: [] });
+  assert.deepEqual(toExtras({ created_by: [{ name: "V" }] }), { trailer: null, director: "V", cast: [], services: [] });
 });
 
 test("finds the director and the lead", () => {
   const credits = { crew: [{ id: 5, job: "Editor" }, { id: 6, job: "Director" }], cast: [{ id: 7 }, { id: 8 }] };
   assert.deepEqual(keyPeople({ credits }), { director: 6, lead: 7 });
   assert.deepEqual(keyPeople({}), { director: null, lead: null });
+});
+
+const streaming = (over = {}) => ({ "watch/providers": { results: { IN: { flatrate: [{ provider_name: "Netflix", logo_path: "/n.jpg" }, { provider_name: "Netflix basic with Ads" }], rent: [{ provider_name: "Shop" }], ...over } } } });
+
+test("services: India only, no rentals, and each service once", () => {
+  assert.deepEqual(toServices(film(1, streaming({ ads: [{ provider_name: "Sun Nxt Amazon Channel" }] }))), [{ name: "Netflix", logo: "/n.jpg" }, { name: "Sun Nxt", logo: null }]);
+  assert.deepEqual(toServices({ "watch/providers": { results: { US: { flatrate: [{ provider_name: "Hulu" }] } } } }), []);
+});
+
+test("a new film needs a service, and only a past streaming date in India counts", () => {
+  const dates = (...release_dates: { type: number; release_date: string }[]) => ({ release_dates: { results: [{ iso_3166_1: "IN", release_dates }] } });
+  const since = (over: object) => toNewFilm(film(1, { ...streaming(), ...over }), "2026-12-29")?.since;
+  assert.equal(toNewFilm(film(1), "2026-12-29"), null);
+  assert.equal(since(dates({ type: 3, release_date: "2026-10-01T00:00:00Z" }, { type: 4, release_date: "2026-11-20T00:00:00Z" })), "2026-11-20");
+  assert.equal(since(dates({ type: 4, release_date: "2027-02-01T00:00:00Z" })), null);
 });

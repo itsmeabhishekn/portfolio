@@ -1093,6 +1093,12 @@ img.wt-poster.is-ready {
   --r: 18deg;
 }
 
+.to-pass {
+  --x: 0;
+  --y: 110vh;
+  --r: 0deg;
+}
+
 .to-skip {
   --x: -70vw;
   --y: 70vh;

@@ -23,17 +23,15 @@ const SCALE: { value: Answer; label: string; Icon: LucideIcon }[] = [
   { value: "disliked", label: "Disliked", Icon: ThumbsDown },
 ];
 /** What the card says as it leaves. */
-const STAMPS: Record<Answer, string> = { loved: "Loved", liked: "Liked", okay: "Okay", disliked: "Disliked", unseen: "Not seen", want: "Saved", skip: "Not for me" };
-/** The number keys, in this order; the one after them skips. */
-const KEYS: Answer[] = ["loved", "liked", "okay", "disliked", "unseen", "want", "skip"];
-const SKIP_KEY = String(KEYS.length + 1);
+const STAMPS: Record<Answer, string> = { loved: "Loved", liked: "Liked", okay: "Okay", disliked: "Disliked", unseen: "Not seen", want: "Saved", skip: "Not for me", pass: "Skipped" };
+/** The number keys, in this order. */
+const KEYS: Answer[] = ["loved", "liked", "okay", "disliked", "unseen", "want", "skip", "pass"];
 
 type Leaving = { id: number; title: Title; value: Answer; from: number };
 
 /** "Have you seen this?" as a deck of cards. Swipe right for liked, left for not seen, or use the buttons. */
 export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; onOpen: (title: Title) => void }) {
-  const { entries, pool: all, passed, fetching, poolError, canFetch, fetchMore } = log;
-  const pool = useMemo(() => (passed.size ? new Map([...all].filter(([key]) => !passed.has(key))) : all), [all, passed]);
+  const { entries, pool, fetching, poolError, canFetch, fetchMore } = log;
   const questions = useMemo(() => nextQuestions(pool, [...entries.values()], LOW), [entries, pool]);
 
   // Keep the open card while new titles arrive, so a tap never lands on another film.
@@ -94,13 +92,6 @@ export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; 
     log.answer(title, value);
   }
 
-  /** No answer: the next card, and this one another day. */
-  function skip() {
-    if (!title) return;
-    setDrag(0, false);
-    log.pass(titleKey(title));
-  }
-
   function release(event: PointerEvent) {
     if (drag.current?.id !== event.pointerId) return;
     const { dx } = drag.current;
@@ -115,12 +106,8 @@ export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (paused || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if ((event.target as HTMLElement).closest("input, select, textarea")) return;
-    if (event.key === SKIP_KEY || event.key === "ArrowDown") {
-      event.preventDefault();
-      skip();
-      return;
-    }
-    const value = event.key === "ArrowRight" ? "liked" : event.key === "ArrowLeft" ? "unseen" : KEYS[Number(event.key) - 1];
+    const arrows: Record<string, Answer> = { ArrowRight: "liked", ArrowLeft: "unseen", ArrowDown: "pass" };
+    const value = arrows[event.key] ?? KEYS[Number(event.key) - 1];
     if (!value) return;
     event.preventDefault();
     give(value);
@@ -224,7 +211,7 @@ export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; 
               {keyOf("unseen")}
             </button>
             <div className="wt-quiet">
-              <button type="button" className="wt-link is-pass" onClick={skip}>
+              <button type="button" className="wt-link is-pass" onClick={() => give("pass")}>
                 Skip
               </button>
               <button type="button" className="wt-link is-skip" onClick={() => give("skip")}>

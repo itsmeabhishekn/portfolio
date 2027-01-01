@@ -60,6 +60,7 @@ export type Entry = {
   viewings: Viewing[];
   seasons_seen: number | null;
   snoozed_until: string | null;
+  /** Seen: no rewatches or new seasons. Not seen: the question was skipped. */
   muted: boolean;
   picked_at: string | null;
   meta: Title;

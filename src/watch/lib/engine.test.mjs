@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  addMonths, addToPool, buildRows, buildTaste, dueRewatches, isCrimeThriller, newSeasons, nextBrowse, nextQuestions, pickSeeds, reasonsFor, recommend, slideshow, staleEntries, withoutGuess,
+  addMonths, addToPool, buildRows, buildTaste, dueRewatches, isCrimeThriller, newSeasons, nextBrowse, nextQuestions, pickSeeds, reasonsFor, recommend, slideshow, staleEntries, wasSkipped, withoutGuess,
 } from "./engine.ts";
 
 const TODAY = "2026-12-29";
@@ -182,4 +182,15 @@ test("okay: counts as seen, and neither for nor against a genre", () => {
   assert.equal(taste.genres.get(27), 0);
   assert.deepEqual(reasonsFor({ ...okay[0].meta, id: 50, genres: [27] }, okay, { 27: "Horror" }), []);
   assert.deepEqual(pickSeeds(okay, new Set(), 5, () => 0.5), []);
+});
+
+test("nothing answered or skipped is asked again", () => {
+  const pool = addToPool(new Map(), [1, 2, 3, 4, 5].map((id) => title(id)));
+  const skipped = entry(4, null, { muted: true });
+  const entries = [entry(1, "okay"), entry(2, null), entry(3, null, { state: "skip" }), skipped];
+  assert.deepEqual(ids(nextQuestions(pool, entries, 9)), [5]);
+  // A skip is no answer: it does not count against the language, and the film can still be suggested.
+  assert.ok(wasSkipped(skipped) && !wasSkipped(entries[1]));
+  assert.equal(buildTaste([skipped]).langSeen.size, 0);
+  assert.deepEqual(ids(recommend(pool, entries, {}, 9)).toSorted(), [2, 4, 5]);
 });

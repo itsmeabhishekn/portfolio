@@ -19,7 +19,8 @@ import { isWanted } from "@watch/lib/unwanted";
 
 const SEEDS_PER_ROUND = 8;
 
-export type Answer = Rating | "want" | "unseen" | "skip";
+/** "pass" is the Skip button: no answer, but the question is not asked again. */
+export type Answer = Rating | "want" | "unseen" | "skip" | "pass";
 /** The last answer, so it can be corrected or undone. `before` is null for a new title. */
 export type LastAnswer = { key: string; before: Entry | null };
 
@@ -48,9 +49,6 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
     () => new Map(demo ? demoEntries(today).map((e) => [entryKey(e), e]) : []),
   );
   const [pool, setPool] = useState<Pool>(() => (demo ? new Map([...demoPool()].filter(([, i]) => isWanted(i.title))) : new Map()));
-  /** Questions passed over with Skip. Only for this visit, so they come back another day. */
-  const [passed, setPassed] = useState<ReadonlySet<string>>(new Set());
-  const pass = useCallback((key: string) => setPassed((all) => new Set([...all, key])), []);
   const [loaded, setLoaded] = useState(demo);
   /** Suggestions: "loading" until the first round is in, so they do not jump about. */
   const [fetching, setFetching] = useState(false);
@@ -211,8 +209,12 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
     (title: Title, value: Answer, viewing?: Viewing) => {
       const key = titleKey(title);
       const before = latest.current.get(key) ?? null;
-      const entry = before ?? blank(title);
-      if (value === "want" || value === "unseen" || value === "skip") {
+      const old = before ?? blank(title);
+      // On a title that is not seen, `muted` only says that it was skipped. Any answer ends that.
+      const entry = old.state === "seen" ? old : { ...old, muted: false };
+      if (value === "pass") {
+        put(key, { ...entry, state: "unseen", rating: null, viewings: [], seasons_seen: null, picked_at: null, muted: true });
+      } else if (value === "want" || value === "unseen" || value === "skip") {
         put(key, { ...entry, state: value, rating: null, viewings: [], seasons_seen: null, picked_at: null });
       } else {
         // Without a date given, none is stored.
@@ -248,7 +250,7 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
       const key = titleKey(title);
       const before = latest.current.get(key) ?? null;
       const entry = before ?? blank(title);
-      put(key, { ...entry, state: entry.state === "seen" ? "seen" : "want", picked_at: new Date().toISOString() });
+      put(key, { ...entry, ...(entry.state === "seen" ? {} : { state: "want", muted: false }), picked_at: new Date().toISOString() });
       setLast({ key, before });
     },
     [put],
@@ -279,8 +281,6 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
     message,
     poolError,
     last,
-    passed,
-    pass,
     setMessage,
     clearLast: () => setLast(null),
     fetchMore,

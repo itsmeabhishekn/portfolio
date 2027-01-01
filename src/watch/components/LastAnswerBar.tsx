@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from "react";
 import { X } from "lucide-react";
 import { SeasonSelect } from "@watch/components/Editor";
+import { wasSkipped } from "@watch/lib/engine";
 import type { Entry } from "@watch/lib/types";
 import type { WatchLog } from "@watch/lib/useWatchLog";
 
@@ -11,6 +12,7 @@ function savedAs(entry: Entry | undefined): string {
   if (entry.picked_at) return "On your list. You’ll be asked how it was";
   if (entry.state === "want") return "Saved for later";
   if (entry.state === "skip") return "Won’t be suggested";
+  if (wasSkipped(entry)) return "Skipped. Won’t be asked again";
   if (entry.state === "unseen") return "Marked as not seen";
   return { loved: "Loved it", liked: "Liked it", okay: "It was okay", disliked: "Didn’t like it" }[entry.rating ?? "liked"];
 }

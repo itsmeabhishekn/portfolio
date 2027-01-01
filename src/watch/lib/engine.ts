@@ -75,6 +75,9 @@ const FAVOURITE_BONUS = 0.4;
 
 const RATING_WEIGHT: Record<Rating, number> = { loved: 1, liked: 0.5, okay: 0, disliked: -0.8 };
 
+/** Passed over with Skip: it says nothing about the title, except not to ask again. */
+export const wasSkipped = (entry: Entry) => entry.state === "unseen" && entry.muted;
+
 export const enjoyed = (entry: Entry) => entry.rating === "loved" || entry.rating === "liked";
 const LINK_WEIGHT: Record<Relation, number> = { series: 1, director: 0.7, similar: 0.6, cast: 0.4 };
 
@@ -97,7 +100,7 @@ export function buildTaste(entries: Entry[]): Taste {
     map.set(key, [sum + value, n + 1]);
   };
   for (const entry of entries) {
-    add(asked, entry.meta.lang, entry.state === "seen" ? 1 : 0);
+    if (!wasSkipped(entry)) add(asked, entry.meta.lang, entry.state === "seen" ? 1 : 0);
     if (entry.state !== "seen" || !entry.rating) continue;
     seen.set(entryKey(entry), entry);
     add(langs, entry.meta.lang, RATING_WEIGHT[entry.rating]);

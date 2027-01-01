@@ -48,7 +48,8 @@ export type NewFilm = { title: Title; since: string | null; services: Service[] 
 /** One TMDB discover call: the best-known titles, or with `minVotes` the best rated ones that have that many votes. */
 export type BrowseQuery = { media: Media; lang?: string; page: number; since?: string; genres?: number[]; minVotes?: number };
 
-/** `memory`: how well it is remembered, 1 (barely) to 5 (every scene). Missing until the slider is used. */
+/** `on`: the day, or "" when only the memory score was given.
+ * `memory`: how well it is remembered, 1 (barely) to 5 (every scene). Missing until the slider is used. */
 export type Viewing = { on: string; about: boolean; memory?: number };
 
 export type Entry = {

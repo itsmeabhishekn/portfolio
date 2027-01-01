@@ -6,7 +6,13 @@ import { entryKey } from "@watch/lib/engine";
 import type { Entry, Viewing } from "@watch/lib/types";
 import type { WatchLog } from "@watch/lib/useWatchLog";
 
-export const dateText = (v: Viewing) =>
+/** "Watched around 2019", "Watched 3 May 2024", or "No date". */
+export const watchedText = (v: Viewing | null) =>
+  !v?.on
+    ? "No date"
+    : `Watched ${dateText(v)}`;
+
+const dateText = (v: Viewing) =>
   v.about
     ? `around ${v.on.slice(0, 4)}`
     : new Date(`${v.on}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -22,12 +28,12 @@ export function EntryEditor({ entry, log, today, onRemoved }: { entry: Entry; lo
       <ul className="wt-viewings">
         {entry.viewings.map((v, i) => (
           <li key={`${v.on}-${i}`}>
-            Watched {dateText(v)}
+            {watchedText(v)}
             {entry.viewings.length > 1 ? (
               <button
                 type="button"
                 className="wt-link"
-                aria-label={`Remove the viewing ${dateText(v)}`}
+                aria-label={`Remove: ${watchedText(v)}`}
                 onClick={() => log.change(key, { viewings: entry.viewings.filter((_, at) => at !== i) })}
               >
                 Remove
@@ -37,6 +43,7 @@ export function EntryEditor({ entry, log, today, onRemoved }: { entry: Entry; lo
         ))}
       </ul>
       <WatchSliders entry={entry} log={log} today={today} />
+      <p className="wt-facts">Set both to have it suggested for a rewatch.</p>
       <div className="wt-actions">
         <label>
           Date <input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} />
@@ -49,9 +56,9 @@ export function EntryEditor({ entry, log, today, onRemoved }: { entry: Entry; lo
         >
           Watched it again
         </button>
-        {entry.viewings.length === 1 ? (
+        {entry.viewings.length <= 1 ? (
           <button type="button" className="wt-btn is-glass" disabled={badDay} onClick={() => log.change(key, { viewings: [{ ...entry.viewings[0], on: day, about: false }] })}>
-            Correct the date
+            {entry.viewings[0]?.on ? "Correct the date" : "Set the date"}
           </button>
         ) : null}
         <SeasonSelect entry={entry} log={log} />

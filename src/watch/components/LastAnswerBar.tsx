@@ -18,6 +18,8 @@ function savedAs(entry: Entry | undefined): string {
 
 const TICK_MS = 200;
 const EXIT_MS = 220;
+/** Long enough to read what was chosen. */
+const DONE_MS = 800;
 const SWIPE_PX = 36;
 const TAP_PX = 10;
 
@@ -32,15 +34,17 @@ export function LastAnswerBar({ log, today }: { log: WatchLog; today: string }) 
 
 function Bar({ log, last, entry, today }: { log: WatchLog; last: NonNullable<WatchLog["last"]>; entry: Entry | undefined; today: string }) {
   const name = (entry ?? last.before)?.meta.title;
-  const isNew = entry?.state === "seen" && !entry.picked_at && entry.viewings.length === 1;
+  const isNew = entry?.state === "seen" && !entry.picked_at && entry.viewings.length <= 1;
   const seasons = isNew && entry.media === "tv" && (entry.meta.seasons ?? 0) > 1;
   const [more, setMore] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
-  // Time left. Each change to a slider starts it again, so the second one can still be reached.
+  // Time left. A change to one slider starts it again, so the other can still be reached. With both set, it is done.
   const viewing = isNew ? entry.viewings[0] : undefined;
   const answers = `${viewing?.on} ${viewing?.memory} ${entry?.seasons_seen}`;
-  const stay = isNew ? 5000 : 2500;
+  const [first] = useState(answers);
+  const done = Boolean(viewing?.on && viewing.memory && answers !== first);
+  const stay = !isNew ? 2500 : done ? DONE_MS : 5000;
 
   const bar = useRef<HTMLElement>(null);
   const fill = useRef<HTMLSpanElement>(null);
@@ -60,14 +64,14 @@ function Bar({ log, last, entry, today }: { log: WatchLog; last: NonNullable<Wat
       const el = bar.current;
       if (!el) return;
       // It waits while it is in use: a finger or mouse on it, keyboard focus in it, or its list open.
-      const inUse = pressed.current || el.matches(":has(:focus-visible, select:focus)") || (matchMedia("(hover: hover)").matches && el.matches(":hover"));
+      const inUse = pressed.current || el.matches(":has(:focus-visible, select:focus)") || (!done && matchMedia("(hover: hover)").matches && el.matches(":hover"));
       if (inUse) left = stay;
       else if (!document.hidden) left -= TICK_MS;
       fill.current?.style.setProperty("transform", `scaleX(${Math.max(0, left / stay)})`);
       if (left <= 0) setLeaving(true);
     }, TICK_MS);
     return () => clearInterval(timer);
-  }, [answers, more, stay]);
+  }, [answers, done, more, stay]);
 
   // A tap anywhere else dismisses it, and still does what it was for. A scroll or a swipe does not count.
   // Not "click": iOS does not send that for taps on plain parts of the page.

@@ -44,21 +44,25 @@ function StepSlider({ label, steps, value, onCommit }: { label: string; steps: r
   );
 }
 
-/** How long ago a title was seen, and how well it is remembered. Both belong to its latest viewing. */
+const UNSET = "Not set";
+
+/** How long ago a title was seen, and how well it is remembered. Both belong to its latest viewing. Untouched, they store nothing. */
 export function WatchSliders({ entry, log, today }: { entry: Entry; log: WatchLog; today: string }) {
-  const last = entry.viewings.at(-1);
-  if (!last) return null;
+  const last: Viewing = entry.viewings.at(-1) ?? { on: "", about: true };
   const when = whenSteps(entry.meta, today);
-  const save = (patch: Partial<Viewing>) => log.change(entryKey(entry), { viewings: [...entry.viewings.slice(0, -1), { ...last, ...patch }] });
+  const save = (patch: Partial<Viewing>) => {
+    const next = { ...last, ...patch };
+    log.change(entryKey(entry), { viewings: [...entry.viewings.slice(0, -1), ...(next.on || next.memory ? [next] : [])] });
+  };
   return (
     <div className="wt-sliders">
       {/* With several viewings, moving the last one could put them out of order. */}
-      {entry.viewings.length === 1 && when.length > 1 ? (
+      {entry.viewings.length <= 1 ? (
         <StepSlider
           label="When was it?"
-          steps={when.map((s) => s.label)}
-          value={whenStepOf(when, last.on, today)}
-          onCommit={(step) => save({ on: addMonths(today, -when[step].months), about: true })}
+          steps={[UNSET, ...when.map((s) => s.label)]}
+          value={last.on ? whenStepOf(when, last.on, today) + 1 : 0}
+          onCommit={(step) => save({ on: step ? addMonths(today, -when[step - 1].months) : "", about: true })}
         />
       ) : null}
       <StepSlider

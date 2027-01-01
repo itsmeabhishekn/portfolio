@@ -7,11 +7,11 @@ import { demoDetails, demoEntries, demoPool } from "@watch/lib/demo-data";
 import {
   addToPool,
   entryKey,
-  guessViewing,
   nextBrowse,
   pickSeeds,
   staleEntries,
   titleKey,
+  withoutGuess,
   type Pool,
 } from "@watch/lib/engine";
 import type { Entry, Rating, Title, TitleDetails, Viewing } from "@watch/lib/types";
@@ -77,7 +77,7 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
   const reload = useCallback(async () => {
     if (!supabase) return;
     const rows = await loadEntries(supabase, userId);
-    show(new Map(rows.map((e) => [entryKey(e), e])));
+    show(new Map(rows.map((e) => [entryKey(e), withoutGuess(e)])));
   }, [show, supabase, userId]);
 
   /** Shows the change at once, then saves it. A failed save is taken back, unless the title changed again since. */
@@ -206,7 +206,7 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
     [absorb, details, supabase],
   );
 
-  /** `viewing` is when it was watched; without it, a guess from the release date. */
+  /** `viewing` is when it was watched, if that is known. */
   const answer = useCallback(
     (title: Title, value: Answer, viewing?: Viewing) => {
       const key = titleKey(title);
@@ -215,11 +215,8 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
       if (value === "want" || value === "unseen" || value === "skip") {
         put(key, { ...entry, state: value, rating: null, viewings: [], seasons_seen: null, picked_at: null });
       } else {
-        const viewings = viewing
-          ? [...entry.viewings, viewing]
-          : entry.viewings.length
-            ? entry.viewings
-            : [guessViewing(title, today)];
+        // Without a date given, none is stored.
+        const viewings = viewing ? [...entry.viewings, viewing] : entry.viewings;
         put(key, {
           ...entry,
           state: "seen",
@@ -233,7 +230,7 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
       }
       setLast({ key, before });
     },
-    [learnFrom, put, today],
+    [learnFrom, put],
   );
 
   /** Any other change to a stored title. */

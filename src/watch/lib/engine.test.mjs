@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  addMonths, addToPool, buildRows, dueRewatches, guessViewing, newSeasons, nextBrowse, nextQuestions, recommend, slideshow, staleEntries,
-  isCrimeThriller, reasonsFor, whenSteps, whenStepOf,
+  addMonths, addToPool, buildRows, dueRewatches, newSeasons, nextBrowse, nextQuestions, recommend, slideshow, staleEntries,
+  isCrimeThriller, reasonsFor, whenSteps, whenStepOf, withoutGuess,
 } from "./engine.ts";
 
 const TODAY = "2026-12-29";
@@ -14,7 +14,7 @@ const title = (id, over = {}) => ({
 const entry = (id, rating, over = {}, meta = {}) => {
   const m = title(id, { media: over.media ?? "movie", ...meta });
   return {
-    media: m.media, tmdb_id: id, state: rating ? "seen" : "unseen", rating, viewings: rating ? [{ on: "2020-01-01", about: true }] : [],
+    media: m.media, tmdb_id: id, state: rating ? "seen" : "unseen", rating, viewings: rating ? [{ on: "2020-01-01", about: true, memory: 3 }] : [],
     seasons_seen: null, snoozed_until: null, muted: false, picked_at: null, meta: m, meta_at: "2026-12-28T00:00:00Z", ...over,
   };
 };
@@ -25,15 +25,24 @@ test("month arithmetic keeps to the end of short months", () => {
   assert.equal(addMonths("2026-01-31", -2), "2025-11-30");
 });
 
-test("guesses a viewing near release, within ten years and never in the future", () => {
-  assert.equal(guessViewing(title(1, { released: "2020-03-10" }), TODAY).on, "2020-09-10");
-  assert.equal(guessViewing(title(1, { released: "1972-03-14" }), TODAY).on, "2016-12-29");
-  assert.equal(guessViewing(title(1, { released: "2026-12-01" }), TODAY).on, TODAY);
-  assert.ok(guessViewing(title(1, { released: "" }), TODAY).on < TODAY);
+test("dates the app once guessed are dropped, chosen ones stay", () => {
+  const kept = (on, released, over = {}) => withoutGuess(entry(1, "loved", { viewings: [{ on, about: true, ...over }] }, { released })).viewings.length === 1;
+  assert.equal(kept("2020-09-10", "2020-03-10"), false, "six months after the release");
+  assert.equal(kept("2016-12-28", "1972-03-14"), false, "ten years before the answer");
+  assert.equal(kept("2016-12-28", "1972-03-14", { memory: 2 }), true);
+  assert.equal(kept("2016-12-28", "1972-03-14", { about: false }), true);
+  assert.equal(kept("2021-12-28", "1972-03-14"), true);
+  const later = entry(1, "loved", { viewings: [{ on: "2017-06-01", about: true }], meta_at: "2027-06-01T00:00:00Z" });
+  assert.equal(withoutGuess(later), later, "ten years, chosen after the app stopped guessing");
+});
+
+test("no rewatch without both a date and a memory score", () => {
+  const due = (v) => dueRewatches([entry(1, "loved", { viewings: v ? [{ about: true, ...v }] : [] })], TODAY).length;
+  assert.deepEqual([due(null), due({ on: "2015-01-01" }), due({ on: "", memory: 2 }), due({ on: "2015-01-01", memory: 2 })], [0, 0, 0, 1]);
 });
 
 test("rewatch: loved after 2 years, liked after 4, disliked never", () => {
-  const seen = (on) => ({ viewings: [{ on, about: false }] });
+  const seen = (on) => ({ viewings: [{ on, about: false, memory: 3 }] });
   const due = (rating, on, over) => dueRewatches([entry(1, rating, { ...seen(on), ...over })], TODAY).length === 1;
   assert.equal(due("loved", "2024-12-29"), true);
   assert.equal(due("loved", "2024-12-30"), false);
@@ -44,7 +53,7 @@ test("rewatch: loved after 2 years, liked after 4, disliked never", () => {
   assert.equal(due("loved", "2010-01-01", { snoozed_until: "2027-01-01" }), false);
   assert.equal(due("loved", "2010-01-01", { snoozed_until: TODAY }), true);
   assert.equal(
-    due("loved", "x", { viewings: [{ on: "2026-01-01", about: false }, { on: "2010-01-01", about: true }] }), false,
+    due("loved", "x", { viewings: [{ on: "2026-01-01", about: false, memory: 3 }, { on: "2010-01-01", about: true, memory: 3 }] }), false,
     "the latest viewing counts, whatever the order",
   );
 });
@@ -138,7 +147,7 @@ test("a rewatch comes sooner when barely remembered, later when every scene is",
   const due = (on, memory) => dueRewatches([entry(1, "loved", { viewings: [{ on, about: true, memory }] })], TODAY).length === 1;
   assert.equal(due("2025-12-29", 1), true);
   assert.equal(due("2025-12-29", 3), false);
-  assert.equal(due("2024-06-01", undefined), true);
+  assert.equal(due("2024-06-01", 3), true);
   assert.equal(due("2024-06-01", 5), false);
 });
 

@@ -110,7 +110,7 @@ export function demoEntries(today: string): Entry[] {
   return [
     ...SEEN.map(([id, rating, monthsAgo, seasons]): Entry => {
       const meta = TITLES.get(id)!;
-      const viewings = [{ on: addMonths(today, -monthsAgo), about: true }];
+      const viewings = [{ on: addMonths(today, -monthsAgo), about: true, memory: 3 }];
       return { ...base, media: meta.media, tmdb_id: meta.id, state: "seen", rating, viewings, seasons_seen: seasons ?? null, meta };
     }),
     { ...base, media: "movie", tmdb_id: TITLES.get(19)!.id, state: "want", rating: null, viewings: [], seasons_seen: null, meta: TITLES.get(19)! },

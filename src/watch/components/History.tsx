@@ -3,11 +3,14 @@
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Poster, RATINGS } from "@watch/components/art";
-import { dateText } from "@watch/components/Editor";
+import { watchedText } from "@watch/components/Editor";
 import { buildTaste, entryKey, lastViewing } from "@watch/lib/engine";
 import { GENRE_NAMES } from "@watch/lib/genres";
 import type { Entry, Title, Viewing } from "@watch/lib/types";
 import type { WatchLog } from "@watch/lib/useWatchLog";
+
+/** Titles without a date sort last. */
+const dayOf = (v: Viewing | null) => v?.on ?? "";
 
 export function History({ log, onOpen, onSearch }: { log: WatchLog; onOpen: (title: Title, note?: string) => void; onSearch: (query: string) => void }) {
   const [query, setQuery] = useState("");
@@ -15,14 +18,14 @@ export function History({ log, onOpen, onSearch }: { log: WatchLog; onOpen: (tit
   const text = query.trim().toLowerCase();
   const seen = useMemo(() => [...log.entries.values()].filter((e) => e.state === "seen"), [log.entries]);
   const years = useMemo(() => {
-    const groups = new Map<string, { entry: Entry; last: Viewing }[]>();
+    const groups = new Map<string, { entry: Entry; last: Viewing | null }[]>();
     const rows = seen.flatMap((entry) => {
       const last = lastViewing(entry);
-      return last && entry.meta.title.toLowerCase().includes(text) ? [{ entry, last }] : [];
+      return entry.meta.title.toLowerCase().includes(text) ? [{ entry, last }] : [];
     });
-    rows.sort((a, b) => b.last.on.localeCompare(a.last.on) || a.entry.meta.title.localeCompare(b.entry.meta.title));
+    rows.sort((a, b) => dayOf(b.last).localeCompare(dayOf(a.last)) || a.entry.meta.title.localeCompare(b.entry.meta.title));
     for (const row of rows) {
-      const year = row.last.on.slice(0, 4);
+      const year = dayOf(row.last).slice(0, 4);
       groups.set(year, [...(groups.get(year) ?? []), row]);
     }
     return [...groups];
@@ -82,7 +85,7 @@ export function History({ log, onOpen, onSearch }: { log: WatchLog; onOpen: (tit
       {years.map(([year, rows]) => (
         <section key={year} className="wt-year">
           <h2>
-            {year} <span>{rows.length}</span>
+            {year || "No date"} <span>{rows.length}</span>
           </h2>
           <ul className="wt-posters">
             {rows.map(({ entry, last }) => {
@@ -94,7 +97,7 @@ export function History({ log, onOpen, onSearch }: { log: WatchLog; onOpen: (tit
                     <button
                       type="button"
                       className="wt-tile-open"
-                      aria-label={`${entry.meta.title}. ${rating?.label}, watched ${dateText(last)}`}
+                      aria-label={`${entry.meta.title}. ${rating?.label}, ${watchedText(last)}`}
                       onClick={() => onOpen(entry.meta)}
                     >
                       <Poster title={entry.meta} />
@@ -106,7 +109,7 @@ export function History({ log, onOpen, onSearch }: { log: WatchLog; onOpen: (tit
                       <span className="wt-tile-info" aria-hidden="true">
                         <strong>{entry.meta.title}</strong>
                         <span>
-                          Watched {dateText(last)}
+                          {watchedText(last)}
                           {count > 1 ? `, ${count} times` : ""}
                         </span>
                       </span>

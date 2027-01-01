@@ -43,11 +43,20 @@ export function whenStepOf(steps: WhenStep[], on: string, today: string): number
 /** The stops of the "how well do you remember it?" slider. The first means not answered. */
 export const MEMORY_STEPS = ["Not set", "Barely", "Bits of it", "The main story", "Most of it", "Every scene"] as const;
 
-/** Most people see a title within months of release, but not decades ago for an old classic. */
-export function guessViewing(title: Title, today: string): Viewing {
-  const guess = title.released ? addMonths(title.released, 6) : addMonths(today, -24);
-  const oldest = addMonths(today, -120);
-  return { on: guess > today ? today : guess < oldest ? oldest : guess, about: true };
+/** When the app stopped guessing dates. */
+const GUESSED_UNTIL = Date.parse("2027-01-01T07:39:09Z");
+
+/**
+ * The app used to fill in a date when none was given: six months after the release, or ten years before the answer.
+ * Nobody chose those, so they are dropped. A viewing with a memory score was edited by hand and stays.
+ */
+export function withoutGuess(entry: Entry): Entry {
+  const [only] = entry.viewings;
+  if (entry.viewings.length !== 1 || !only.on || !only.about || only.memory || Date.parse(entry.meta_at) > GUESSED_UNTIL) return entry;
+  // The details are fetched right after an answer, so their date is the day of the answer, give or take a time zone.
+  const near = (day: string) => Math.abs(Date.parse(only.on) - Date.parse(day)) <= 86_400_000;
+  const guessed = (entry.meta.released && only.on === addMonths(entry.meta.released, 6)) || near(addMonths(entry.meta_at.slice(0, 10), -120));
+  return guessed ? { ...entry, viewings: [] } : entry;
 }
 
 export const lastViewing = (entry: Entry): Viewing | null =>
@@ -372,14 +381,14 @@ export function pickSeeds(entries: Entry[], loaded: ReadonlySet<string>, count: 
 export const REWATCH_YEARS = { loved: 2, liked: 4 } as const;
 
 /** Hardly remembered comes back in half the time; every scene still in mind, in half as much again. */
-function rewatchMonths(rating: keyof typeof REWATCH_YEARS, memory: number | undefined): number {
-  const pace = !memory ? 1 : memory <= 2 ? 0.5 : memory === 5 ? 1.5 : 1;
+function rewatchMonths(rating: keyof typeof REWATCH_YEARS, memory: number): number {
+  const pace = memory <= 2 ? 0.5 : memory === 5 ? 1.5 : 1;
   return REWATCH_YEARS[rating] * 12 * pace;
 }
 
 export type Rewatch = { entry: Entry; years: number };
 
-/** Titles due for another watch, the most overdue favourites first. */
+/** Titles due for another watch, the most overdue favourites first. Only those with both a date and a memory score. */
 export function dueRewatches(entries: Entry[], today: string): Rewatch[] {
   return entries
     .flatMap((entry) => {
@@ -388,7 +397,7 @@ export function dueRewatches(entries: Entry[], today: string): Rewatch[] {
       // A series left halfway is not a rewatch.
       if (hasNewSeason(entry)) return [];
       const last = lastViewing(entry);
-      if (!last) return [];
+      if (!last?.on || !last.memory) return [];
       const wait = rewatchMonths(entry.rating, last.memory);
       if (addMonths(last.on, wait) > today) return [];
       const years = yearsBetween(last.on, today);

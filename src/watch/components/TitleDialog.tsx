@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Bookmark, Clapperboard, Clock, Play, Star, X } from "lucide-react";
 import { Backdrop, factsOf, RatingButtons } from "@watch/components/art";
 import { EntryEditor } from "@watch/components/Editor";
 import { Reasons } from "@watch/components/Reasons";
 import { Tile } from "@watch/components/Row";
 import { addMonths, titleKey } from "@watch/lib/engine";
+import { tintOf } from "@watch/lib/tint";
 import type { Title, TitleDetails } from "@watch/lib/types";
 import type { WatchLog } from "@watch/lib/useWatchLog";
 
@@ -31,12 +32,22 @@ export function TitleDialog({
     const el = dialog.current;
     if (el && !el.open) el.showModal();
   }, []);
+  const { poster } = opened.title;
+  const [tint, setTint] = useState<string | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void (poster ? tintOf(poster) : Promise.resolve(null)).then((colour) => !gone && setTint(colour));
+    return () => {
+      gone = true;
+    };
+  }, [poster]);
   // Closing through the element gives focus back to the poster it came from.
   const close = () => dialog.current?.close();
   return (
     <dialog
       ref={dialog}
       className="wt-dialog"
+      style={tint ? ({ "--wt-raised": tint } as CSSProperties) : undefined}
       aria-label={opened.title.title}
       onClose={onClose}
       onClick={(e) => {

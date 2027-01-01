@@ -44,7 +44,7 @@ A Home and Lock Screen widget that runs in the Claude app (iOS 26.4 or later). I
 The rules are in `src/watch/lib/engine.ts`. Tests:
 
 ```bash
-node --test src/watch/lib/engine.test.mjs supabase/functions/watch-titles/tmdb.test.ts
+node --test src/watch/lib/engine.test.mjs src/watch/lib/tint.test.mjs supabase/functions/watch-titles/tmdb.test.ts
 ```
 
 Setup:

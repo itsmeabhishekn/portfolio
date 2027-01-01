@@ -59,3 +59,21 @@ export const LISTS: FilmList[] = [
 export const bareTitle = ([id, title, year]: ListRow): Title => ({
   media: "movie", id, title, released: `${year}-01-01`, poster: null, genres: [], lang: "", score: 0, votes: 0, overview: "",
 });
+
+const place = (rows: ListRow[]) => new Map(rows.map((row) => [row[0], row]));
+const critics = place(CRITICS);
+const cannes = place(CANNES);
+const national = place(NATIONAL);
+
+/** The published lists a film is on, as reasons to watch it. */
+export function honours(title: Title): string[] {
+  if (title.media !== "movie") return [];
+  const poll = critics.get(title.id);
+  const palme = cannes.get(title.id);
+  const award = national.get(title.id);
+  return [
+    ...(poll ? [`No. ${poll[3]} in the critics’ top 100 of all time`] : []),
+    ...(palme ? [`Won the top prize at Cannes in ${palme[2]}`] : []),
+    ...(award ? [`India’s National Award for best film, ${award[2]}`] : []),
+  ];
+}

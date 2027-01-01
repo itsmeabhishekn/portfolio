@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bookmark, Clapperboard, Clock, Play, Star, X } from "lucide-react";
 import { Backdrop, factsOf, RatingButtons } from "@watch/components/art";
 import { EntryEditor } from "@watch/components/Editor";
+import { Reasons } from "@watch/components/Reasons";
 import { Tile } from "@watch/components/Row";
 import { addMonths, titleKey } from "@watch/lib/engine";
 import type { Title, TitleDetails } from "@watch/lib/types";
@@ -156,6 +157,7 @@ function Content({ title, note, log, today, onOpen, close }: Opened & { log: Wat
               ) : null}
             </p>
             {full.overview ? <p className="wt-sheet-overview">{full.overview}</p> : null}
+            {entry?.state === "seen" ? null : <Reasons title={full} log={log} />}
           </div>
           <dl>
             {details?.director ? (

@@ -10,15 +10,15 @@ export function Saved({ log, onOpen }: { log: WatchLog; onOpen: (title: Title, n
   const wanted = [...log.entries.values()].filter((e) => e.state === "want");
   if (wanted.length === 0) {
     return (
-      <section className="wt-empty is-page">
-        <h1>Nothing saved yet</h1>
+      <section className="wt-empty">
+        <h2>Nothing saved yet</h2>
         <p>Titles you save, or mark “Want to watch”, wait here.</p>
       </section>
     );
   }
   return (
-    <section className="wt-page">
-      <h1>Saved</h1>
+    <>
+      <h1 className="wt-sr">Saved</h1>
       <ul className="wt-posters">
         {wanted.map((e) => (
           <Tile
@@ -33,6 +33,6 @@ export function Saved({ log, onOpen }: { log: WatchLog; onOpen: (title: Title, n
           />
         ))}
       </ul>
-    </section>
+    </>
   );
 }

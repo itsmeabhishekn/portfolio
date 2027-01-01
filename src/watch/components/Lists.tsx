@@ -1,67 +1,136 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, ChevronLeft, Info } from "lucide-react";
 import { Poster, RATINGS } from "@watch/components/art";
+import { Ask } from "@watch/components/FilmRow";
 import { titleKey } from "@watch/lib/engine";
-import { bareTitle, LISTS } from "@watch/lib/lists";
+import { bareTitle, LISTS, type FilmList } from "@watch/lib/lists";
 import type { Entry, Title } from "@watch/lib/types";
-import type { Catalog } from "@watch/lib/useCatalog";
+import { CARD_POSTERS, type Catalog } from "@watch/lib/useCatalog";
 import type { WatchLog } from "@watch/lib/useWatchLog";
 
 type Item = { title: Title; label: string };
 
-/** Critics' picks, award winners and favourites, to work through and tick off. */
-export function Lists({ log, catalog, onOpen }: { log: WatchLog; catalog: Catalog; onOpen: (title: Title, note?: string) => void }) {
-  const { titles, best, errors, loadList } = catalog;
-  const [id, setId] = useState(LISTS[0].id);
+const entryOf = (log: WatchLog, title: Title) => log.entries.get(titleKey(title));
+
+/** A list's films, as far as they are loaded. */
+function itemsOf(list: FilmList, { titles, best }: Catalog): Item[] {
+  return "rows" in list
+    ? list.rows.map((row) => ({ title: titles.get(row[0]) ?? bareTitle(row), label: String(row[3] ?? row[2]) }))
+    : (best[list.id] ?? []).map((title, i) => ({ title, label: String(i + 1) }));
+}
+
+/** All the lists as cards, with how far you are in each. */
+export function ListCards({ log, catalog, onPick }: { log: WatchLog; catalog: Catalog; onPick: (id: string) => void }) {
+  const { loadCards } = catalog;
+  useEffect(() => loadCards(), [loadCards]);
+  return (
+    <>
+      <h1 className="wt-sr">Lists</h1>
+      <ul className="wt-cards-list">
+        {LISTS.map((list) => {
+          const items = itemsOf(list, catalog);
+          const seen = items.filter(({ title }) => entryOf(log, title)?.state === "seen").length;
+          return (
+            <li key={list.id}>
+              <button type="button" onClick={() => onPick(list.id)}>
+                <span className="wt-fan" aria-hidden="true">
+                  {items.slice(0, CARD_POSTERS).map(({ title }) => (
+                    <Poster key={`${title.id} ${title.poster}`} title={title} />
+                  ))}
+                </span>
+                <span className="wt-fan-text">
+                  <strong>{list.heading}</strong>
+                  <span>{items.length ? `${seen} of ${items.length} watched` : catalog.errors[list.id] ? "Could not be loaded" : "Loading…"}</span>
+                  <span className="wt-meter" aria-hidden="true">
+                    <span style={{ transform: `scaleX(${items.length ? seen / items.length : 0})` }} />
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+/** One list, to work through and tick off. */
+export function ListPage({ id, log, catalog, onOpen, onPick, onBack }: {
+  id: string;
+  log: WatchLog;
+  catalog: Catalog;
+  onOpen: (title: Title, note?: string) => void;
+  onPick: (id: string) => void;
+  onBack: () => void;
+}) {
+  const { errors, loadList } = catalog;
+  const list = LISTS.find((l) => l.id === id) ?? LISTS[0];
   const [hideSeen, setHideSeen] = useState(false);
-  const list = LISTS.find((l) => l.id === id)!;
+  const [about, setAbout] = useState(false);
   useEffect(() => void loadList(list), [list, loadList]);
 
-  const items: Item[] =
-    "rows" in list
-      ? list.rows.map((row) => ({ title: titles.get(row[0]) ?? bareTitle(row), label: String(row[3] ?? row[2]) }))
-      : (best[id] ?? []).map((title, i) => ({ title, label: String(i + 1) }));
-  const entryOf = (title: Title) => log.entries.get(titleKey(title));
-  const seen = items.filter(({ title }) => entryOf(title)?.state === "seen").length;
-  const shown = hideSeen ? items.filter(({ title }) => entryOf(title)?.state !== "seen") : items;
-  const error = errors[id];
+  const items = itemsOf(list, catalog);
+  const isSeen = ({ title }: Item) => entryOf(log, title)?.state === "seen";
+  const seen = items.filter(isSeen).length;
+  const shown = hideSeen ? items.filter((item) => !isSeen(item)) : items;
+  const error = errors[list.id];
 
   return (
-    <section className="wt-page">
-      <h1>{list.heading}</h1>
-      <p className="wt-lead">
-        {list.about}
-        {list.source ? (
-          <>
-            {" "}
-            Source: <a href={list.source.url}>{list.source.name}</a>.
-          </>
-        ) : null}
-      </p>
-      <div className="wt-chips is-scroll" role="group" aria-label="List">
-        {LISTS.map((l) => (
-          <button key={l.id} type="button" className="wt-chip" aria-pressed={l.id === id} onClick={() => setId(l.id)}>
-            {l.label}
-          </button>
-        ))}
+    <section className="wt-page is-list">
+      <div className="wt-list-head">
+        <button type="button" className="wt-round is-bare" aria-label="All lists" onClick={onBack}>
+          <ChevronLeft aria-hidden="true" />
+        </button>
+        <h1>{list.heading}</h1>
+        <button type="button" className="wt-round is-bare" aria-label="About this list" aria-expanded={about} onClick={() => setAbout(!about)}>
+          <Info aria-hidden="true" />
+        </button>
       </div>
-
-      {items.length ? (
-        <div className="wt-progress">
-          <span>
-            {seen} of {items.length} watched
-          </span>
-          <label>
-            <input type="checkbox" checked={hideSeen} onChange={(e) => setHideSeen(e.target.checked)} />
-            Hide watched
-          </label>
-          <div role="progressbar" aria-label="Watched" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={seen}>
-            <span style={{ transform: `scaleX(${seen / items.length})` }} />
-          </div>
-        </div>
+      {about ? (
+        <p className="wt-lead">
+          {list.about}
+          {list.source ? (
+            <>
+              {" "}
+              Source: <a href={list.source.url}>{list.source.name}</a>.
+            </>
+          ) : null}
+        </p>
       ) : null}
+
+      <div className="wt-list-bar">
+        <div className="wt-chips is-scroll" role="group" aria-label="List">
+          {LISTS.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              className="wt-chip"
+              aria-pressed={l === list}
+              // The open list's button may start off the screen.
+              ref={l === list ? showChip : undefined}
+              onClick={() => onPick(l.id)}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
+        {items.length ? (
+          <div className="wt-progress">
+            <span>
+              {seen} of {items.length} watched
+            </span>
+            <label>
+              <input type="checkbox" checked={hideSeen} onChange={(e) => setHideSeen(e.target.checked)} />
+              Hide watched
+            </label>
+            <div role="progressbar" aria-label="Watched" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={seen}>
+              <span style={{ transform: `scaleX(${seen / items.length})` }} />
+            </div>
+          </div>
+        ) : null}
+      </div>
 
       {error ? (
         <p role="alert" className="wt-alert">
@@ -76,13 +145,19 @@ export function Lists({ log, catalog, onOpen }: { log: WatchLog; catalog: Catalo
         </p>
       ) : null}
 
-      <ul key={id} className="wt-posters">
+      <ul key={list.id} className="wt-posters">
         {shown.map(({ title, label }) => (
-          <ListTile key={titleKey(title)} title={title} label={label} entry={entryOf(title)} log={log} onOpen={onOpen} />
+          <ListTile key={titleKey(title)} title={title} label={label} entry={entryOf(log, title)} log={log} onOpen={onOpen} />
         ))}
       </ul>
     </section>
   );
+}
+
+/** Scrolls only the row of buttons, never the page. */
+function showChip(chip: HTMLButtonElement | null) {
+  const row = chip?.parentElement;
+  if (chip && row) row.scrollLeft = chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2;
 }
 
 /** A poster with a tick. The tick asks how it was, because a watched film always has a rating. */
@@ -96,26 +171,14 @@ function ListTile({ title, label, entry, log, onOpen }: Item & { entry: Entry | 
           <Poster key={title.poster} title={title} />
         </button>
         {asking && !rating ? (
-          <div className="wt-ask" role="group" aria-label={`How was ${title.title}?`}>
-            {RATINGS.map(({ value, label: name, Icon }) => (
-              <button
-                key={value}
-                type="button"
-                className={`is-${value}`}
-                onClick={() => {
-                  setAsking(false);
-                  log.answer(title, value);
-                }}
-              >
-                <Icon aria-hidden="true" />
-                {name}
-              </button>
-            ))}
-            <button type="button" onClick={() => setAsking(false)}>
-              <X aria-hidden="true" />
-              Cancel
-            </button>
-          </div>
+          <Ask
+            name={title.title}
+            onCancel={() => setAsking(false)}
+            onRate={(value) => {
+              setAsking(false);
+              log.answer(title, value);
+            }}
+          />
         ) : rating ? (
           <span className={`wt-badge is-${rating.value}`} title={rating.label}>
             <rating.Icon aria-hidden="true" fill={rating.value === "loved" ? "currentColor" : "none"} />

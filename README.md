@@ -36,6 +36,7 @@ A Home and Lock Screen widget that runs in the Claude app (iOS 26.4 or later). I
 - **Dates** are guessed from the release date. After a "seen" answer, one slider corrects how long ago it was and another says how well you remember it. The memory score is stored with the viewing in `viewings`.
 - **Recommendations** are scored in the browser from genre, language, TMDB rating and ties to titles you liked. Crime thrillers get a head start, a row and a filter of their own (`isCrimeThriller`). No AI.
 - **Rewatches** come up 2 years after a title you loved and 4 years after one you liked (`REWATCH_YEARS`), sooner if you barely remember it and later if you remember every scene. Disliked titles never do.
+- **Seen it?** also shows the story, rating, cast, where it streams, and reasons for and against a title: the published lists it is on, and how you rated its genres (`reasonsFor`).
 - **New** shows films from the last six months that stream in India, in Malayalam, Tamil, Hindi and English, with the services (JustWatch data through TMDB) and TMDB ratings.
 - **Lists** has the critics' poll of Sight and Sound, the winners at Cannes and of India's National Film Awards (`src/watch/lib/list-data.ts`), and TMDB's best rated films. A tick marks a film as watched.
 - **Series** are tracked by season. TMDB is asked again after 14 days, so new seasons show up.

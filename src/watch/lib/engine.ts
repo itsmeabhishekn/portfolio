@@ -427,3 +427,30 @@ export function staleEntries(entries: Entry[], now: number, count: number): Entr
     .sort((a, b) => a.meta_at.localeCompare(b.meta_at))
     .slice(0, count);
 }
+
+/* ---------- Is it worth a watch? ---------- */
+
+export type Reason = { text: string; good: boolean };
+
+const SEEN_ENOUGH = 3;
+const DRAMA = 18;
+
+/** What your own ratings, and everyone's, say about a title: the best point for it, then the worst against. */
+export function reasonsFor(title: Title, entries: Entry[], genreNames: Record<number, string>): Reason[] {
+  const seen = entries.filter((e) => e.state === "seen" && entryKey(e) !== titleKey(title));
+  // Most films are dramas, so that says little when there is another genre.
+  const telling = title.genres.filter((id) => id !== DRAMA);
+  const genres = (telling.length ? telling : title.genres).flatMap((id) => {
+    const same = seen.filter((e) => e.meta.genres.includes(id));
+    const liked = same.filter((e) => e.rating !== "disliked").length;
+    return genreNames[id] && same.length >= SEEN_ENOUGH ? [{ name: genreNames[id], liked, count: same.length, share: liked / same.length }] : [];
+  });
+  genres.sort((a, b) => b.share - a.share || b.count - a.count);
+  const reasons: Reason[] = [];
+  const best = genres[0];
+  if (best && best.share >= 0.7) reasons.push({ good: true, text: `${best.name}: you liked ${best.liked === best.count ? "all" : `${best.liked} of the`} ${best.count} you’ve seen` });
+  const worst = genres.at(-1);
+  if (worst && worst.share <= 0.4) reasons.push({ good: false, text: `${worst.name}: you liked ${worst.liked === 0 ? "none" : `only ${worst.liked}`} of the ${worst.count} you’ve seen` });
+  if (title.votes >= 200 && title.score < 5.5) reasons.push({ good: false, text: "Low rating from a lot of people" });
+  return reasons;
+}

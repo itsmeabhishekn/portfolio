@@ -1,22 +1,16 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { Poster, RATINGS } from "@watch/components/art";
 import { dateText } from "@watch/components/Editor";
-import { Tile } from "@watch/components/Row";
-import { searchTitles } from "@watch/lib/api";
-import { buildTaste, entryKey, lastViewing, titleKey } from "@watch/lib/engine";
+import { buildTaste, entryKey, lastViewing } from "@watch/lib/engine";
 import { GENRE_NAMES } from "@watch/lib/genres";
 import type { Entry, Title, Viewing } from "@watch/lib/types";
 import type { WatchLog } from "@watch/lib/useWatchLog";
 
-export function History({ log, supabase, onOpen }: { log: WatchLog; supabase: SupabaseClient | null; onOpen: (title: Title, note?: string) => void }) {
+export function History({ log, onOpen, onSearch }: { log: WatchLog; onOpen: (title: Title, note?: string) => void; onSearch: (query: string) => void }) {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<{ query: string; titles: Title[] } | null>(null);
-  const [searching, setSearching] = useState(false);
-  const [error, setError] = useState("");
 
   const text = query.trim().toLowerCase();
   const seen = useMemo(() => [...log.entries.values()].filter((e) => e.state === "seen"), [log.entries]);
@@ -45,29 +39,10 @@ export function History({ log, supabase, onOpen }: { log: WatchLog; supabase: Su
     [favourite, "favourite genre"],
   ].filter(([value]) => value);
 
-  async function search(event: FormEvent) {
-    event.preventDefault();
-    if (!text) return;
-    setSearching(true);
-    setError("");
-    try {
-      const titles = supabase
-        ? await searchTitles(supabase, query.trim())
-        : [...log.pool.values()].map((i) => i.title).filter((t) => t.title.toLowerCase().includes(text));
-      setResults({ query: query.trim(), titles });
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setSearching(false);
-    }
-  }
-
-  const found = results?.titles.filter((t) => log.entries.get(titleKey(t))?.state !== "seen") ?? [];
-
   return (
-    <section className="wt-page">
+    <>
+      <h1 className="wt-sr">History</h1>
       <div className="wt-history-head">
-        <h1>History</h1>
         <dl className="wt-stats">
           {stats.map(([value, label]) => (
             <div key={label}>
@@ -78,42 +53,25 @@ export function History({ log, supabase, onOpen }: { log: WatchLog; supabase: Su
         </dl>
       </div>
 
-      <form className="wt-search" role="search" onSubmit={(e) => void search(e)}>
+      <form className="wt-search" role="search" onSubmit={(e) => {
+          e.preventDefault();
+          onSearch(query.trim());
+        }}>
         <Search aria-hidden="true" />
         <input
           type="search"
           value={query}
           autoComplete="off"
           enterKeyHint="search"
-          aria-label="Find in your history, or add a title"
-          placeholder="Find or add a title"
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setResults(null);
-          }}
+          aria-label="Find in your history"
+          placeholder="Find in your history"
+          onChange={(e) => setQuery(e.target.value)}
         />
-        <button type="submit" className="wt-btn is-solid" disabled={searching || !text}>
-          {searching ? "Searching…" : "Search all titles"}
+        <button type="submit" className="wt-btn is-solid" disabled={!text}>
+          Search all titles
         </button>
       </form>
-      {error ? (
-        <p role="alert" className="wt-alert">
-          {error}
-        </p>
-      ) : null}
-
-      {results ? (
-        <section className="wt-year">
-          <h2>{found.length ? "Not in your history" : `Nothing else found for “${results.query}”`}</h2>
-          <ul className="wt-posters">
-            {found.map((title) => (
-              <Tile key={titleKey(title)} title={title} caption={[title.title, title.released.slice(0, 4)].filter(Boolean).join(", ")} onOpen={onOpen} />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {years.length === 0 && !results ? (
+      {years.length === 0 ? (
         <section className="wt-empty">
           <h2>{text ? "Not in your history" : "No history yet"}</h2>
           <p>{text ? "Press “Search all titles” to add it." : "Answer a few cards in “Seen it?” and it fills up by itself."}</p>
@@ -161,6 +119,6 @@ export function History({ log, supabase, onOpen }: { log: WatchLog; supabase: Su
         </section>
       ))}
       </div>
-    </section>
+    </>
   );
 }

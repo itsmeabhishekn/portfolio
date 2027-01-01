@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   addMonths, addToPool, buildRows, dueRewatches, guessViewing, newSeasons, nextBrowse, nextQuestions, recommend, slideshow, staleEntries,
-  isCrimeThriller, whenSteps, whenStepOf,
+  isCrimeThriller, reasonsFor, whenSteps, whenStepOf,
 } from "./engine.ts";
 
 const TODAY = "2026-12-29";
@@ -159,4 +159,17 @@ test("the slideshow takes turns between rows and skips titles without artwork", 
   const slides = slideshow([row("a", art(1), art(2), art(3)), row("b", title(9), art(4))], 3);
   assert.deepEqual(ids(slides), [1, 4, 2]);
   assert.deepEqual(slideshow([], 5), []);
+});
+
+test("reasons: the best genre for it and the worst against, only with enough seen", () => {
+  const names = { 80: "Crime", 27: "Horror" };
+  const crime = [1, 2, 3].map((id) => entry(id, "liked", {}, { genres: [80] }));
+  const horror = [4, 5, 6].map((id) => entry(id, "disliked", {}, { genres: [27] }));
+  const texts = (t, all) => reasonsFor(t, all, names).map((r) => [r.good, r.text]);
+  assert.deepEqual(texts(title(9, { genres: [80, 27] }), [...crime, ...horror]), [
+    [true, "Crime: you liked all 3 you’ve seen"],
+    [false, "Horror: you liked none of the 3 you’ve seen"],
+  ]);
+  assert.deepEqual(texts(title(9, { genres: [80] }), crime.slice(1)), []);
+  assert.deepEqual(texts(title(9, { genres: [], score: 4 }), []), [[false, "Low rating from a lot of people"]]);
 });

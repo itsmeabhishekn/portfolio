@@ -5,10 +5,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { browseTitles, loadFilms, loadNewFilms } from "@watch/lib/api";
 import { demoBest, demoNewFilms } from "@watch/lib/demo-data";
 import { titleKey } from "@watch/lib/engine";
-import type { FilmList } from "@watch/lib/lists";
+import { LISTS, type FilmList } from "@watch/lib/lists";
 import type { NewFilm, Title } from "@watch/lib/types";
 
 const FILMS_PER_CALL = 25;
+export const CARD_POSTERS = 3;
 
 export const NEW_LANGS = [
   { id: "ml", label: "Malayalam" },
@@ -70,7 +71,17 @@ export function useCatalog(supabase: SupabaseClient | null, today: string) {
     [once, supabase],
   );
 
-  return { newFilms, titles, best, errors, loadNew, loadList };
+  /** Enough for the cards: three posters of each published list, and the lists TMDB makes. */
+  const loadCards = useCallback(() => {
+    void once("cards", async () => {
+      const ids = LISTS.flatMap((l) => ("rows" in l ? l.rows.slice(0, CARD_POSTERS).map(([id]) => id) : []));
+      const found = supabase ? await loadFilms(supabase, ids) : [];
+      setTitles((all) => new Map([...all, ...found.map((t) => [t.id, t] as const)]));
+    });
+    for (const list of LISTS) if ("best" in list) void loadList(list);
+  }, [loadList, once, supabase]);
+
+  return { newFilms, titles, best, errors, loadNew, loadList, loadCards };
 }
 
 export type Catalog = ReturnType<typeof useCatalog>;

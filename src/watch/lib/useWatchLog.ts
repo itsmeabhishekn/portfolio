@@ -161,6 +161,25 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
     void start();
   }, [start]);
 
+  /** Trailer, cast and related titles for the details view, kept for this visit. */
+  const details = useCallback(
+    (title: Title): Promise<TitleDetails> => {
+      const key = titleKey(title);
+      const known = opened.current.get(key);
+      if (known) return known;
+      const loading = supabase
+        ? loadDetails(supabase, [{ media: title.media, id: title.id }]).then(([found]) => {
+            if (!found) throw new Error("TMDB has no details for this title.");
+            return found;
+          })
+        : Promise.resolve(demoDetails(title));
+      opened.current.set(key, loading);
+      loading.catch(() => opened.current.delete(key));
+      return loading;
+    },
+    [supabase],
+  );
+
   /** A title was just marked as seen: learn from it while the next question is open. */
   const learnFrom = useCallback(
     async (title: Title) => {
@@ -168,13 +187,13 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
       if (!supabase || seeded.current.has(key)) return;
       seeded.current.add(key);
       try {
-        absorb(await loadDetails(supabase, [{ media: title.media, id: title.id }]));
+        absorb([await details(title)]);
       } catch {
         // Only makes later suggestions weaker; the next round tries again.
         seeded.current.delete(key);
       }
     },
-    [absorb, supabase],
+    [absorb, details, supabase],
   );
 
   /** `viewing` is when it was watched; without it, a guess from the release date. */
@@ -205,25 +224,6 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
       setLast({ key, before });
     },
     [learnFrom, put, today],
-  );
-
-  /** Trailer, cast and related titles for the details view, kept for this visit. */
-  const details = useCallback(
-    (title: Title): Promise<TitleDetails> => {
-      const key = titleKey(title);
-      const known = opened.current.get(key);
-      if (known) return known;
-      const loading = supabase
-        ? loadDetails(supabase, [{ media: title.media, id: title.id }]).then(([found]) => {
-            if (!found) throw new Error("TMDB has no details for this title.");
-            return found;
-          })
-        : Promise.resolve(demoDetails(title));
-      opened.current.set(key, loading);
-      loading.catch(() => opened.current.delete(key));
-      return loading;
-    },
-    [supabase],
   );
 
   /** Any other change to a stored title. */

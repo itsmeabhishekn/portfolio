@@ -71,6 +71,13 @@ const TITLES = new Map(
   }),
 );
 
+const DIRECTORS: Record<number, string> = {
+  1: "Jeethu Joseph", 2: "Jeethu Joseph", 3: "Christopher Nolan", 4: "Christopher Nolan", 5: "Christopher Nolan", 6: "Rajkumar Hirani",
+  7: "Rajkumar Hirani", 11: "Bong Joon Ho", 12: "Bong Joon Ho", 13: "Makoto Shinkai", 14: "Hayao Miyazaki", 16: "Alphonse Puthren",
+  17: "Anjali Menon", 18: "Lokesh Kanagaraj", 19: "Lokesh Kanagaraj", 20: "S. S. Rajamouli", 21: "Christopher Nolan", 22: "Martin Scorsese",
+  23: "Rian Johnson", 24: "Sriram Raghavan",
+};
+
 const SEEN: [id: number, rating: Rating, monthsAgo: number, seasons?: number][] = [
   [1, "loved", 62],
   [3, "loved", 40],
@@ -123,7 +130,16 @@ export function demoDetails(title: Title): TitleDetails {
   const alike = [...TITLES.values()]
     .filter((t) => titleKey(t) !== key && !near.some((n) => n.title === t) && t.genres[0] === title.genres[0])
     .map((t) => ({ relation: "similar" as const, title: t }));
-  return { title, related: [...near, ...alike].slice(0, 8), trailer: null, director: null, cast: [] };
+  const row = [...TITLES].find(([, t]) => titleKey(t) === key)?.[0];
+  const example = NEW.find(([r]) => r === row);
+  return {
+    title,
+    related: [...near, ...alike].slice(0, 8),
+    trailer: null,
+    director: (row && DIRECTORS[row]) || null,
+    cast: [],
+    services: example ? [{ name: example[1], logo: null }] : [],
+  };
 }
 
 /** Not really new, and the services are examples: the demo has no live data. */

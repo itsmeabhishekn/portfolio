@@ -13,7 +13,7 @@ function savedAs(entry: Entry | undefined): string {
   if (entry.state === "want") return "Saved for later";
   if (entry.state === "skip") return "Won’t be suggested";
   if (entry.state === "unseen") return "Marked as not seen";
-  return { loved: "Loved it", liked: "Liked it", disliked: "Didn’t like it" }[entry.rating ?? "liked"];
+  return { loved: "Loved it", liked: "Liked it", okay: "It was okay", disliked: "Didn’t like it" }[entry.rating ?? "liked"];
 }
 
 const TICK_MS = 200;

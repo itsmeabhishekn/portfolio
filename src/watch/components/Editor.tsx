@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { WatchSliders } from "@watch/components/Sliders";
-import { entryKey } from "@watch/lib/engine";
+import { enjoyed, entryKey } from "@watch/lib/engine";
 import type { Entry, Viewing } from "@watch/lib/types";
 import type { WatchLog } from "@watch/lib/useWatchLog";
 
@@ -43,7 +43,7 @@ export function EntryEditor({ entry, log, today, onRemoved }: { entry: Entry; lo
         ))}
       </ul>
       <WatchSliders entry={entry} log={log} today={today} />
-      <p className="wt-facts">Set both to have it suggested for a rewatch.</p>
+      <p className="wt-facts">{enjoyed(entry) ? "Set both to have it suggested for a rewatch." : "Only titles you loved or liked are suggested for a rewatch."}</p>
       <div className="wt-actions">
         <label>
           Date <input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} />

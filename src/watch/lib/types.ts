@@ -1,5 +1,5 @@
 export type Media = "movie" | "tv";
-export type Rating = "loved" | "liked" | "disliked";
+export type Rating = "loved" | "liked" | "okay" | "disliked";
 export type EntryState = "seen" | "want" | "unseen" | "skip";
 
 /** What the app keeps about a title. Built by the watch-titles function. */

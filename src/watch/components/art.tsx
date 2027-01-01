@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { Heart, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Heart, Meh, ThumbsDown, ThumbsUp } from "lucide-react";
 import { GENRE_NAMES } from "@watch/lib/genres";
 import type { Rating, Title } from "@watch/lib/types";
 
@@ -96,6 +96,7 @@ export function Backdrop({ title, className = "" }: { title: Title; className?: 
 export const RATINGS: { value: Rating; label: string; Icon: typeof Heart }[] = [
   { value: "loved", label: "Loved it", Icon: Heart },
   { value: "liked", label: "Liked it", Icon: ThumbsUp },
+  { value: "okay", label: "It was okay", Icon: Meh },
   { value: "disliked", label: "Didn’t like it", Icon: ThumbsDown },
 ];
 
@@ -106,7 +107,7 @@ export function RatingButtons({ name, value, onRate }: { name: string; value?: R
         <button
           key={rating}
           type="button"
-          className="wt-btn is-glass wt-rate"
+          className={`wt-btn is-glass wt-rate is-${rating}`}
           aria-pressed={value === undefined ? undefined : value === rating}
           onClick={() => onRate(rating)}
         >

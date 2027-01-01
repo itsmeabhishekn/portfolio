@@ -135,13 +135,30 @@ html:has(.wt-dialog[open]) {
   }
 }
 
+/* One colour for each rating, everywhere. */
+.wt-root :is(.is-loved, .is-liked, .is-okay, .is-disliked) {
+  --tone: var(--wt-rose);
+}
+
+.wt-root .is-liked {
+  --tone: #6fe3a4;
+}
+
+.wt-root .is-okay {
+  --tone: #8fbcf5;
+}
+
+.wt-root .is-disliked {
+  --tone: #f0a067;
+}
+
 .wt-rate svg {
-  color: var(--wt-rose);
+  color: var(--tone);
 }
 
 .wt-rate[aria-pressed="true"] {
-  border-color: var(--wt-rose);
-  background: rgb(255 95 126 / 0.24);
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 24%, transparent);
 }
 
 .wt-round {
@@ -824,12 +841,8 @@ img.wt-poster.is-ready {
   height: 1rem;
 }
 
-.wt-badge.is-loved {
-  color: var(--wt-rose);
-}
-
-.wt-badge.is-disliked {
-  color: var(--wt-soft);
+.wt-badge[class*="is-"] {
+  color: var(--tone);
 }
 
 /* Wide cards, for the few that need an answer. */
@@ -1056,6 +1069,12 @@ img.wt-poster.is-ready {
   --r: 24deg;
 }
 
+.to-okay {
+  --x: 50vw;
+  --y: 100vh;
+  --r: 10deg;
+}
+
 .to-disliked {
   --x: 0;
   --y: 110vh;
@@ -1091,7 +1110,7 @@ img.wt-poster.is-ready {
   font-weight: 800;
   letter-spacing: -0.02em;
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity 0.15s ease, scale 0.2s var(--wt-spring);
 }
 
 .wt-stamp.is-right {
@@ -1106,9 +1125,50 @@ img.wt-poster.is-ready {
   transform: rotate(10deg);
 }
 
+/* Faint at first, and solid once letting go gives the answer. */
 .wt-card[data-side="right"] .is-right,
 .wt-card[data-side="left"] .is-left {
+  opacity: 0.6;
+}
+
+.wt-card[data-sure="true"][data-side="right"] .is-right,
+.wt-card[data-sure="true"][data-side="left"] .is-left {
   opacity: 1;
+  scale: 1.15;
+}
+
+.wt-save {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.875rem 0 0.7rem;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 999px;
+  background: rgb(12 11 14 / 0.82);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: opacity 0.15s ease, border-color 0.2s ease;
+}
+
+.wt-save svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  color: var(--wt-gold);
+}
+
+.wt-save:hover {
+  border-color: var(--wt-gold);
+}
+
+/* Out of the way of the stamp. */
+.wt-card:is([data-side="left"], [data-side="right"]) .wt-save {
+  opacity: 0;
 }
 
 .wt-stamp.is-shown {
@@ -1146,11 +1206,29 @@ img.wt-poster.is-ready {
   font-weight: 700;
 }
 
-.wt-answers {
+.wt-answer-rows {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.625rem;
-  margin-bottom: 0.625rem;
+}
+
+/* The ratings are one control, from best to worst. */
+.wt-scale {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--wt-line);
+  border-radius: 0.875rem;
+  background: rgb(38 34 41 / 0.88);
+}
+
+.wt-quiet {
+  display: flex;
+  justify-content: center;
+  gap: 2rem;
+}
+
+.wt-quiet .wt-link {
+  min-width: 2.75rem;
+  white-space: nowrap;
 }
 
 .wt-answer {
@@ -1177,24 +1255,30 @@ img.wt-poster.is-ready {
   transition: transform 0.35s var(--wt-spring);
 }
 
-.wt-answers.is-four {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.wt-scale .wt-answer {
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--tone) 9%, transparent);
 }
 
-.wt-answer.is-pass {
-  --tone: var(--wt-soft);
+.wt-scale .wt-answer + .wt-answer {
+  border-left: 1px solid var(--wt-line);
 }
 
-.wt-answer.is-loved {
-  --tone: var(--wt-rose);
+.wt-scale .wt-answer:first-child {
+  border-radius: 0.8rem 0 0 0.8rem;
 }
 
-.wt-answer.is-liked {
-  --tone: #6fe3a4;
+.wt-scale .wt-answer:last-child {
+  border-radius: 0 0.8rem 0.8rem 0;
 }
 
-.wt-answer.is-want {
-  --tone: var(--wt-gold);
+.wt-answer.is-unseen {
+  grid-auto-flow: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3.5rem;
 }
 
 @media (hover: hover) {
@@ -1211,8 +1295,17 @@ img.wt-poster.is-ready {
   }
 }
 
-.wt-answer:active {
-  transform: scale(0.95);
+/* Part of a bar: it lights up where it is. */
+.wt-scale .wt-answer:is(:hover, :active) {
+  transform: none;
+}
+
+.wt-scale .wt-answer:active {
+  background: color-mix(in srgb, var(--tone) 32%, transparent);
+}
+
+.wt-answer.is-unseen:active {
+  transform: scale(0.98);
 }
 
 .wt-answer kbd {
@@ -2004,18 +2097,27 @@ img.wt-poster.is-ready {
   border-top: 1px solid var(--wt-line);
 }
 
+/* Over a wide row there is room for two columns, and taller buttons. */
+.wt-new .wt-ask {
+  grid-template-columns: 1fr 1fr;
+}
+
+.wt-new .wt-ask button:last-child {
+  grid-column: 1 / -1;
+}
+
+.wt-new .wt-ask button:nth-child(even) {
+  border-left: 1px solid var(--wt-line);
+}
+
 .wt-ask svg {
   flex: none;
   width: 1.1rem;
   height: 1.1rem;
 }
 
-.wt-ask .is-loved svg {
-  color: var(--wt-rose);
-}
-
-.wt-ask .is-liked svg {
-  color: #6fe3a4;
+.wt-ask [class^="is-"] svg {
+  color: var(--tone);
 }
 
 /* Long lists: what is off the screen is not drawn. */
@@ -2486,19 +2588,24 @@ img.wt-poster.is-ready {
   }
 
   .wt-deck h2 {
-    display: none;
+    margin: 0.25rem 0 0.375rem;
+    font-size: 0.9375rem;
   }
 
-  .wt-answers {
-    gap: 0.5rem;
-    margin-bottom: 0.5rem;
+  .wt-answer-rows {
+    gap: 0.375rem;
+  }
+
+  .wt-root .wt-answer.is-unseen {
+    min-height: 3.25rem;
+    font-size: 1rem;
   }
 
   /* The bar with the last answer lies over this, never over the answers. */
   .wt-deck-answers > :last-child {
     box-sizing: border-box;
     align-content: start;
-    height: 9rem;
+    height: 9.125rem;
     margin: 0;
     padding-top: 0.5rem;
   }
@@ -2641,10 +2748,11 @@ img.wt-poster.is-ready {
     flex: none;
   }
 
-  /* The three ratings share one line, icon over label. */
+  /* The ratings share one line, icon over label. */
   .wt-actions:has(> .wt-rate) {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: stretch;
     gap: 0.5rem;
   }
 
@@ -2675,6 +2783,32 @@ img.wt-poster.is-ready {
 
 /* Less height: the cast moves to the details. */
 @media (max-width: 759px) and (max-height: 720px) {
+  /* The links go beside "Haven’t seen it". */
+  .wt-deck h2 {
+    display: none;
+  }
+
+  .wt-answer-rows {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .wt-scale {
+    grid-column: 1 / -1;
+  }
+
+  .wt-quiet {
+    gap: 0.25rem;
+    font-size: 0.875rem;
+  }
+
+  .wt-save {
+    padding: 0;
+  }
+
+  .wt-save span {
+    display: none;
+  }
+
   .wt-deck-people,
   .wt-deck .wt-reasons li:nth-child(n + 2) {
     display: none;
@@ -2682,6 +2816,13 @@ img.wt-poster.is-ready {
 
   .wt-deck h1 {
     font-size: 1.3125rem;
+  }
+}
+
+/* The narrowest phones: the score without its votes, so "Details" fits beside it. */
+@media (max-width: 359px) {
+  .wt-deck-score small {
+    display: none;
   }
 }
 
@@ -2799,14 +2940,18 @@ img.wt-poster.is-ready {
 
   /* All the answers on one line, to leave room for the story. */
   .wt-answer-rows {
-    display: grid;
-    grid-template-columns: 3fr 4fr;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
     gap: 0.5rem;
   }
 
-  .wt-answers {
-    gap: 0.5rem;
-    margin: 0;
+  .wt-root .wt-answer.is-unseen {
+    padding-inline: 0.625rem;
+  }
+
+  .wt-quiet {
+    gap: 0.25rem;
+    font-size: 0.8125rem;
   }
 
   .wt-root .wt-answer {

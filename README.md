@@ -50,7 +50,7 @@ node --test src/watch/lib/engine.test.mjs src/watch/lib/tint.test.mjs src/watch/
 
 Setup:
 
-1. Run `supabase/migrations/20261229090000_watch_log.sql` in the SQL editor. Accounts with `job_tracker = true` get access; the file shows how to invite others.
+1. Run `supabase/migrations/20261229090000_watch_log.sql`, then `20270101090000_watch_okay_rating.sql`, in the SQL editor. Accounts with `job_tracker = true` get access; the file shows how to invite others.
 2. Supabase → Authentication → URL Configuration → Redirect URLs: add `https://abhishekn.dev/watch/` and `http://localhost:3000/watch/`.
 3. Get a free key at [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) (non-commercial use), then:
    ```bash

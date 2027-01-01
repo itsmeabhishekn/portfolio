@@ -97,7 +97,9 @@ const FAVOURITE_BONUS = 0.4;
 
 /* ---------- Taste ---------- */
 
-const RATING_WEIGHT: Record<Rating, number> = { loved: 1, liked: 0.5, disliked: -0.8 };
+const RATING_WEIGHT: Record<Rating, number> = { loved: 1, liked: 0.5, okay: 0, disliked: -0.8 };
+
+export const enjoyed = (entry: Entry) => entry.rating === "loved" || entry.rating === "liked";
 const LINK_WEIGHT: Record<Relation, number> = { series: 1, director: 0.7, similar: 0.6, cast: 0.4 };
 
 export type Taste = {
@@ -253,7 +255,7 @@ export function buildRows(
   };
 
   add("crime", "Crime thrillers", (item) => isCrimeThriller(item.title), 2);
-  const favourites = [...taste.seen.values()].filter((e) => e.rating !== "disliked").sort((a, b) => Number(b.rating === "loved") - Number(a.rating === "loved"));
+  const favourites = [...taste.seen.values()].filter(enjoyed).sort((a, b) => Number(b.rating === "loved") - Number(a.rating === "loved"));
   const because = (e: Entry) =>
     add(`seed:${entryKey(e)}`, `Because you ${e.rating} ${e.meta.title}`, (item) => item.links.some((l) => l.from === entryKey(e)));
   addSome(2, favourites, because);
@@ -368,7 +370,7 @@ export function nextBrowse(entries: Entry[], round: number, today: string): Brow
 /** Seen titles whose related titles to load: favourites first, different ones each visit. */
 export function pickSeeds(entries: Entry[], loaded: ReadonlySet<string>, count: number, random: () => number): Entry[] {
   return entries
-    .filter((e) => e.state === "seen" && e.rating !== "disliked" && !loaded.has(entryKey(e)))
+    .filter((e) => e.state === "seen" && enjoyed(e) && !loaded.has(entryKey(e)))
     .map((entry) => ({ entry, rank: random() * (entry.rating === "loved" ? 2 : 1) }))
     .sort((a, b) => b.rank - a.rank)
     .slice(0, count)
@@ -377,7 +379,7 @@ export function pickSeeds(entries: Entry[], loaded: ReadonlySet<string>, count: 
 
 /* ---------- Coming back to things ---------- */
 
-/** Years before a rewatch is suggested. Disliked titles never come back. */
+/** Years before a rewatch is suggested. Okay and disliked titles never come back. */
 export const REWATCH_YEARS = { loved: 2, liked: 4 } as const;
 
 /** Hardly remembered comes back in half the time; every scene still in mind, in half as much again. */
@@ -392,7 +394,7 @@ export type Rewatch = { entry: Entry; years: number };
 export function dueRewatches(entries: Entry[], today: string): Rewatch[] {
   return entries
     .flatMap((entry) => {
-      if (entry.state !== "seen" || entry.muted || !entry.rating || entry.rating === "disliked") return [];
+      if (entry.state !== "seen" || entry.muted || !entry.rating || entry.rating === "okay" || entry.rating === "disliked") return [];
       if (entry.snoozed_until && entry.snoozed_until > today) return [];
       // A series left halfway is not a rewatch.
       if (hasNewSeason(entry)) return [];
@@ -451,15 +453,17 @@ export function reasonsFor(title: Title, entries: Entry[], genreNames: Record<nu
   const telling = title.genres.filter((id) => id !== DRAMA);
   const genres = (telling.length ? telling : title.genres).flatMap((id) => {
     const same = seen.filter((e) => e.meta.genres.includes(id));
-    const liked = same.filter((e) => e.rating !== "disliked").length;
-    return genreNames[id] && same.length >= SEEN_ENOUGH ? [{ name: genreNames[id], liked, count: same.length, share: liked / same.length }] : [];
+    const liked = same.filter(enjoyed).length;
+    const disliked = same.filter((e) => e.rating === "disliked").length;
+    return genreNames[id] && same.length >= SEEN_ENOUGH ? [{ name: genreNames[id], liked, count: same.length, share: liked / same.length, against: disliked / same.length }] : [];
   });
   genres.sort((a, b) => b.share - a.share || b.count - a.count);
   const reasons: Reason[] = [];
   const best = genres[0];
   if (best && best.share >= 0.7) reasons.push({ good: true, text: `${best.name}: you liked ${best.liked === best.count ? "all" : `${best.liked} of the`} ${best.count} you’ve seen` });
-  const worst = genres.at(-1);
-  if (worst && worst.share <= 0.4) reasons.push({ good: false, text: `${worst.name}: you liked ${worst.liked === 0 ? "none" : `only ${worst.liked}`} of the ${worst.count} you’ve seen` });
+  // Okay counts neither for nor against.
+  const worst = genres.toSorted((a, b) => b.against - a.against)[0];
+  if (worst && worst.against >= 0.6) reasons.push({ good: false, text: `${worst.name}: you liked ${worst.liked === 0 ? "none" : `only ${worst.liked}`} of the ${worst.count} you’ve seen` });
   if (title.votes >= 200 && title.score < 5.5) reasons.push({ good: false, text: "Low rating from a lot of people" });
   return reasons;
 }

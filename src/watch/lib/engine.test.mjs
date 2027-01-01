@@ -2,8 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  addMonths, addToPool, buildRows, dueRewatches, newSeasons, nextBrowse, nextQuestions, recommend, slideshow, staleEntries,
-  isCrimeThriller, reasonsFor, whenSteps, whenStepOf, withoutGuess,
+  addMonths, addToPool, buildRows, buildTaste, dueRewatches, isCrimeThriller, newSeasons, nextBrowse, nextQuestions, pickSeeds, reasonsFor, recommend, slideshow, staleEntries, whenStepOf, whenSteps, withoutGuess,
 } from "./engine.ts";
 
 const TODAY = "2026-12-29";
@@ -49,6 +48,7 @@ test("rewatch: loved after 2 years, liked after 4, disliked never", () => {
   assert.equal(due("liked", "2024-01-01"), false);
   assert.equal(due("liked", "2022-12-29"), true);
   assert.equal(due("disliked", "2010-01-01"), false);
+  assert.equal(due("okay", "2010-01-01"), false);
   assert.equal(due("loved", "2010-01-01", { muted: true }), false);
   assert.equal(due("loved", "2010-01-01", { snoozed_until: "2027-01-01" }), false);
   assert.equal(due("loved", "2010-01-01", { snoozed_until: TODAY }), true);
@@ -181,4 +181,13 @@ test("reasons: the best genre for it and the worst against, only with enough see
   ]);
   assert.deepEqual(texts(title(9, { genres: [80] }), crime.slice(1)), []);
   assert.deepEqual(texts(title(9, { genres: [], score: 4 }), []), [[false, "Low rating from a lot of people"]]);
+});
+
+test("okay: counts as seen, and neither for nor against a genre", () => {
+  const okay = [1, 2, 3].map((id) => entry(id, "okay", {}, { genres: [27] }));
+  const taste = buildTaste(okay);
+  assert.equal(taste.seen.size, 3);
+  assert.equal(taste.genres.get(27), 0);
+  assert.deepEqual(reasonsFor({ ...okay[0].meta, id: 50, genres: [27] }, okay, { 27: "Horror" }), []);
+  assert.deepEqual(pickSeeds(okay, new Set(), 5, () => 0.5), []);
 });

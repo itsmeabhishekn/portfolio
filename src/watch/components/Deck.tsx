@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { Bookmark, EyeOff, Heart, SkipForward, ThumbsDown, ThumbsUp, X, type LucideIcon } from "lucide-react";
+import { Bookmark, EyeOff, Heart, Meh, ThumbsDown, ThumbsUp, type LucideIcon } from "lucide-react";
 import { factsOf, Poster, Wash } from "@watch/components/art";
 import { Score } from "@watch/components/FilmRow";
 import { Reasons } from "@watch/components/Reasons";
@@ -15,15 +15,18 @@ const TAP_PX = 6;
 const EXIT_MS = 420;
 const WARM_UP = 20;
 
-const ANSWERS: { value: Answer; label: string; Icon: LucideIcon; seen: boolean }[] = [
-  { value: "loved", label: "Loved it", Icon: Heart, seen: true },
-  { value: "liked", label: "Liked it", Icon: ThumbsUp, seen: true },
-  { value: "disliked", label: "Didn’t like it", Icon: ThumbsDown, seen: true },
-  { value: "unseen", label: "Not seen", Icon: EyeOff, seen: false },
-  { value: "want", label: "Want to watch", Icon: Bookmark, seen: false },
-  { value: "skip", label: "Not for me", Icon: X, seen: false },
+/** Best to worst, in one bar. */
+const SCALE: { value: Answer; label: string; Icon: LucideIcon }[] = [
+  { value: "loved", label: "Loved", Icon: Heart },
+  { value: "liked", label: "Liked", Icon: ThumbsUp },
+  { value: "okay", label: "Okay", Icon: Meh },
+  { value: "disliked", label: "Disliked", Icon: ThumbsDown },
 ];
-const labelOf = (value: Answer) => ANSWERS.find((a) => a.value === value)!.label;
+/** What the card says as it leaves. */
+const STAMPS: Record<Answer, string> = { loved: "Loved", liked: "Liked", okay: "Okay", disliked: "Disliked", unseen: "Not seen", want: "Saved", skip: "Not for me" };
+/** The number keys, in this order; the one after them skips. */
+const KEYS: Answer[] = ["loved", "liked", "okay", "disliked", "unseen", "want", "skip"];
+const SKIP_KEY = String(KEYS.length + 1);
 
 type Leaving = { id: number; title: Title; value: Answer; from: number };
 
@@ -76,6 +79,8 @@ export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; 
     if (!el) return;
     el.style.setProperty("--dx", String(dx));
     el.dataset.live = String(live);
+    // Far enough that letting go gives the answer.
+    el.dataset.sure = String(Math.abs(dx) > SWIPE_PX);
     el.dataset.side = dx > 24 ? "right" : dx < -24 ? "left" : "";
   }
 
@@ -110,12 +115,12 @@ export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (paused || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if ((event.target as HTMLElement).closest("input, select, textarea")) return;
-    if (event.key === "7" || event.key === "ArrowDown") {
+    if (event.key === SKIP_KEY || event.key === "ArrowDown") {
       event.preventDefault();
       skip();
       return;
     }
-    const value = event.key === "ArrowRight" ? "liked" : event.key === "ArrowLeft" ? "unseen" : ANSWERS[Number(event.key) - 1]?.value;
+    const value = event.key === "ArrowRight" ? "liked" : event.key === "ArrowLeft" ? "unseen" : KEYS[Number(event.key) - 1];
     if (!value) return;
     event.preventDefault();
     give(value);
@@ -136,13 +141,7 @@ export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; 
   }
 
   const seen = [...entries.values()].filter((e) => e.state === "seen").length;
-  const button = ({ value, label, Icon }: (typeof ANSWERS)[number], i: number) => (
-    <button key={value} type="button" className={`wt-answer is-${value}`} onClick={() => give(value)}>
-      <Icon aria-hidden="true" />
-      <span>{label}</span>
-      <kbd aria-hidden="true">{i + 1}</kbd>
-    </button>
-  );
+  const keyOf = (value: Answer) => <kbd aria-hidden="true">{KEYS.indexOf(value) + 1}</kbd>;
 
   return (
     <section className="wt-deck" aria-labelledby="wt-deck-title">
@@ -173,16 +172,21 @@ export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; 
         >
           <Poster title={title} large />
           <span className="wt-stamp is-right" aria-hidden="true">
-            Liked it
+            {STAMPS.liked}
           </span>
           <span className="wt-stamp is-left" aria-hidden="true">
-            Not seen
+            {STAMPS.unseen}
           </span>
+          {/* On the card, but not a place to drag it from. */}
+          <button type="button" className="wt-save" aria-label="Save: want to watch" title="Want to watch" onPointerDown={(e) => e.stopPropagation()} onClick={() => give("want")}>
+            <Bookmark aria-hidden="true" />
+            <span>Save</span>
+          </button>
         </div>
         {leaving.map((l) => (
           <div key={l.id} className={`wt-card is-leaving to-${l.value}`} style={{ "--from": `${l.from}px` } as CSSProperties} aria-hidden="true">
             <Poster title={l.title} large />
-            <span className="wt-stamp is-shown">{labelOf(l.value)}</span>
+            <span className="wt-stamp is-shown">{STAMPS[l.value]}</span>
           </div>
         ))}
       </div>
@@ -203,15 +207,28 @@ export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; 
         </div>
         <About key={`about ${titleKey(title)}`} title={title} log={log} />
         <div className="wt-deck-answers">
-          <h2>Seen it?</h2>
+          <h2>Seen it? How was it?</h2>
           <div className="wt-answer-rows">
-            <div className="wt-answers">{ANSWERS.slice(0, 3).map(button)}</div>
-            <div className="wt-answers is-four">
-              {ANSWERS.slice(3).map((a, i) => button(a, i + 3))}
-              <button type="button" className="wt-answer is-pass" onClick={skip}>
-                <SkipForward aria-hidden="true" />
-                <span>Skip</span>
-                <kbd aria-hidden="true">7</kbd>
+            <div className="wt-scale" role="group" aria-label="Seen it? How was it?">
+              {SCALE.map(({ value, label, Icon }) => (
+                <button key={value} type="button" className={`wt-answer is-${value}`} onClick={() => give(value)}>
+                  <Icon aria-hidden="true" />
+                  <span>{label}</span>
+                  {keyOf(value)}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="wt-answer is-unseen" onClick={() => give("unseen")}>
+              <EyeOff aria-hidden="true" />
+              <span>Haven’t seen it</span>
+              {keyOf("unseen")}
+            </button>
+            <div className="wt-quiet">
+              <button type="button" className="wt-link is-pass" onClick={skip}>
+                Skip
+              </button>
+              <button type="button" className="wt-link is-skip" onClick={() => give("skip")}>
+                Not for me
               </button>
             </div>
           </div>

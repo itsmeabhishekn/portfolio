@@ -194,3 +194,12 @@ test("nothing answered or skipped is asked again", () => {
   assert.equal(buildTaste([skipped]).langSeen.size, 0);
   assert.deepEqual(ids(recommend(pool, entries, {}, 9)).toSorted(), [2, 4, 5]);
 });
+
+test("the same film under two TMDB ids is asked and suggested once, a remake is not a copy", () => {
+  const film = (id, over) => title(id, { title: "Drishyam", lang: "ml", released: "2013-12-19", ...over });
+  const pool = addToPool(new Map(), [film(1, { votes: 500 }), film(2, { votes: 9000, title: "Drishyam!" }), film(3, { lang: "hi", released: "2015-07-31" })]);
+  assert.deepEqual(ids(nextQuestions(pool, [], 9)).toSorted(), [2, 3]);
+  const answered = [{ ...entry(1, null), meta: film(1) }];
+  assert.deepEqual(ids(nextQuestions(pool, answered, 9)), [3]);
+  assert.deepEqual(ids(recommend(pool, answered, {}, 9)).toSorted(), [1, 3]);
+});

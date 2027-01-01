@@ -83,7 +83,7 @@ export function EntryEditor({ entry, log, today, onRemoved }: { entry: Entry; lo
   );
 }
 
-export function SeasonSelect({ entry, log }: { entry: Entry; log: WatchLog }) {
+function SeasonSelect({ entry, log }: { entry: Entry; log: WatchLog }) {
   const total = entry.meta.seasons ?? 0;
   if (entry.media !== "tv" || total < 2) return null;
   return (

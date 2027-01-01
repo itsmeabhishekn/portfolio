@@ -1143,40 +1143,6 @@ img.wt-poster.is-ready {
   scale: 1.15;
 }
 
-.wt-save {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  display: flex;
-  gap: 0.35rem;
-  align-items: center;
-  justify-content: center;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: 0 0.875rem 0 0.7rem;
-  border: 1px solid rgb(255 255 255 / 0.22);
-  border-radius: 999px;
-  background: rgb(12 11 14 / 0.82);
-  font-size: 0.875rem;
-  font-weight: 600;
-  transition: opacity 0.15s ease, border-color 0.2s ease;
-}
-
-.wt-save svg {
-  width: 1.15rem;
-  height: 1.15rem;
-  color: var(--wt-gold);
-}
-
-.wt-save:hover {
-  border-color: var(--wt-gold);
-}
-
-/* Out of the way of the stamp. */
-.wt-card:is([data-side="left"], [data-side="right"]) .wt-save {
-  opacity: 0;
-}
-
 .wt-stamp.is-shown {
   top: 50%;
   left: 50%;
@@ -1207,7 +1173,7 @@ img.wt-poster.is-ready {
 }
 
 .wt-deck h2 {
-  margin: 1.5rem 0 0.75rem;
+  margin: 0;
   font-size: 1.25rem;
   font-weight: 700;
 }
@@ -1226,15 +1192,41 @@ img.wt-poster.is-ready {
   background: rgb(38 34 41 / 0.88);
 }
 
-.wt-quiet {
+.wt-deck-ask {
   display: flex;
-  justify-content: center;
-  gap: 2rem;
+  margin: 1.25rem 0 0.25rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
-.wt-quiet .wt-link {
-  min-width: 2.75rem;
-  white-space: nowrap;
+.wt-undo {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-right: -0.5rem;
+  padding: 0 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--wt-soft);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  transition: opacity 0.2s ease, color 0.2s ease;
+}
+
+.wt-undo:hover {
+  color: var(--wt-ink);
+}
+
+.wt-undo:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wt-undo svg {
+  width: 1.1rem;
+  height: 1.1rem;
 }
 
 .wt-answer {
@@ -1267,6 +1259,14 @@ img.wt-poster.is-ready {
   background: color-mix(in srgb, var(--tone) 9%, transparent);
 }
 
+.wt-answer.is-want {
+  --tone: var(--wt-gold);
+}
+
+.wt-answer:is(.is-skip, .is-pass) {
+  --tone: var(--wt-soft);
+}
+
 .wt-scale .wt-answer + .wt-answer {
   border-left: 1px solid var(--wt-line);
 }
@@ -1277,14 +1277,6 @@ img.wt-poster.is-ready {
 
 .wt-scale .wt-answer:last-child {
   border-radius: 0 0.8rem 0.8rem 0;
-}
-
-.wt-answer.is-unseen {
-  grid-auto-flow: column;
-  justify-content: center;
-  align-items: center;
-  gap: 0.625rem;
-  min-height: 3.5rem;
 }
 
 @media (hover: hover) {
@@ -1308,10 +1300,6 @@ img.wt-poster.is-ready {
 
 .wt-scale .wt-answer:active {
   background: color-mix(in srgb, var(--tone) 32%, transparent);
-}
-
-.wt-answer.is-unseen:active {
-  transform: scale(0.98);
 }
 
 .wt-answer kbd {
@@ -2135,7 +2123,17 @@ img.wt-poster.is-ready {
   }
 }
 
-/* ---------- What was just saved ---------- */
+/* For screen readers only. */
+.wt-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- What was just removed ---------- */
 .wt-last {
   position: fixed;
   bottom: max(1rem, env(safe-area-inset-bottom));
@@ -2190,17 +2188,8 @@ img.wt-poster.is-ready {
   transition: transform 0.2s linear;
 }
 
-/* Only where there is no room for everything at once. */
-.wt-last-more {
-  display: none;
-}
-
 .wt-last p {
   max-width: 22rem;
-}
-
-.wt-last > label {
-  white-space: nowrap;
 }
 
 .wt-credit {
@@ -2223,9 +2212,6 @@ img.wt-poster.is-ready {
     flex: 1;
   }
 
-  .wt-last > label {
-    order: 2;
-  }
 }
 
 @media (max-width: 759px) {
@@ -2517,27 +2503,22 @@ img.wt-poster.is-ready {
     display: none;
   }
 
+  .wt-deck-ask {
+    margin: 0;
+  }
+
   .wt-deck h2 {
-    margin: 0.25rem 0 0.375rem;
-    font-size: 0.9375rem;
-  }
-
-  .wt-answer-rows {
-    gap: 0.375rem;
-  }
-
-  .wt-root .wt-answer.is-unseen {
-    min-height: 3.25rem;
     font-size: 1rem;
   }
 
-  /* The bar with the last answer lies over this, never over the answers. */
+  .wt-answer-rows {
+    gap: 0.5rem;
+  }
+
+  /* The learning bar, clear of the tabs. */
   .wt-deck-answers > :last-child {
-    box-sizing: border-box;
-    align-content: start;
-    height: 7.25rem;
-    margin: 0;
-    padding-top: 0.5rem;
+    margin-top: 0.75rem;
+    margin-bottom: 1rem;
   }
 
   /* One line: a long title is cut, the answer is not. */
@@ -2713,32 +2694,6 @@ img.wt-poster.is-ready {
 
 /* Less height: the cast moves to the details. */
 @media (max-width: 759px) and (max-height: 720px) {
-  /* The links go beside "Haven’t seen it". */
-  .wt-deck h2 {
-    display: none;
-  }
-
-  .wt-answer-rows {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .wt-scale {
-    grid-column: 1 / -1;
-  }
-
-  .wt-quiet {
-    gap: 0.25rem;
-    font-size: 0.875rem;
-  }
-
-  .wt-save {
-    padding: 0;
-  }
-
-  .wt-save span {
-    display: none;
-  }
-
   .wt-deck-people,
   .wt-deck .wt-reasons li:nth-child(n + 2) {
     display: none;
@@ -2756,18 +2711,14 @@ img.wt-poster.is-ready {
   }
 }
 
-/* Too short for the seasons below the answers: one line, and "More" opens it. */
+/* No room for the learning bar. */
 @media (max-width: 759px) and (max-height: 640px) {
-  .wt-root:has(.wt-deck) .wt-last.has-seasons:not(.is-more) > label {
+  .wt-deck-answers > :last-child:not(.wt-answer-rows) {
     display: none;
   }
 
-  .wt-root:has(.wt-deck) .wt-last.has-seasons .wt-last-more {
-    display: block;
-  }
-
-  .wt-deck-answers > :last-child {
-    height: 4.25rem;
+  .wt-answer-rows {
+    margin-bottom: 0.5rem;
   }
 }
 
@@ -2848,9 +2799,12 @@ img.wt-poster.is-ready {
     font-size: 1.5rem;
   }
 
-  .wt-deck h2,
   .wt-deck-people {
     display: none;
+  }
+
+  .wt-deck h2 {
+    font-size: 1rem;
   }
 
   .wt-deck-about {
@@ -2868,24 +2822,16 @@ img.wt-poster.is-ready {
     display: none;
   }
 
-  /* All the answers on one line, to leave room for the story. */
   .wt-answer-rows {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 0.5rem;
+    gap: 0.375rem;
   }
 
-  .wt-root .wt-answer.is-unseen {
-    padding-inline: 0.625rem;
-  }
-
-  .wt-quiet {
-    gap: 0.25rem;
-    font-size: 0.8125rem;
+  .wt-deck-ask {
+    margin: 0;
   }
 
   .wt-root .wt-answer {
-    min-height: 3.375rem;
+    min-height: 2.875rem;
     padding: 0.25rem 0.125rem;
     gap: 0.2rem;
     font-size: 0.75rem;
@@ -2905,10 +2851,6 @@ img.wt-poster.is-ready {
     flex-wrap: nowrap;
     width: calc(100vw - 2rem);
     padding-block: 0.125rem;
-  }
-
-  .wt-last > label {
-    order: 0;
   }
 
   .wt-last-time {

@@ -2,7 +2,6 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from "react";
 import { X } from "lucide-react";
-import { SeasonSelect } from "@watch/components/Editor";
 import { wasSkipped } from "@watch/lib/engine";
 import type { Entry } from "@watch/lib/types";
 import type { WatchLog } from "@watch/lib/useWatchLog";
@@ -19,26 +18,30 @@ function savedAs(entry: Entry | undefined): string {
 
 const TICK_MS = 200;
 const EXIT_MS = 220;
+const STAY_MS = 5000;
 const SWIPE_PX = 36;
 const TAP_PX = 10;
 
-/** What was just saved, with one-tap corrections. Optional: it leaves by itself, with a tap elsewhere, or with a swipe down. */
+/**
+ * Answers save without a message on the screen; screen readers still hear them. Only a title removed
+ * from the history shows a bar, because that cannot be undone anywhere else.
+ */
 export function LastAnswerBar({ log }: { log: WatchLog }) {
-  if (!log.last) return null;
-  const { key } = log.last;
-  const entry = log.entries.get(key);
-  // A new answer for the same title starts a new bar.
-  return <Bar key={`${key} ${entry?.state} ${entry?.rating}`} log={log} last={log.last} entry={entry} />;
+  const { last } = log;
+  const entry = last ? log.entries.get(last.key) : undefined;
+  return (
+    <>
+      <p className="wt-sr" role="status">
+        {last && (entry ?? last.before) ? `${(entry ?? last.before)!.meta.title}: ${savedAs(entry)}` : ""}
+      </p>
+      {last?.before && !entry ? <RemovedBar key={last.key} log={log} name={last.before.meta.title} /> : null}
+    </>
+  );
 }
 
-function Bar({ log, last, entry }: { log: WatchLog; last: NonNullable<WatchLog["last"]>; entry: Entry | undefined }) {
-  const name = (entry ?? last.before)?.meta.title;
-  // A series just marked as seen can be set to an earlier season.
-  const seasons = entry?.state === "seen" && !entry.picked_at && entry.viewings.length <= 1 && entry.media === "tv" && (entry.meta.seasons ?? 0) > 1;
-  const [more, setMore] = useState(false);
+/** It leaves by itself, with a tap elsewhere, or with a swipe down. */
+function RemovedBar({ log, name }: { log: WatchLog; name: string }) {
   const [leaving, setLeaving] = useState(false);
-
-  const stay = seasons ? 5000 : 2500;
 
   const bar = useRef<HTMLElement>(null);
   const fill = useRef<HTMLSpanElement>(null);
@@ -53,19 +56,19 @@ function Bar({ log, last, entry }: { log: WatchLog; last: NonNullable<WatchLog["
   }, [leaving]);
 
   useEffect(() => {
-    let left = stay;
+    let left = STAY_MS;
     const timer = setInterval(() => {
       const el = bar.current;
       if (!el) return;
-      // It waits while it is in use: a finger or mouse on it, keyboard focus in it, or its list open.
-      const inUse = pressed.current || el.matches(":has(:focus-visible, select:focus)") || (matchMedia("(hover: hover)").matches && el.matches(":hover"));
-      if (inUse) left = stay;
+      // It waits while it is in use: a finger or mouse on it, keyboard focus in it.
+      const inUse = pressed.current || el.matches(":has(:focus-visible)") || (matchMedia("(hover: hover)").matches && el.matches(":hover"));
+      if (inUse) left = STAY_MS;
       else if (!document.hidden) left -= TICK_MS;
-      fill.current?.style.setProperty("transform", `scaleX(${Math.max(0, left / stay)})`);
+      fill.current?.style.setProperty("transform", `scaleX(${Math.max(0, left / STAY_MS)})`);
       if (left <= 0) setLeaving(true);
     }, TICK_MS);
     return () => clearInterval(timer);
-  }, [more, stay]);
+  }, []);
 
   // A tap anywhere else dismisses it, and still does what it was for. A scroll or a swipe does not count.
   // Not "click": iOS does not send that for taps on plain parts of the page.
@@ -101,14 +104,14 @@ function Bar({ log, last, entry }: { log: WatchLog; last: NonNullable<WatchLog["
   return (
     <aside
       ref={bar}
-      className={`wt-last ${seasons ? "has-seasons" : ""} ${more ? "is-more" : ""} ${leaving ? "is-leaving" : ""}`}
-      aria-label="Last answer"
+      className={`wt-last ${leaving ? "is-leaving" : ""}`}
+      aria-label="Removed"
       onKeyDown={(e) => {
         if (e.key === "Escape") setLeaving(true);
       }}
       onPointerDown={(e) => {
         pressed.current = true;
-        if (e.button !== 0 || (e.target as HTMLElement).closest("input, select, button")) return;
+        if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
         drag.current = { id: e.pointerId, y: e.clientY, dy: 0 };
         e.currentTarget.setPointerCapture(e.pointerId);
       }}
@@ -124,15 +127,9 @@ function Bar({ log, last, entry }: { log: WatchLog; last: NonNullable<WatchLog["
       <span className="wt-last-time" aria-hidden="true">
         <span ref={fill} />
       </span>
-      <p role="status">
-        <strong>{name}</strong> {savedAs(entry)}
+      <p>
+        <strong>{name}</strong> Removed
       </p>
-      {seasons ? <SeasonSelect entry={entry} log={log} /> : null}
-      {seasons ? (
-        <button type="button" className="wt-link wt-last-more" aria-expanded={more} onClick={() => setMore(!more)}>
-          {more ? "Less" : "More"}
-        </button>
-      ) : null}
       <button type="button" className="wt-link" onClick={log.undo}>
         Undo
       </button>

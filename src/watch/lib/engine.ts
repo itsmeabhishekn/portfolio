@@ -9,6 +9,22 @@ import type { BrowseQuery, Entry, Rating, RelatedTitle, Relation, Title, Viewing
 export const titleKey = (t: { media: string; id: number }) => `${t.media}:${t.id}`;
 export const entryKey = (e: { media: string; tmdb_id: number }) => `${e.media}:${e.tmdb_id}`;
 
+/** The same film can be on TMDB twice. Same name, language and year: the same film. Remakes differ in language or year. */
+const sameKey = (t: Title) => `${t.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()}|${t.lang}|${t.released.slice(0, 4)}`;
+
+/** Leaves out copies of answered titles, and all but the best known copy in the pool. */
+function withoutCopies(items: Iterable<[string, PoolItem]>, entries: Entry[]): [string, PoolItem][] {
+  const answered = new Map(entries.map((e) => [sameKey(e.meta), entryKey(e)]));
+  const best = new Map<string, [string, PoolItem]>();
+  for (const [key, item] of items) {
+    const same = sameKey(item.title);
+    if (answered.has(same) && answered.get(same) !== key) continue;
+    const other = best.get(same);
+    if (!other || item.title.votes > other[1].title.votes) best.set(same, [key, item]);
+  }
+  return [...best.values()];
+}
+
 /* ---------- Dates (YYYY-MM-DD) ---------- */
 
 export function addMonths(day: string, months: number): string {
@@ -164,7 +180,7 @@ function rank(pool: Pool, entries: Entry[], taste: Taste): { item: PoolItem; sco
   for (const e of entries) {
     if (e.state === "unseen" && !items.has(entryKey(e))) items.set(entryKey(e), { title: e.meta, links: [] });
   }
-  return [...items]
+  return withoutCopies(items, entries)
     .flatMap(([key, item]) => {
       const state = byKey.get(key)?.state;
       if (state && state !== "unseen") return [];
@@ -264,7 +280,7 @@ export function slideshow(rows: PickRow[], count: number): Pick[] {
 export function nextQuestions(pool: Pool, entries: Entry[], limit: number): Pick[] {
   const taste = buildTaste(entries);
   const answered = new Set(entries.map(entryKey));
-  const scored = [...pool].flatMap(([key, item]) => {
+  const scored = withoutCopies(pool, entries).flatMap(([key, item]) => {
     if (answered.has(key)) return [];
     let tie = 0;
     let from: { entry: Entry; relation: Relation } | null = null;

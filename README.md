@@ -32,7 +32,7 @@ A Home and Lock Screen widget that runs in the Claude app (iOS 26.4 or later). I
 
 `/watch/` asks "have you seen this?" one title at a time and builds a watch history from the answers. Everything is in `src/watch/`, plus one Edge Function and one table. It has no tab and is not on `/apps/`, because it is private. `/watch/?demo=1` runs on sample data.
 
-- **Questions** start with famous titles in several languages, then follow the answers: sequels, the same director or lead, similar titles, and the languages that get a "seen". Every button ends the question for good. Skip is stored as `unseen` with `muted`, so it does not count as an answer.
+- **Questions** start with famous titles in several languages, then follow the answers: sequels, the same director or lead, similar titles, and the languages that get a "seen". Every button ends the question for good. Skip is stored as `unseen` with `muted`, so it does not count as an answer. A film that TMDB lists twice is asked once, and answers from another device are loaded when the page is looked at again.
 - **Dates** are only stored when given, in the details of a title. Older answers can also have a memory score in `viewings`; it is no longer asked.
 - **Recommendations** are scored in the browser from genre, language, TMDB rating and ties to titles you liked. Crime thrillers get a head start, a row and a filter of their own (`isCrimeThriller`). No AI.
 - **Never suggested:** Star Wars, Marvel, DC and other Hollywood superheroes (`src/watch/lib/unwanted.ts`).

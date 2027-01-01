@@ -87,6 +87,9 @@ export function Tonight({
   };
   const rows = (layout ?? []).map((row) => ({ ...row, picks: row.picks.filter(isOpen) })).filter((row) => row.picks.length > 0);
   const slides = slideshow(rows, SLIDES);
+  // A film in the slideshow is not repeated in the rows below it.
+  const sliding = new Set(slides.map((s) => titleKey(s.title)));
+  const below = rows.map((row) => ({ ...row, picks: row.picks.filter((p) => !sliding.has(titleKey(p.title))) })).filter((row) => row.picks.length > 0);
 
   const rewatches = dueRewatches(all, today)
     .filter((r) => isWanted(r.entry.meta) && !r.entry.picked_at && passes(r.entry.meta, filter))
@@ -191,8 +194,8 @@ export function Tonight({
 
         {!poolReady && !poolError ? <LoadingRows /> : null}
 
-        {rows.map((row, i) => (
-          <PickRowView key={row.id} row={row} log={log} onOpen={onOpen}>
+        {(below.length || !rewatches.length ? below : [null]).map((row, i) => (
+          <PickRowView key={row?.id ?? "rewatch"} row={row} log={log} onOpen={onOpen}>
             {/* Rewatches sit high on the page, right after the top picks. */}
             {i === 0 && rewatches.length ? (
               <Row heading="Worth another watch" note="Favourites you haven’t seen in years">
@@ -231,7 +234,8 @@ export function Tonight({
   );
 }
 
-function PickRowView({ row, log, onOpen, children }: { row: PickRow; log: WatchLog; onOpen: (title: Title, note?: string) => void; children?: React.ReactNode }) {
+function PickRowView({ row, log, onOpen, children }: { row: PickRow | null; log: WatchLog; onOpen: (title: Title, note?: string) => void; children?: React.ReactNode }) {
+  if (!row) return children;
   const ranked = row.id === "top";
   return (
     <>

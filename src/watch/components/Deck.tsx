@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { Bookmark, EyeOff, Heart, Meh, ThumbsDown, ThumbsUp, type LucideIcon } from "lucide-react";
+import { Bookmark, EyeOff, Heart, Meh, SkipForward, ThumbsDown, ThumbsUp, Undo2, X, type LucideIcon } from "lucide-react";
 import { factsOf, Poster, Wash } from "@watch/components/art";
 import { Score } from "@watch/components/FilmRow";
 import { Reasons } from "@watch/components/Reasons";
@@ -22,10 +22,17 @@ const SCALE: { value: Answer; label: string; Icon: LucideIcon }[] = [
   { value: "okay", label: "Okay", Icon: Meh },
   { value: "disliked", label: "Disliked", Icon: ThumbsDown },
 ];
+/** For a title that was not seen. */
+const REST: typeof SCALE = [
+  { value: "unseen", label: "Not seen", Icon: EyeOff },
+  { value: "want", label: "Save", Icon: Bookmark },
+  { value: "skip", label: "Not for me", Icon: X },
+  { value: "pass", label: "Skip", Icon: SkipForward },
+];
 /** What the card says as it leaves. */
 const STAMPS: Record<Answer, string> = { loved: "Loved", liked: "Liked", okay: "Okay", disliked: "Disliked", unseen: "Not seen", want: "Saved", skip: "Not for me", pass: "Skipped" };
-/** The number keys, in this order. */
-const KEYS: Answer[] = ["loved", "liked", "okay", "disliked", "unseen", "want", "skip", "pass"];
+/** The number keys follow the buttons. */
+const KEYS = [...SCALE, ...REST].map((a) => a.value);
 
 type Leaving = { id: number; title: Title; value: Answer; from: number };
 
@@ -103,9 +110,17 @@ export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; 
     }
   }
 
+  // Only answers: a title removed from the history has its own Undo.
+  const undoName = log.last ? entries.get(log.last.key)?.meta.title : undefined;
+  const canUndo = undoName !== undefined;
+
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (paused || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if ((event.target as HTMLElement).closest("input, select, textarea")) return;
+    if (event.key === "u" && canUndo) {
+      log.undo();
+      return;
+    }
     const arrows: Record<string, Answer> = { ArrowRight: "liked", ArrowLeft: "unseen", ArrowDown: "pass" };
     const value = arrows[event.key] ?? KEYS[Number(event.key) - 1];
     if (!value) return;
@@ -128,7 +143,17 @@ export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; 
   }
 
   const seen = [...entries.values()].filter((e) => e.state === "seen").length;
-  const keyOf = (value: Answer) => <kbd aria-hidden="true">{KEYS.indexOf(value) + 1}</kbd>;
+  const bar = (name: string, answers: typeof SCALE) => (
+    <div className="wt-scale" role="group" aria-label={name}>
+      {answers.map(({ value, label, Icon }) => (
+        <button key={value} type="button" className={`wt-answer is-${value}`} onClick={() => give(value)}>
+          <Icon aria-hidden="true" />
+          <span>{label}</span>
+          <kbd aria-hidden="true">{KEYS.indexOf(value) + 1}</kbd>
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <section className="wt-deck" aria-labelledby="wt-deck-title">
@@ -164,11 +189,6 @@ export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; 
           <span className="wt-stamp is-left" aria-hidden="true">
             {STAMPS.unseen}
           </span>
-          {/* On the card, but not a place to drag it from. */}
-          <button type="button" className="wt-save" aria-label="Save: want to watch" title="Want to watch" onPointerDown={(e) => e.stopPropagation()} onClick={() => give("want")}>
-            <Bookmark aria-hidden="true" />
-            <span>Save</span>
-          </button>
         </div>
         {leaving.map((l) => (
           <div key={l.id} className={`wt-card is-leaving to-${l.value}`} style={{ "--from": `${l.from}px` } as CSSProperties} aria-hidden="true">
@@ -194,30 +214,17 @@ export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; 
         </div>
         <About key={`about ${titleKey(title)}`} title={title} log={log} />
         <div className="wt-deck-answers">
-          <h2>Seen it? How was it?</h2>
-          <div className="wt-answer-rows">
-            <div className="wt-scale" role="group" aria-label="Seen it? How was it?">
-              {SCALE.map(({ value, label, Icon }) => (
-                <button key={value} type="button" className={`wt-answer is-${value}`} onClick={() => give(value)}>
-                  <Icon aria-hidden="true" />
-                  <span>{label}</span>
-                  {keyOf(value)}
-                </button>
-              ))}
-            </div>
-            <button type="button" className="wt-answer is-unseen" onClick={() => give("unseen")}>
-              <EyeOff aria-hidden="true" />
-              <span>Haven’t seen it</span>
-              {keyOf("unseen")}
+          <div className="wt-deck-ask">
+            <h2>Seen it? How was it?</h2>
+            {/* It keeps its place while there is nothing to undo. */}
+            <button type="button" className="wt-undo" disabled={!canUndo} aria-label={canUndo ? `Undo: ${undoName}` : "Undo"} title={canUndo ? `Undo: ${undoName}` : undefined} onClick={log.undo}>
+              <Undo2 aria-hidden="true" />
+              Undo
             </button>
-            <div className="wt-quiet">
-              <button type="button" className="wt-link is-pass" onClick={() => give("pass")}>
-                Skip
-              </button>
-              <button type="button" className="wt-link is-skip" onClick={() => give("skip")}>
-                Not for me
-              </button>
-            </div>
+          </div>
+          <div className="wt-answer-rows">
+            {bar("Seen it? How was it?", SCALE)}
+            {bar("Not seen it?", REST)}
           </div>
           {seen < WARM_UP ? (
             <div className="wt-warmup">

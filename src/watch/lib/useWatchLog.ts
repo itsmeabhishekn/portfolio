@@ -18,6 +18,8 @@ import type { Entry, Rating, Title, TitleDetails, Viewing } from "@watch/lib/typ
 import { isWanted } from "@watch/lib/unwanted";
 
 const SEEDS_PER_ROUND = 8;
+/** Away for longer than this, the entries are loaded again. */
+const AWAY_MS = 5000;
 
 /** "pass" is the Skip button: no answer, but the question is not asked again. */
 export type Answer = Rating | "want" | "unseen" | "skip" | "pass";
@@ -76,6 +78,33 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
     if (!supabase) return;
     const rows = await loadEntries(supabase, userId);
     show(new Map(rows.map((e) => [entryKey(e), withoutGuess(e)])));
+  }, [show, supabase, userId]);
+
+  // Answers given on another device, or in another tab, count here too once this one is looked at again.
+  useEffect(() => {
+    if (!supabase) return;
+    let hiddenAt = 0;
+    const refresh = () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (!hiddenAt || Date.now() - hiddenAt < AWAY_MS) return;
+      hiddenAt = 0;
+      // After the saves that are still on their way.
+      saves.current = saves.current.then(async () => {
+        const before = latest.current;
+        try {
+          const rows = await loadEntries(supabase, userId);
+          // An answer given meanwhile wins; the next return tries again.
+          if (latest.current === before) show(new Map(rows.map((e) => [entryKey(e), withoutGuess(e)])));
+        } catch {
+          // Offline: what is here stays.
+        }
+      });
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
   }, [show, supabase, userId]);
 
   /** Shows the change at once, then saves it. A failed save is taken back, unless the title changed again since. */

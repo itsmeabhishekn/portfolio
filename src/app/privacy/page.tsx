@@ -221,7 +221,12 @@ export default function PrivacyPage() {
               for the watch log. Your browser loads posters from TMDB directly, so TMDB
               sees your IP address. It is not sent your account details or
               ratings. Trailers play from YouTube, and only when you press
-              Trailer.
+              Trailer.{" "}
+              Film data and artwork are from{" "}
+              <a href="https://www.themoviedb.org/" className={linkClass}>
+                TMDB
+              </a>. This product uses
+              the TMDB API but is not endorsed or certified by TMDB.
             </li>
             <li>
               <strong>GitHub</strong>: runs the scheduled job tracker crawler,

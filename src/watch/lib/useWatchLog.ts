@@ -15,6 +15,7 @@ import {
   type Pool,
 } from "@watch/lib/engine";
 import type { Entry, Rating, Title, TitleDetails, Viewing } from "@watch/lib/types";
+import { isWanted } from "@watch/lib/unwanted";
 
 const SEEDS_PER_ROUND = 8;
 
@@ -46,7 +47,10 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
   const [entries, setEntries] = useState<ReadonlyMap<string, Entry>>(
     () => new Map(demo ? demoEntries(today).map((e) => [entryKey(e), e]) : []),
   );
-  const [pool, setPool] = useState<Pool>(() => (demo ? demoPool() : new Map()));
+  const [pool, setPool] = useState<Pool>(() => (demo ? new Map([...demoPool()].filter(([, i]) => isWanted(i.title))) : new Map()));
+  /** Questions passed over with Skip. Only for this visit, so they come back another day. */
+  const [passed, setPassed] = useState<ReadonlySet<string>>(new Set());
+  const pass = useCallback((key: string) => setPassed((all) => new Set([...all, key])), []);
   const [loaded, setLoaded] = useState(demo);
   /** Suggestions: "loading" until the first round is in, so they do not jump about. */
   const [fetching, setFetching] = useState(false);
@@ -114,7 +118,13 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
           entry.state === "seen" && entry.media === "tv" ? (entry.seasons_seen ?? title.seasons ?? null) : entry.seasons_seen;
         put(key, { ...entry, seasons_seen, meta: title, meta_at: new Date().toISOString() });
       }
-      setPool((p) => addToPool(p, titles, details.map((d) => ({ from: titleKey(d.title), items: d.related }))));
+      setPool((p) =>
+        addToPool(
+          p,
+          titles.filter(isWanted),
+          details.map((d) => ({ from: titleKey(d.title), items: d.related.filter((r) => isWanted(r.title)) })),
+        ),
+      );
     },
     [put],
   );
@@ -272,6 +282,8 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
     message,
     poolError,
     last,
+    passed,
+    pass,
     setMessage,
     clearLast: () => setLast(null),
     fetchMore,

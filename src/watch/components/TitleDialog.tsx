@@ -8,6 +8,7 @@ import { Reasons } from "@watch/components/Reasons";
 import { Tile } from "@watch/components/Row";
 import { addMonths, titleKey } from "@watch/lib/engine";
 import { tintOf } from "@watch/lib/tint";
+import { isWanted } from "@watch/lib/unwanted";
 import type { Title, TitleDetails } from "@watch/lib/types";
 import type { WatchLog } from "@watch/lib/useWatchLog";
 
@@ -84,7 +85,7 @@ function Content({ title, note, log, today, onOpen, close }: Opened & { log: Wat
     .map((r) => r.title)
     .filter((t) => {
       const state = log.entries.get(titleKey(t))?.state;
-      return t.poster && state !== "seen" && state !== "skip";
+      return t.poster && isWanted(t) && state !== "seen" && state !== "skip";
     })
     .slice(0, 12);
   const extent =

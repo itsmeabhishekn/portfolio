@@ -37,11 +37,10 @@ function Bar({ log, last, entry, today }: { log: WatchLog; last: NonNullable<Wat
   const [more, setMore] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
-  // Time left: long enough to reach the sliders, less after a change, and least when both are set.
+  // Time left. Each change to a slider starts it again, so the second one can still be reached.
   const viewing = isNew ? entry.viewings[0] : undefined;
   const answers = `${viewing?.on} ${viewing?.memory} ${entry?.seasons_seen}`;
-  const [first] = useState({ answers, on: viewing?.on });
-  const stay = !isNew ? 2500 : answers === first.answers ? 9000 : viewing?.memory && viewing.on !== first.on ? 2500 : 6000;
+  const stay = isNew ? 5000 : 2500;
 
   const bar = useRef<HTMLElement>(null);
   const fill = useRef<HTMLSpanElement>(null);

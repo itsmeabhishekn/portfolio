@@ -1177,6 +1177,14 @@ img.wt-poster.is-ready {
   transition: transform 0.35s var(--wt-spring);
 }
 
+.wt-answers.is-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.wt-answer.is-pass {
+  --tone: var(--wt-soft);
+}
+
 .wt-answer.is-loved {
   --tone: var(--wt-rose);
 }
@@ -2789,10 +2797,10 @@ img.wt-poster.is-ready {
     display: none;
   }
 
-  /* All six answers on one line, to leave room for the story. */
+  /* All the answers on one line, to leave room for the story. */
   .wt-answer-rows {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 3fr 4fr;
     gap: 0.5rem;
   }
 

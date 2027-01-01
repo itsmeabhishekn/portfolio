@@ -6,6 +6,7 @@ import { browseTitles, loadFilms, loadNewFilms } from "@watch/lib/api";
 import { demoBest, demoNewFilms } from "@watch/lib/demo-data";
 import { titleKey } from "@watch/lib/engine";
 import { LISTS, type FilmList } from "@watch/lib/lists";
+import { isWanted } from "@watch/lib/unwanted";
 import type { NewFilm, Title } from "@watch/lib/types";
 
 const FILMS_PER_CALL = 25;
@@ -46,7 +47,7 @@ export function useCatalog(supabase: SupabaseClient | null, today: string) {
         // One language after the other: each is up to 19 requests to TMDB.
         for (const { id } of NEW_LANGS) {
           const found = supabase ? await loadNewFilms(supabase, id) : demoNewFilms(id, today);
-          setNewFilms((all) => ({ ...all, [id]: found }));
+          setNewFilms((all) => ({ ...all, [id]: found.filter((f) => isWanted(f.title)) }));
         }
       }),
     [once, supabase, today],
@@ -66,7 +67,7 @@ export function useCatalog(supabase: SupabaseClient | null, today: string) {
         const queries = Array.from({ length: list.pages }, (_, i) => ({ media: "movie" as const, page: i + 1, ...list.best }));
         const found = supabase ? await browseTitles(supabase, queries) : demoBest(list.best);
         // A film can move between pages while they load.
-        setBest((all) => ({ ...all, [list.id]: [...new Map(found.map((t) => [titleKey(t), t])).values()] }));
+        setBest((all) => ({ ...all, [list.id]: [...new Map(found.filter(isWanted).map((t) => [titleKey(t), t])).values()] }));
       }),
     [once, supabase],
   );

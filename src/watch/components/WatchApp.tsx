@@ -327,9 +327,7 @@ function WatchBoard({ supabase, userId, email, onExit }: { supabase: SupabaseCli
       <LastAnswerBar log={log} today={today} />
       {opened ? <TitleDialog opened={opened} log={log} today={today} onOpen={open} onClose={() => setOpened(null)} /> : null}
       <footer className="wt-credit">
-        {supabase ? null : "This is a demo with sample data: nothing you do here is saved. "}
-        Film data and artwork from <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not endorsed or
-        certified by TMDB.
+        {supabase ? null : "This is a demo with sample data: nothing you do here is saved."}
       </footer>
     </>
   );

@@ -35,6 +35,7 @@ A Home and Lock Screen widget that runs in the Claude app (iOS 26.4 or later). I
 - **Questions** start with famous titles in several languages, then follow the answers: sequels, the same director or lead, similar titles, and the languages that get a "seen".
 - **Dates** are guessed from the release date. After a "seen" answer, one slider corrects how long ago it was and another says how well you remember it. The memory score is stored with the viewing in `viewings`.
 - **Recommendations** are scored in the browser from genre, language, TMDB rating and ties to titles you liked. Crime thrillers get a head start, a row and a filter of their own (`isCrimeThriller`). No AI.
+- **Never suggested:** Star Wars, Marvel, DC and other Hollywood superheroes (`src/watch/lib/unwanted.ts`).
 - **Rewatches** come up 2 years after a title you loved and 4 years after one you liked (`REWATCH_YEARS`), sooner if you barely remember it and later if you remember every scene. Disliked titles never do.
 - **Seen it?** also shows the story, rating, cast, where it streams, and reasons for and against a title: the published lists it is on, and how you rated its genres (`reasonsFor`).
 - **New** shows films from the last six months that stream in India, in Malayalam, Tamil, Hindi and English, with the services (JustWatch data through TMDB) and TMDB ratings.
@@ -44,7 +45,7 @@ A Home and Lock Screen widget that runs in the Claude app (iOS 26.4 or later). I
 The rules are in `src/watch/lib/engine.ts`. Tests:
 
 ```bash
-node --test src/watch/lib/engine.test.mjs src/watch/lib/tint.test.mjs supabase/functions/watch-titles/tmdb.test.ts
+node --test src/watch/lib/engine.test.mjs src/watch/lib/tint.test.mjs src/watch/lib/unwanted.test.mjs supabase/functions/watch-titles/tmdb.test.ts
 ```
 
 Setup:

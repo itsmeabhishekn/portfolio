@@ -7,6 +7,7 @@ import { Hero } from "@watch/components/Hero";
 import { LoadingRows, Row, Tile } from "@watch/components/Row";
 import { addMonths, buildRows, dueRewatches, entryKey, isCrimeThriller, newSeasons, slideshow, titleKey, type Pick, type PickRow } from "@watch/lib/engine";
 import { GENRE_NAMES } from "@watch/lib/genres";
+import { isWanted } from "@watch/lib/unwanted";
 import type { Entry, Title } from "@watch/lib/types";
 import type { WatchLog } from "@watch/lib/useWatchLog";
 
@@ -72,7 +73,7 @@ export function Tonight({
   // Follow-ups: what was picked, then what was recommended on an earlier day.
   const [lastShown] = useState(() => (storageKey ? readShown(storageKey) : null));
   const picked = all.filter((e) => e.picked_at && openedAt - Date.parse(e.picked_at) > ASK_AFTER_MS);
-  const offered = lastShown && lastShown.day < today ? lastShown.titles.filter((t) => !entries.has(titleKey(t))) : [];
+  const offered = lastShown && lastShown.day < today ? lastShown.titles.filter((t) => isWanted(t) && !entries.has(titleKey(t))) : [];
   const followUps: { title: Title; entry: Entry | null }[] = [
     ...picked.map((entry) => ({ title: entry.meta, entry })),
     ...offered.map((title) => ({ title, entry: null })),
@@ -88,7 +89,7 @@ export function Tonight({
   const slides = slideshow(rows, SLIDES);
 
   const rewatches = dueRewatches(all, today)
-    .filter((r) => !r.entry.picked_at && passes(r.entry.meta, filter))
+    .filter((r) => isWanted(r.entry.meta) && !r.entry.picked_at && passes(r.entry.meta, filter))
     .slice(0, REWATCHES);
   const seasons = newSeasons(all, today).filter((e) => !e.picked_at && passes(e.meta, filter));
 

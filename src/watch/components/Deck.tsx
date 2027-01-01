@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { Bookmark, EyeOff, Heart, ThumbsDown, ThumbsUp, X, type LucideIcon } from "lucide-react";
+import { Bookmark, EyeOff, Heart, SkipForward, ThumbsDown, ThumbsUp, X, type LucideIcon } from "lucide-react";
 import { factsOf, Poster, Wash } from "@watch/components/art";
 import { Score } from "@watch/components/FilmRow";
 import { Reasons } from "@watch/components/Reasons";
@@ -29,7 +29,8 @@ type Leaving = { id: number; title: Title; value: Answer; from: number };
 
 /** "Have you seen this?" as a deck of cards. Swipe right for liked, left for not seen, or use the buttons. */
 export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; onOpen: (title: Title) => void }) {
-  const { entries, pool, fetching, poolError, canFetch, fetchMore } = log;
+  const { entries, pool: all, passed, fetching, poolError, canFetch, fetchMore } = log;
+  const pool = useMemo(() => (passed.size ? new Map([...all].filter(([key]) => !passed.has(key))) : all), [all, passed]);
   const questions = useMemo(() => nextQuestions(pool, [...entries.values()], LOW), [entries, pool]);
 
   // Keep the open card while new titles arrive, so a tap never lands on another film.
@@ -88,6 +89,13 @@ export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; 
     log.answer(title, value);
   }
 
+  /** No answer: the next card, and this one another day. */
+  function skip() {
+    if (!title) return;
+    setDrag(0, false);
+    log.pass(titleKey(title));
+  }
+
   function release(event: PointerEvent) {
     if (drag.current?.id !== event.pointerId) return;
     const { dx } = drag.current;
@@ -102,6 +110,11 @@ export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (paused || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if ((event.target as HTMLElement).closest("input, select, textarea")) return;
+    if (event.key === "7" || event.key === "ArrowDown") {
+      event.preventDefault();
+      skip();
+      return;
+    }
     const value = event.key === "ArrowRight" ? "liked" : event.key === "ArrowLeft" ? "unseen" : ANSWERS[Number(event.key) - 1]?.value;
     if (!value) return;
     event.preventDefault();
@@ -193,7 +206,14 @@ export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; 
           <h2>Seen it?</h2>
           <div className="wt-answer-rows">
             <div className="wt-answers">{ANSWERS.slice(0, 3).map(button)}</div>
-            <div className="wt-answers">{ANSWERS.slice(3).map((a, i) => button(a, i + 3))}</div>
+            <div className="wt-answers is-four">
+              {ANSWERS.slice(3).map((a, i) => button(a, i + 3))}
+              <button type="button" className="wt-answer is-pass" onClick={skip}>
+                <SkipForward aria-hidden="true" />
+                <span>Skip</span>
+                <kbd aria-hidden="true">7</kbd>
+              </button>
+            </div>
           </div>
           {seen < WARM_UP ? (
             <div className="wt-warmup">

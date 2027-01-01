@@ -7,6 +7,7 @@ import { Ask } from "@watch/components/FilmRow";
 import { titleKey } from "@watch/lib/engine";
 import { bareTitle, LISTS, type FilmList } from "@watch/lib/lists";
 import type { Entry, Title } from "@watch/lib/types";
+import { isWanted } from "@watch/lib/unwanted";
 import { CARD_POSTERS, type Catalog } from "@watch/lib/useCatalog";
 import type { WatchLog } from "@watch/lib/useWatchLog";
 
@@ -14,11 +15,11 @@ type Item = { title: Title; label: string };
 
 const entryOf = (log: WatchLog, title: Title) => log.entries.get(titleKey(title));
 
-/** A list's films, as far as they are loaded. */
-function itemsOf(list: FilmList, { titles, best }: Catalog): Item[] {
+/** A list's films, as far as they are loaded. Superheroes stay out, except those already watched: they count. */
+function itemsOf(list: FilmList, { titles, best }: Catalog, log: WatchLog): Item[] {
   return "rows" in list
     ? list.rows.map((row) => ({ title: titles.get(row[0]) ?? bareTitle(row), label: String(row[3] ?? row[2]) }))
-    : (best[list.id] ?? []).map((title, i) => ({ title, label: String(i + 1) }));
+    : (best[list.id] ?? []).filter((t) => isWanted(t) || entryOf(log, t)?.state === "seen").map((title, i) => ({ title, label: String(i + 1) }));
 }
 
 /** All the lists as cards, with how far you are in each. */
@@ -30,7 +31,7 @@ export function ListCards({ log, catalog, onPick }: { log: WatchLog; catalog: Ca
       <h1 className="wt-sr">Lists</h1>
       <ul className="wt-cards-list">
         {LISTS.map((list) => {
-          const items = itemsOf(list, catalog);
+          const items = itemsOf(list, catalog, log);
           const seen = items.filter(({ title }) => entryOf(log, title)?.state === "seen").length;
           return (
             <li key={list.id}>
@@ -71,7 +72,7 @@ export function ListPage({ id, log, catalog, onOpen, onPick, onBack }: {
   const [about, setAbout] = useState(false);
   useEffect(() => void loadList(list), [list, loadList]);
 
-  const items = itemsOf(list, catalog);
+  const items = itemsOf(list, catalog, log);
   const isSeen = ({ title }: Item) => entryOf(log, title)?.state === "seen";
   const seen = items.filter(isSeen).length;
   const shown = hideSeen ? items.filter((item) => !isSeen(item)) : items;

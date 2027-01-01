@@ -5,6 +5,7 @@ import { imageUrl } from "@watch/components/art";
 import { FilmRow, Score } from "@watch/components/FilmRow";
 import { titleKey } from "@watch/lib/engine";
 import type { NewFilm, Title } from "@watch/lib/types";
+import { isWanted } from "@watch/lib/unwanted";
 import { NEW_LANGS, type Catalog } from "@watch/lib/useCatalog";
 import type { WatchLog } from "@watch/lib/useWatchLog";
 
@@ -20,7 +21,10 @@ export function NewFilms({ log, catalog, onOpen }: { log: WatchLog; catalog: Cat
   const loading = !errors.new && NEW_LANGS.some(({ id }) => (lang === "all" || lang === id) && !newFilms[id]);
   const sortDay = (f: NewFilm) => f.since ?? f.title.released;
   const films = NEW_LANGS.flatMap(({ id }) => (lang === "all" || lang === id ? (newFilms[id] ?? []) : []))
-    .filter((f) => log.entries.get(titleKey(f.title))?.state !== "skip")
+    .filter(({ title }) => {
+      const state = log.entries.get(titleKey(title))?.state;
+      return state !== "skip" && (isWanted(title) || state === "seen");
+    })
     .sort((a, b) => sortDay(b).localeCompare(sortDay(a)));
 
   return (

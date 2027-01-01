@@ -38,8 +38,8 @@ type Leaving = { id: number; title: Title; value: Answer; from: number };
 
 /** "Have you seen this?" as a deck of cards. Swipe right for liked, left for not seen, or use the buttons. */
 export function Deck({ log, paused, onOpen }: { log: WatchLog; paused: boolean; onOpen: (title: Title) => void }) {
-  const { entries, pool, fetching, poolError, canFetch, fetchMore } = log;
-  const questions = useMemo(() => nextQuestions(pool, [...entries.values()], LOW), [entries, pool]);
+  const { entries, pool, recent, seed, fetching, poolError, canFetch, fetchMore } = log;
+  const questions = useMemo(() => nextQuestions(pool, [...entries.values()], LOW, recent, seed), [entries, pool, recent, seed]);
 
   // Keep the open card while new titles arrive, so a tap never lands on another film.
   const [heldKey, setHeldKey] = useState<string | null>(null);

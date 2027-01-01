@@ -68,7 +68,7 @@ export function Tonight({
   // The page is laid out once per visit, so nothing moves under the pointer.
   // Answered titles only drop out, and come back on Undo.
   const [layout, setLayout] = useState<PickRow[] | null>(null);
-  if (poolReady && !layout) setLayout(buildRows(pool, all, GENRE_NAMES, languageName, today));
+  if (poolReady && !layout) setLayout(buildRows(pool, all, GENRE_NAMES, languageName, today, log.seed));
 
   // Follow-ups: what was picked, then what was recommended on an earlier day.
   const [lastShown] = useState(() => (storageKey ? readShown(storageKey) : null));

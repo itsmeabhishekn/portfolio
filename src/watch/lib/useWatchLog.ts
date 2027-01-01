@@ -60,6 +60,10 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
   const [message, setMessage] = useState("");
   const [poolError, setPoolError] = useState("");
   const [last, setLast] = useState<LastAnswer | null>(null);
+  /** Titles answered in this visit, oldest first, so the questions keep changing subject. */
+  const [recent, setRecent] = useState<readonly string[]>([]);
+  /** New for each visit: it shuffles the questions and the rows. */
+  const [seed] = useState(() => String(Math.random()));
 
   // The newest entries, for work that finishes after several quick taps.
   const latest = useRef(entries);
@@ -260,6 +264,7 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
         void learnFrom(title);
       }
       setLast({ key, before });
+      if (!before) setRecent((all) => [...all, key]);
     },
     [learnFrom, put],
   );
@@ -286,7 +291,10 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
   );
 
   const undo = useCallback(() => {
-    if (last) put(last.key, last.before);
+    if (last) {
+      put(last.key, last.before);
+      if (!last.before) setRecent((all) => all.filter((key) => key !== last.key));
+    }
     setLast(null);
   }, [last, put]);
 
@@ -310,6 +318,8 @@ export function useWatchLog(supabase: SupabaseClient | null, userId: string, tod
     message,
     poolError,
     last,
+    recent,
+    seed,
     setMessage,
     clearLast: () => setLast(null),
     fetchMore,

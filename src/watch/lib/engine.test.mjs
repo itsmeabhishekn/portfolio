@@ -203,3 +203,36 @@ test("the same film under two TMDB ids is asked and suggested once, a remake is 
   assert.deepEqual(ids(nextQuestions(pool, answered, 9)), [3]);
   assert.deepEqual(ids(recommend(pool, answered, {}, 9)).toSorted(), [1, 3]);
 });
+
+test("a director is left alone after a few times not seen, and never comes twice in a row", () => {
+  // Two seen films by one director, each with links to the others. The rest is as famous, and by nobody in particular.
+  const by = [10, 11, 12, 13, 14, 15].map((id) => title(id, { votes: 20000 }));
+  const links = [1, 2].map((id) => ({ from: `movie:${id}`, items: by.map((t) => ({ relation: "director", title: t })) }));
+  const pool = addToPool(new Map(), Array.from({ length: 20 }, (_, i) => title(100 + i, { votes: 12000 })), links);
+  const seen = [entry(1, "loved"), entry(2, "liked")];
+  const isBy = (id) => id >= 10 && id <= 15;
+  for (const seed of ["a", "b", "c", "d"]) {
+    const asked = ids(nextQuestions(pool, seen, 11, [], seed));
+    assert.ok(asked.filter(isBy).length <= 2, `${seed}: ${asked}`);
+    // Just answered: another one has to wait.
+    const first = entry(10, null);
+    assert.ok(!isBy(ids(nextQuestions(pool, [...seen, first], 1, ["movie:10"], seed))[0]));
+    // Three times not seen: also after the wait, the others go first.
+    const no = [...seen, first, entry(11, null), entry(12, null), entry(13, null)];
+    assert.ok(!ids(nextQuestions(pool, no, 5, [], seed)).some(isBy));
+  }
+});
+
+test("genres take turns", () => {
+  const kinds = [28, 35, 27, 10749, 878];
+  const films = kinds.flatMap((g, k) => Array.from({ length: 12 }, (_, i) => title(100 * k + i + 1, { genres: [g], votes: 9000 - 1500 * k })));
+  const asked = nextQuestions(addToPool(new Map(), films), [], 10, [], "x").map((p) => p.title.genres[0]);
+  assert.equal(new Set(asked.slice(0, 5)).size, 5);
+  assert.ok(asked.every((g, i) => i === 0 || g !== asked[i - 1]));
+});
+
+test("a row has at most two films by a director", () => {
+  const by = Array.from({ length: 6 }, (_, i) => title(10 + i, { score: 9 }));
+  const pool = addToPool(new Map(), Array.from({ length: 20 }, (_, i) => title(100 + i)), [{ from: "movie:1", items: by.map((t) => ({ relation: "director", title: t })) }]);
+  assert.equal(ids(recommend(pool, [entry(1, "loved")], {}, 10)).filter((id) => id < 20).length, 2);
+});

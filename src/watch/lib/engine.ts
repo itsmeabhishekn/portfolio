@@ -74,6 +74,34 @@ export function addToPool(pool: Pool, titles: Title[], related: { from: string; 
   return next;
 }
 
+/** Titles joined by a kind of link, however many steps apart: everything by one director, or in one series. Gives each its group. */
+function families(pool: Pool, relation: "director" | "series"): Map<string, string> {
+  const parent = new Map<string, string>();
+  const top = (key: string): string => {
+    let at = key;
+    while (parent.has(at) && parent.get(at) !== at) at = parent.get(at)!;
+    parent.set(key, at);
+    return at;
+  };
+  for (const [key, { links }] of pool) {
+    for (const link of links) {
+      if (link.relation !== relation) continue;
+      const a = top(key);
+      const b = top(link.from);
+      if (a !== b) parent.set(a, b);
+    }
+  }
+  return new Map([...parent.keys()].map((key) => [key, `${relation} ${top(key)}`]));
+}
+
+/** 0 to 1, always the same for the same text. */
+function chance(text: string): number {
+  let h = 2166136261;
+  for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+}
+
 /* ---------- The favourite kind ---------- */
 
 const CRIME = 80;
@@ -102,6 +130,8 @@ export type Taste = {
   langs: Map<string, number>;
   /** Share of asked titles in a language that were seen, 0 to 1. */
   langSeen: Map<string, number>;
+  /** The same for genres. */
+  genreSeen: Map<number, number>;
   seen: Map<string, Entry>;
 };
 
@@ -110,23 +140,29 @@ export function buildTaste(entries: Entry[]): Taste {
   const genres = new Map<number, [number, number]>();
   const langs = new Map<string, [number, number]>();
   const asked = new Map<string, [number, number]>();
+  const askedGenres = new Map<number, [number, number]>();
   const seen = new Map<string, Entry>();
   const add = <K,>(map: Map<K, [number, number]>, key: K, value: number) => {
     const [sum, n] = map.get(key) ?? [0, 0];
     map.set(key, [sum + value, n + 1]);
   };
   for (const entry of entries) {
-    if (!wasSkipped(entry)) add(asked, entry.meta.lang, entry.state === "seen" ? 1 : 0);
+    if (!wasSkipped(entry)) {
+      add(asked, entry.meta.lang, entry.state === "seen" ? 1 : 0);
+      for (const genre of entry.meta.genres) add(askedGenres, genre, entry.state === "seen" ? 1 : 0);
+    }
     if (entry.state !== "seen" || !entry.rating) continue;
     seen.set(entryKey(entry), entry);
     add(langs, entry.meta.lang, RATING_WEIGHT[entry.rating]);
     for (const genre of entry.meta.genres) add(genres, genre, RATING_WEIGHT[entry.rating]);
   }
   const settle = <K,>(map: Map<K, [number, number]>) => new Map([...map].map(([k, [sum, n]]) => [k, sum / (n + 2)] as const));
+  const share = <K,>(map: Map<K, [number, number]>) => new Map([...map].map(([k, [sum, n]]) => [k, (sum + 1) / (n + 2)] as const));
   return {
     genres: settle(genres),
     langs: settle(langs),
-    langSeen: new Map([...asked].map(([k, [sum, n]]) => [k, (sum + 1) / (n + 2)] as const)),
+    langSeen: share(asked),
+    genreSeen: share(askedGenres),
     seen,
   };
 }
@@ -195,17 +231,31 @@ function rank(pool: Pool, entries: Entry[], taste: Taste): { item: PoolItem; sco
     .sort((a, b) => b.score - a.score);
 }
 
+/** Lets through two titles by a director and one of a series, for one row of films. */
+function atMost({ directors, series: seriesOf }: Record<"directors" | "series", Map<string, string>>): (key: string) => boolean {
+  const used = new Map<string, number>();
+  return (key) => {
+    const director = directors.get(key);
+    const series = seriesOf.get(key);
+    if ((director && (used.get(director) ?? 0) >= 2) || (series && used.has(series))) return false;
+    for (const group of [director, series]) if (group) used.set(group, (used.get(group) ?? 0) + 1);
+    return true;
+  };
+}
+
 export function recommend(pool: Pool, entries: Entry[], genreNames: Record<number, string>, limit: number): Pick[] {
   const taste = buildTaste(entries);
   const scored = rank(pool, entries, taste);
-  // At most 3 per seed, so one loved film does not fill the page.
+  const fits = atMost({ directors: families(pool, "director"), series: families(pool, "series") });
+  // At most 2 per seed, so one loved film does not fill the page.
   const perSeed = new Map<string, number>();
   const picks: Pick[] = [];
   for (const { item, score } of scored) {
     if (picks.length === limit) break;
     const best = bestLink(item, taste).best;
     const seed = best ? entryKey(best.entry) : "";
-    if (seed && (perSeed.get(seed) ?? 0) >= 3) continue;
+    if (seed && (perSeed.get(seed) ?? 0) >= 2) continue;
+    if (!fits(titleKey(item.title))) continue;
     perSeed.set(seed, (perSeed.get(seed) ?? 0) + 1);
     picks.push({ title: item.title, score, reason: whyPicked(item, taste, genreNames) });
   }
@@ -225,15 +275,18 @@ export function buildRows(
   genreNames: Record<number, string>,
   languageName: (code: string) => string,
   today: string,
+  seed = "",
 ): PickRow[] {
   const taste = buildTaste(entries);
   const top = recommend(pool, entries, genreNames, TOP_PICKS);
   const rows: PickRow[] = top.length ? [{ id: "top", heading: "Top picks for you", picks: top }] : [];
   const used = new Set(top.map((p) => titleKey(p.title)));
   const ranked = rank(pool, entries, taste);
+  const groups = { directors: families(pool, "director"), series: families(pool, "series") };
 
   const add = (id: string, heading: string, fits: (item: PoolItem) => boolean, min = ROW_MIN) => {
-    const found = ranked.filter(({ item }) => !used.has(titleKey(item.title)) && fits(item)).slice(0, ROW_MAX);
+    const mixed = atMost(groups);
+    const found = ranked.filter(({ item }) => !used.has(titleKey(item.title)) && fits(item) && mixed(titleKey(item.title))).slice(0, ROW_MAX);
     if (found.length < min) return false;
     for (const { item } of found) used.add(titleKey(item.title));
     rows.push({
@@ -250,13 +303,18 @@ export function buildRows(
   };
 
   add("crime", "Crime thrillers", (item) => isCrimeThriller(item.title), 2);
-  const favourites = [...taste.seen.values()].filter(enjoyed).sort((a, b) => Number(b.rating === "loved") - Number(a.rating === "loved"));
+  const favourites = [...taste.seen.values()].filter(enjoyed).sort(
+    (a, b) => Number(b.rating === "loved") - Number(a.rating === "loved") || chance(`${seed}|${entryKey(a)}`) - chance(`${seed}|${entryKey(b)}`),
+  );
   const because = (e: Entry) =>
     add(`seed:${entryKey(e)}`, `Because you ${e.rating} ${e.meta.title}`, (item) => item.links.some((l) => l.from === entryKey(e)));
   addSome(2, favourites, because);
   add("new", "New this year", (item) => item.title.released > addMonths(today, -12));
   add("tv", "Series to start", (item) => item.title.media === "tv");
-  const genres = [...taste.genres].filter(([id, liking]) => liking > 0.1 && genreNames[id]).sort((a, b) => b[1] - a[1]);
+  // Other genres on each visit, out of those you like.
+  const genres = [...taste.genres]
+    .filter(([id, liking]) => liking > 0.1 && genreNames[id])
+    .sort(([a], [b]) => chance(`${seed}|${a}`) - chance(`${seed}|${b}`));
   addSome(3, genres, ([id]) => add(`genre:${id}`, `More ${genreNames[id].toLowerCase()}`, (item) => item.title.genres.includes(id)));
   const langs = [...taste.langs].filter(([, liking]) => liking > 0.1).sort((a, b) => b[1] - a[1]);
   addSome(2, langs, ([code]) => add(`lang:${code}`, `In ${languageName(code)}`, (item) => item.title.lang === code));
@@ -276,25 +334,73 @@ export function slideshow(rows: PickRow[], count: number): Pick[] {
 
 /* ---------- "Have you seen this?" ---------- */
 
-/** How likely a title was seen: famous, in a language they watch, tied to things they saw. */
-export function nextQuestions(pool: Pool, entries: Entry[], limit: number): Pick[] {
+/** How much a tie to a seen title says about having seen this one. */
+const SEEN_TOGETHER: Record<Relation, number> = { ...LINK_WEIGHT, series: 1.3 };
+/** Cards before the same director, or the same series, may come up again. */
+const DIRECTOR_REST = 10;
+const SERIES_REST = 5;
+const SHORTLIST = 250;
+
+type Candidate = {
+  title: Title;
+  score: number;
+  reason: string;
+  seed: string;
+  director?: string;
+  series?: string;
+};
+
+/**
+ * What to ask next: famous titles in the languages and genres that get a "seen", and titles tied to seen ones.
+ * A tie counts for less with each "not seen" to it, so a director or a series is soon left alone.
+ * `recent` are the titles answered in this visit, oldest first: what was just asked about has to wait.
+ * `seed` changes the order of the genres, which take turns.
+ */
+export function nextQuestions(pool: Pool, entries: Entry[], limit: number, recent: readonly string[] = [], seed = ""): Pick[] {
   const taste = buildTaste(entries);
-  const answered = new Set(entries.map(entryKey));
-  const scored = withoutCopies(pool, entries).flatMap(([key, item]) => {
-    if (answered.has(key)) return [];
+  const byKey = new Map(entries.map((e) => [entryKey(e), e]));
+  const directors = families(pool, "director");
+  const seriesOf = families(pool, "series");
+
+  // What the answers so far say about each director, series, and group of similar titles.
+  const tally = new Map<string, { yes: number; no: number }>();
+  const groupOf = (key: string, { from, relation }: Link) =>
+    relation === "director" ? directors.get(key)! : relation === "series" ? seriesOf.get(key)! : `${relation} ${from}`;
+  const count = (group: string, entry: Entry) => {
+    const t = tally.get(group) ?? { yes: 0, no: 0 };
+    if (entry.state === "seen") t.yes++;
+    else t.no += wasSkipped(entry) ? 0.5 : 1;
+    tally.set(group, t);
+  };
+  for (const [key, entry] of byKey) {
+    const groups = new Set([directors.get(key), seriesOf.get(key), ...(pool.get(key)?.links ?? []).map((l) => groupOf(key, l))]);
+    for (const group of groups) if (group) count(group, entry);
+  }
+  const trust = (group: string) => {
+    const { yes, no } = tally.get(group) ?? { yes: 0, no: 0 };
+    return (yes + 1) / (yes + 1 + 2 * no);
+  };
+  /** More "not seen" than seen: the others go first. */
+  const tired = (group: string | undefined) => {
+    const { yes, no } = (group && tally.get(group)) || { yes: 0, no: 0 };
+    return Math.min(1, 0.3 * Math.max(0, no - yes));
+  };
+
+  const describe = (key: string, item: PoolItem): Candidate => {
     let tie = 0;
     let from: { entry: Entry; relation: Relation } | null = null;
     for (const link of item.links) {
       const entry = taste.seen.get(link.from);
       if (!entry) continue;
-      const weight = LINK_WEIGHT[link.relation] * (link.relation === "series" ? 2 : 1);
+      const weight = SEEN_TOGETHER[link.relation] * trust(groupOf(key, link));
       if (weight > tie) {
         tie = weight;
         from = { entry, relation: link.relation };
       }
     }
-    const fame = Math.log10(item.title.votes + 1) / 4.5;
-    const score = tie + fame + 1.5 * (taste.langSeen.get(item.title.lang) ?? 0.5);
+    const { title } = item;
+    const fame = Math.log10(title.votes + 1) / 4.5;
+    const genres = title.genres.length ? title.genres.reduce((sum, g) => sum + (taste.genreSeen.get(g) ?? 0.5), 0) / title.genres.length : 0.5;
     const name = from?.entry.meta.title;
     const reason = !from
       ? "Widely seen"
@@ -305,28 +411,58 @@ export function nextQuestions(pool: Pool, entries: Entry[], limit: number): Pick
           : from.relation === "cast"
             ? `Same lead as ${name}`
             : `People who saw ${name} often saw this`;
-    return [{ title: item.title, score, reason, seed: from ? entryKey(from.entry) : `lang:${item.title.lang}` }];
+    return {
+      title,
+      score: tie + fame + 1.5 * (taste.langSeen.get(title.lang) ?? 0.5) + genres + 0.3 * chance(`${seed}|${key}`) - tired(directors.get(key)) - tired(seriesOf.get(key)),
+      reason,
+      seed: from ? entryKey(from.entry) : "",
+      director: directors.get(key),
+      series: seriesOf.get(key),
+    };
+  };
+
+  const open = withoutCopies(pool, entries).flatMap(([key, item]) => (byKey.has(key) ? [] : [describe(key, item)]));
+  // Only the likeliest are compared card by card: enough for variety, and quick on a phone.
+  const left = new Set(open.sort((a, b) => b.score - a.score).slice(0, SHORTLIST));
+  const shown = recent.slice(-DIRECTOR_REST).flatMap((key) => {
+    const item = pool.get(key);
+    return item ? [describe(key, item)] : [];
   });
-  // Each pick makes the next one from the same source less likely, so the stack stays mixed.
-  const used = new Map<string, number>();
+  const genres = [...new Set([...left].flatMap((c) => c.title.genres))];
+
   const picks: Pick[] = [];
-  const left = new Set(scored);
   while (picks.length < limit && left.size > 0) {
-    let best = null;
+    // Every genre gets its turn, in an order that is new for each round and each visit.
+    const turn = recent.length + picks.length;
+    const round = Math.floor(turn / Math.max(1, genres.length));
+    const wanted = genres.toSorted((a, b) => chance(`${seed}|${round}|${a}`) - chance(`${seed}|${round}|${b}`))[turn % Math.max(1, genres.length)];
+    const lately = shown.toReversed();
+    let best: Candidate | null = null;
     let bestScore = -Infinity;
     for (const c of left) {
-      const score = c.score - 0.35 * (used.get(c.seed) ?? 0);
+      let score = c.score + (c.title.genres.includes(wanted) ? 0.6 : 0);
+      for (const [ago, s] of lately.entries()) {
+        if (ago >= DIRECTOR_REST) break;
+        if (c.director && c.director === s.director) score -= 2;
+        if (c.series && c.series === s.series && ago < SERIES_REST) score -= 2;
+        if (c.seed && c.seed === s.seed) score -= 0.35;
+        // Not the same kind of film twice in a row.
+        if (ago < 2 && c.title.genres.length) score -= (0.4 * c.title.genres.filter((g) => s.title.genres.includes(g)).length) / c.title.genres.length;
+      }
       if (score > bestScore) {
         best = c;
         bestScore = score;
       }
     }
     left.delete(best!);
-    used.set(best!.seed, (used.get(best!.seed) ?? 0) + 1);
+    shown.push(best!);
     picks.push({ title: best!.title, score: bestScore, reason: best!.reason });
   }
   return picks;
 }
+
+/** TMDB's ids: action, comedy, horror, romance, science fiction, animation, mystery, adventure, war, family, history, fantasy, music, western. */
+const GENRES = [28, 35, 27, 10749, 878, 16, 9648, 12, 10752, 10751, 36, 14, 10402, 37];
 
 const LANGS = ["en", "hi", "ml", "ta", "te", "ko", "ja", "es", "kn", "fr", "bn", "mr", "it", "de", "zh", "tr"];
 
@@ -355,7 +491,9 @@ export function nextBrowse(entries: Entry[], round: number, today: string): Brow
       { media: "tv" as const, lang, page: page(lang) },
     ]),
     // Recent releases, so new films get asked about too.
-    ...ranked.slice(0, 2).map((lang) => ({ media: "movie" as const, lang, page: 1 + round, since: addMonths(today, -12) })),
+    { media: "movie" as const, lang: ranked[round % 2], page: 1 + Math.floor(round / 2), since: addMonths(today, -12) },
+    // One more genre each time, starting elsewhere as the answers add up.
+    { media: "movie" as const, lang: ranked[round % 3], page: 1 + Math.floor(round / GENRES.length), genres: [GENRES[(entries.length + round) % GENRES.length]] },
     { media: "movie" as const, lang: wild, page: 1 },
     // Crime thrillers, in each of the top languages in turn.
     { media: "movie" as const, lang: ranked[round % 3], page: 1 + Math.floor(round / 3), genres: [CRIME, THRILLER] },
@@ -404,18 +542,10 @@ export function dueRewatches(entries: Entry[], today: string): Rewatch[] {
       const wait = rewatchMonths(entry.rating, last.memory);
       if (addMonths(last.on, wait) > today) return [];
       const years = yearsBetween(last.on, today);
-      return [{ entry, years, rank: Math.min((years * 12) / wait, 4) + dayJitter(entryKey(entry), today) }];
+      return [{ entry, years, rank: Math.min((years * 12) / wait, 4) + chance(`${entryKey(entry)}|${today}`) }];
     })
     .sort((a, b) => b.rank - a.rank)
     .map(({ entry, years }) => ({ entry, years }));
-}
-
-/** 0 to 1, the same all day: with many titles overdue, each day shows a different few. */
-function dayJitter(key: string, today: string): number {
-  let h = 2166136261;
-  for (const c of `${key}|${today}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  h = Math.imul(h ^ (h >>> 15), 2246822507);
-  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 }
 
 export function hasNewSeason(entry: Entry): boolean {

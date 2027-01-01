@@ -19,30 +19,6 @@ export function addMonths(day: string, months: number): string {
 
 const yearsBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / (365.25 * 86_400_000);
 
-type WhenStep = { label: string; months: number };
-
-const WHEN_STEPS: WhenStep[] = [
-  { label: "This month", months: 0 },
-  { label: "3 months ago", months: 3 },
-  { label: "6 months ago", months: 6 },
-  { label: "A year ago", months: 12 },
-  ...[2, 3, 4, 5, 7, 10, 15, 20, 30].map((years) => ({ label: `${years} years ago`, months: years * 12 })),
-];
-
-/** The stops of the "when did you see it?" slider, none from before the title came out. */
-export const whenSteps = (title: Title, today: string): WhenStep[] =>
-  WHEN_STEPS.filter((s) => s.months === 0 || !title.released || addMonths(today, -s.months) >= title.released);
-
-/** The stop nearest to a date. */
-export function whenStepOf(steps: WhenStep[], on: string, today: string): number {
-  const months = yearsBetween(on, today) * 12;
-  const off = (i: number) => Math.abs(steps[i].months - months);
-  return steps.reduce((best, _, i) => (off(i) < off(best) ? i : best), 0);
-}
-
-/** The stops of the "how well do you remember it?" slider. The first means not answered. */
-export const MEMORY_STEPS = ["Not set", "Barely", "Bits of it", "The main story", "Most of it", "Every scene"] as const;
-
 /** When the app stopped guessing dates. */
 const GUESSED_UNTIL = Date.parse("2027-01-01T07:39:09Z");
 
@@ -390,7 +366,13 @@ function rewatchMonths(rating: keyof typeof REWATCH_YEARS, memory: number): numb
 
 export type Rewatch = { entry: Entry; years: number };
 
-/** Titles due for another watch, the most overdue favourites first. Only those with both a date and a memory score. */
+/** Only titles with both a date and a memory score. The app no longer asks for a score, so these are the ones that have it. */
+export function canRewatch(entry: Entry): boolean {
+  const last = lastViewing(entry);
+  return enjoyed(entry) && Boolean(last?.on && last.memory);
+}
+
+/** Titles due for another watch, the most overdue favourites first. */
 export function dueRewatches(entries: Entry[], today: string): Rewatch[] {
   return entries
     .flatMap((entry) => {

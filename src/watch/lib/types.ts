@@ -49,7 +49,7 @@ export type NewFilm = { title: Title; since: string | null; services: Service[] 
 export type BrowseQuery = { media: Media; lang?: string; page: number; since?: string; genres?: number[]; minVotes?: number };
 
 /** `on`: the day, or "" when only the memory score was given.
- * `memory`: how well it is remembered, 1 (barely) to 5 (every scene). Missing until the slider is used. */
+ * `memory`: how well it is remembered, 1 (barely) to 5 (every scene). Only on older answers: it is no longer asked. */
 export type Viewing = { on: string; about: boolean; memory?: number };
 
 export type Entry = {

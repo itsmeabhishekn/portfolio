@@ -3,7 +3,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from "react";
 import { X } from "lucide-react";
 import { SeasonSelect } from "@watch/components/Editor";
-import { WatchSliders } from "@watch/components/Sliders";
 import type { Entry } from "@watch/lib/types";
 import type { WatchLog } from "@watch/lib/useWatchLog";
 
@@ -18,33 +17,26 @@ function savedAs(entry: Entry | undefined): string {
 
 const TICK_MS = 200;
 const EXIT_MS = 220;
-/** Long enough to read what was chosen. */
-const DONE_MS = 800;
 const SWIPE_PX = 36;
 const TAP_PX = 10;
 
 /** What was just saved, with one-tap corrections. Optional: it leaves by itself, with a tap elsewhere, or with a swipe down. */
-export function LastAnswerBar({ log, today }: { log: WatchLog; today: string }) {
+export function LastAnswerBar({ log }: { log: WatchLog }) {
   if (!log.last) return null;
   const { key } = log.last;
   const entry = log.entries.get(key);
   // A new answer for the same title starts a new bar.
-  return <Bar key={`${key} ${entry?.state} ${entry?.rating}`} log={log} last={log.last} entry={entry} today={today} />;
+  return <Bar key={`${key} ${entry?.state} ${entry?.rating}`} log={log} last={log.last} entry={entry} />;
 }
 
-function Bar({ log, last, entry, today }: { log: WatchLog; last: NonNullable<WatchLog["last"]>; entry: Entry | undefined; today: string }) {
+function Bar({ log, last, entry }: { log: WatchLog; last: NonNullable<WatchLog["last"]>; entry: Entry | undefined }) {
   const name = (entry ?? last.before)?.meta.title;
-  const isNew = entry?.state === "seen" && !entry.picked_at && entry.viewings.length <= 1;
-  const seasons = isNew && entry.media === "tv" && (entry.meta.seasons ?? 0) > 1;
+  // A series just marked as seen can be set to an earlier season.
+  const seasons = entry?.state === "seen" && !entry.picked_at && entry.viewings.length <= 1 && entry.media === "tv" && (entry.meta.seasons ?? 0) > 1;
   const [more, setMore] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
-  // Time left. A change to one slider starts it again, so the other can still be reached. With both set, it is done.
-  const viewing = isNew ? entry.viewings[0] : undefined;
-  const answers = `${viewing?.on} ${viewing?.memory} ${entry?.seasons_seen}`;
-  const [first] = useState(answers);
-  const done = Boolean(viewing?.on && viewing.memory && answers !== first);
-  const stay = !isNew ? 2500 : done ? DONE_MS : 5000;
+  const stay = seasons ? 5000 : 2500;
 
   const bar = useRef<HTMLElement>(null);
   const fill = useRef<HTMLSpanElement>(null);
@@ -64,14 +56,14 @@ function Bar({ log, last, entry, today }: { log: WatchLog; last: NonNullable<Wat
       const el = bar.current;
       if (!el) return;
       // It waits while it is in use: a finger or mouse on it, keyboard focus in it, or its list open.
-      const inUse = pressed.current || el.matches(":has(:focus-visible, select:focus)") || (!done && matchMedia("(hover: hover)").matches && el.matches(":hover"));
+      const inUse = pressed.current || el.matches(":has(:focus-visible, select:focus)") || (matchMedia("(hover: hover)").matches && el.matches(":hover"));
       if (inUse) left = stay;
       else if (!document.hidden) left -= TICK_MS;
       fill.current?.style.setProperty("transform", `scaleX(${Math.max(0, left / stay)})`);
       if (left <= 0) setLeaving(true);
     }, TICK_MS);
     return () => clearInterval(timer);
-  }, [answers, done, more, stay]);
+  }, [more, stay]);
 
   // A tap anywhere else dismisses it, and still does what it was for. A scroll or a swipe does not count.
   // Not "click": iOS does not send that for taps on plain parts of the page.
@@ -107,7 +99,7 @@ function Bar({ log, last, entry, today }: { log: WatchLog; last: NonNullable<Wat
   return (
     <aside
       ref={bar}
-      className={`wt-last ${isNew ? "has-sliders" : ""} ${seasons ? "has-seasons" : ""} ${more ? "is-more" : ""} ${leaving ? "is-leaving" : ""}`}
+      className={`wt-last ${seasons ? "has-seasons" : ""} ${more ? "is-more" : ""} ${leaving ? "is-leaving" : ""}`}
       aria-label="Last answer"
       onKeyDown={(e) => {
         if (e.key === "Escape") setLeaving(true);
@@ -133,9 +125,8 @@ function Bar({ log, last, entry, today }: { log: WatchLog; last: NonNullable<Wat
       <p role="status">
         <strong>{name}</strong> {savedAs(entry)}
       </p>
-      {isNew ? <WatchSliders entry={entry} log={log} today={today} /> : null}
-      {isNew ? <SeasonSelect entry={entry} log={log} /> : null}
-      {isNew ? (
+      {seasons ? <SeasonSelect entry={entry} log={log} /> : null}
+      {seasons ? (
         <button type="button" className="wt-link wt-last-more" aria-expanded={more} onClick={() => setMore(!more)}>
           {more ? "Less" : "More"}
         </button>

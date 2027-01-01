@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { WatchSliders } from "@watch/components/Sliders";
-import { enjoyed, entryKey } from "@watch/lib/engine";
+import { canRewatch, entryKey } from "@watch/lib/engine";
 import type { Entry, Viewing } from "@watch/lib/types";
 import type { WatchLog } from "@watch/lib/useWatchLog";
 
@@ -26,6 +25,7 @@ export function EntryEditor({ entry, log, today, onRemoved }: { entry: Entry; lo
     <div className="wt-editor">
       <h3>Your history</h3>
       <ul className="wt-viewings">
+        {entry.viewings.length === 0 ? <li>{watchedText(null)}</li> : null}
         {entry.viewings.map((v, i) => (
           <li key={`${v.on}-${i}`}>
             {watchedText(v)}
@@ -42,8 +42,6 @@ export function EntryEditor({ entry, log, today, onRemoved }: { entry: Entry; lo
           </li>
         ))}
       </ul>
-      <WatchSliders entry={entry} log={log} today={today} />
-      <p className="wt-facts">{enjoyed(entry) ? "Set both to have it suggested for a rewatch." : "Only titles you loved or liked are suggested for a rewatch."}</p>
       <div className="wt-actions">
         <label>
           Date <input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} />
@@ -64,10 +62,12 @@ export function EntryEditor({ entry, log, today, onRemoved }: { entry: Entry; lo
         <SeasonSelect entry={entry} log={log} />
       </div>
       <div className="wt-actions">
-        <label className="wt-check">
-          <input type="checkbox" checked={!entry.muted} onChange={(e) => log.change(key, { muted: !e.target.checked })} />
-          {entry.media === "tv" ? "Suggest rewatches and new seasons" : "Suggest a rewatch after some years"}
-        </label>
+        {entry.media === "tv" || canRewatch(entry) ? (
+          <label className="wt-check">
+            <input type="checkbox" checked={!entry.muted} onChange={(e) => log.change(key, { muted: !e.target.checked })} />
+            {!canRewatch(entry) ? "Suggest new seasons" : entry.media === "tv" ? "Suggest rewatches and new seasons" : "Suggest a rewatch after some years"}
+          </label>
+        ) : null}
         <button
           type="button"
           className="wt-link"

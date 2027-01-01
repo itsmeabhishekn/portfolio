@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  addMonths, addToPool, buildRows, buildTaste, dueRewatches, isCrimeThriller, newSeasons, nextBrowse, nextQuestions, pickSeeds, reasonsFor, recommend, slideshow, staleEntries, whenStepOf, whenSteps, withoutGuess,
+  addMonths, addToPool, buildRows, buildTaste, dueRewatches, isCrimeThriller, newSeasons, nextBrowse, nextQuestions, pickSeeds, reasonsFor, recommend, slideshow, staleEntries, withoutGuess,
 } from "./engine.ts";
 
 const TODAY = "2026-12-29";
@@ -133,14 +133,6 @@ test("series are refreshed after two weeks, films after four months", () => {
     entry(1, "loved", { media: "tv", meta_at: at(15) }), entry(2, "loved", { meta_at: at(15) }), entry(3, "loved", { meta_at: at(121) }),
   ];
   assert.deepEqual(ids(staleEntries(rows, Date.parse("2026-12-29"), 5)), [3, 1]);
-});
-
-test("the slider starts at the nearest stop and never goes back before the release", () => {
-  const steps = whenSteps(title(1, { released: "2021-06-01" }), TODAY);
-  assert.equal(steps.at(-1).label, "5 years ago");
-  assert.equal(steps[whenStepOf(steps, "2023-11-01", TODAY)].label, "3 years ago");
-  assert.equal(whenStepOf(steps, TODAY, TODAY), 0);
-  assert.equal(whenSteps(title(1, { released: TODAY }), TODAY).length, 1);
 });
 
 test("a rewatch comes sooner when barely remembered, later when every scene is", () => {

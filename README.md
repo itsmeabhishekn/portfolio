@@ -33,10 +33,10 @@ A Home and Lock Screen widget that runs in the Claude app (iOS 26.4 or later). I
 `/watch/` asks "have you seen this?" one title at a time and builds a watch history from the answers. Everything is in `src/watch/`, plus one Edge Function and one table. It has no tab and is not on `/apps/`, because it is private. `/watch/?demo=1` runs on sample data.
 
 - **Questions** start with famous titles in several languages, then follow the answers: sequels, the same director or lead, similar titles, and the languages that get a "seen".
-- **Dates and memory** are only stored when given. After a "seen" answer, one slider says how long ago it was and another how well you remember it. Both are kept in `viewings`.
+- **Dates** are only stored when given, in the details of a title. Older answers can also have a memory score in `viewings`; it is no longer asked.
 - **Recommendations** are scored in the browser from genre, language, TMDB rating and ties to titles you liked. Crime thrillers get a head start, a row and a filter of their own (`isCrimeThriller`). No AI.
 - **Never suggested:** Star Wars, Marvel, DC and other Hollywood superheroes (`src/watch/lib/unwanted.ts`).
-- **Rewatches** need both a date and a memory score. They come up 2 years after a title you loved and 4 years after one you liked (`REWATCH_YEARS`), sooner if you barely remember it and later if you remember every scene. Disliked titles never do.
+- **Rewatches** need both a date and a memory score, so only titles from when the score was asked come up. That is 2 years after a title you loved and 4 years after one you liked (`REWATCH_YEARS`), sooner if you barely remember it and later if you remember every scene. Disliked titles never do.
 - **Seen it?** also shows the story, rating, cast, where it streams, and reasons for and against a title: the published lists it is on, and how you rated its genres (`reasonsFor`).
 - **New** shows films from the last six months that stream in India, in Malayalam, Tamil, Hindi and English, with the services (JustWatch data through TMDB) and TMDB ratings.
 - **Lists** has the critics' poll of Sight and Sound, the winners at Cannes and of India's National Film Awards (`src/watch/lib/list-data.ts`), and TMDB's best rated films. A tick marks a film as watched.

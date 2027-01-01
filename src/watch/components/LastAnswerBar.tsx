@@ -41,7 +41,7 @@ function Bar({ log, last, entry, today }: { log: WatchLog; last: NonNullable<Wat
   const viewing = isNew ? entry.viewings[0] : undefined;
   const answers = `${viewing?.on} ${viewing?.memory} ${entry?.seasons_seen}`;
   const [first] = useState({ answers, on: viewing?.on });
-  const stay = !isNew ? 5000 : answers === first.answers ? 9000 : viewing?.memory && viewing.on !== first.on ? 2500 : 6000;
+  const stay = !isNew ? 2500 : answers === first.answers ? 9000 : viewing?.memory && viewing.on !== first.on ? 2500 : 6000;
 
   const bar = useRef<HTMLElement>(null);
   const fill = useRef<HTMLSpanElement>(null);
